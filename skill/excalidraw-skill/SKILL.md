@@ -19,7 +19,7 @@ Three interfaces drive the same live canvas. Pick the first one that applies:
 
 ### This Mac's setup
 
-- The setup is called **Devboard**: repo `~/Documents/wren_automation/devboard` (private, wrenautomation/devboard). `devboard` and `draw` are the same CLI.
+- The setup is called **Devboard**: repo `~/Documents/wren_automation/devboard` (private, WilliamJin123/devboard). `devboard` and `draw` are the same CLI.
 
 - Canvas runs under launchd at `http://127.0.0.1:3100`, saved to disk per project. Never `draw start`; if `draw status` fails, run `~/Documents/wren_automation/devboard/install.sh`.
 - Projects: one canvas open at a time, each its own saved scene. `draw project` lists (* = open), `draw project open <name>` switches (made if new; his iPad tab reloads into it), `draw project rm <name>`. He can also switch or create from the Project dropdown in the page header. Check which is open before drawing; switch when he names another project.

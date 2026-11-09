@@ -5,7 +5,7 @@
   "publisher": "wrenautomation",
   "version": "0.1.0",
   "license": "SEE LICENSE IN ../LICENSE.md",
-  "repository": "https://github.com/wrenautomation/devboard",
+  "repository": "https://github.com/WilliamJin123/devboard",
   "engines": {
     "vscode": "^1.80.0"
   },

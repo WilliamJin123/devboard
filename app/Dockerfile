@@ -3,7 +3,7 @@
 # The canvas server is optional and runs separately
 
 # Stage 1: Build backend (TypeScript compilation)
-FROM node:20-alpine AS builder
+FROM node:24-alpine AS builder
 
 WORKDIR /app
 
@@ -25,7 +25,7 @@ COPY frontend/src/utils ./frontend/src/utils
 RUN npm run build:server
 
 # Stage 2: Production MCP Server
-FROM node:20-alpine AS production
+FROM node:24-alpine AS production
 
 # Create non-root user for security, with a real home directory so npm can
 # install as this user and any runtime homedir() writes have a writable target.

@@ -19,7 +19,7 @@ export function mountSnapshots(app: Express): void {
         name,
         // Snapshots are historical values, not aliases to live mutable elements.
         // Bound-arrow rerouting mutates arrow objects in place. structuredClone
-        // is available across the supported Node.js >=20 runtime range.
+        // is available across the supported Node.js >=24 runtime range.
         elements: structuredClone(Array.from(elements.values())),
         createdAt: new Date().toISOString(),
       }

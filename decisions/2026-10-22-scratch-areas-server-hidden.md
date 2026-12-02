@@ -1,0 +1,26 @@
+---
+title: "Scratch areas: the server hides them from every agent read"
+status: current
+date: 2026-10-22
+area: Notes
+replaces: []
+replaced_by: []
+covers: [app/src/server/scratch.ts]
+verified: b73c19f
+sources: [commit 85eb3c4]
+---
+## Problem
+
+Rough work on the board must not steer an agent.
+
+## Options
+
+Not recorded.
+
+## Choice
+
+A frame named "Scratch (Claude ignores)". The server drops its contents from every agent read, search, export and note. Only the canvas tab (header `x-devboard-tab`) sees them. Agent clear, replace and sync keep them; agents cannot move or delete the frame.
+
+## When to switch
+
+Not recorded.

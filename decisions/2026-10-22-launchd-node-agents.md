@@ -1,0 +1,27 @@
+---
+title: "Three launchd agents, each `node agent.mjs <mode>`"
+status: current
+date: 2026-10-22
+area: Runtime
+replaces: []
+replaced_by: []
+covers: [agent.mjs, install.sh]
+verified: b73c19f
+sources: [commit a43d4c5]
+---
+## Problem
+
+The canvas, the tunnel and the backup must be up at login and restart on exit, reading files in ~/Documents.
+
+## Options
+
+- Bash scripts under launchd: macOS privacy (TCC) blocks launchd's bash from ~/Documents.
+- Node as the program: launchd's node may read ~/Documents. (picked)
+
+## Choice
+
+`install.sh` writes `com.wrenautomation.*` agents: canvas (127.0.0.1:3100, `RunAtLoad` + `KeepAlive`), tunnel (cloudflared), backup (nightly 03:30). All run `node agent.mjs canvas|tunnel|backup`. The canvas serves the board named in `./current`.
+
+## When to switch
+
+Not recorded.

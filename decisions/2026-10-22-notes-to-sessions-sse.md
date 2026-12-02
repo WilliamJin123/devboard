@@ -1,5 +1,5 @@
 ---
-title: "Notes to Claude sessions: a JSONL log streamed over SSE, one listener per session"
+title: "SSE note stream: a JSONL log, one listener per Claude session"
 status: current
 date: 2026-10-22
 area: Notes

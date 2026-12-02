@@ -1,5 +1,5 @@
 ---
-title: "Board pins: every command names its board; the server refuses a closed one"
+title: "Board pins: every command names its board; closed boards refused"
 status: current
 date: 2026-11-02
 area: Sync

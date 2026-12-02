@@ -22,7 +22,7 @@ One board is open at a time. An agent wrote to whichever was open; the owner swi
 
 ## Choice
 
-`bin/draw` picks the board: `--board`, `DRAW_BOARD`, the session's pin (`pins/<CLAUDE_CODE_SESSION_ID>`), else the open board, pinned on first use. `server.ts` checks the header before every `/api` route but projects, media and notes; Node runs one request at a time, so check and write are one step. Refused: 409 with the fix. Priorities: never a write on the wrong board > owner never blocked > no agent effort.
+`bin/draw` picks the board: `--board`, `DRAW_BOARD`, the session's pin (`pins/<CLAUDE_CODE_SESSION_ID>`), else the open board, pinned on first use. `server.ts` checks the header before every `/api` route but projects, media and notes; Node runs one request at a time, so check and write are one step. A failed precondition: 409 Conflict with the fix. Priorities: never a write on the wrong board > owner never blocked > no agent effort.
 
 ## When to switch
 

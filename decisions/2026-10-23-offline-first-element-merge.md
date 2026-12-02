@@ -20,7 +20,7 @@ The iPad loses the network and the canvas must keep working; a reconnect must no
 
 ## Choice
 
-Tabs push only changed elements to `/api/elements/push`. Per element ([per-element merge](../how-it-works/per-element-merge.md)) the higher `version` wins, then the lower `versionNonce` (Excalidraw's rule), so a retried push is a no-op. Server writes take a fresh nonce. Each board's replica in IndexedDB holds confirmed versions; the board opens from it with no network, and unsent edits go up on reconnect, `online` or tab return. Full scenes name their board. vite-plugin-pwa precaches the code.
+Tabs push only changed elements to `/api/elements/push`. Per-element last-writer-wins ([per-element merge](../how-it-works/per-element-merge.md)): the higher `version` wins, then the lower `versionNonce` (Excalidraw's rule), so a retried push is a no-op. Server writes take a fresh nonce. Each board's replica in IndexedDB holds confirmed versions; the board opens from it with no network, and unsent edits go up on reconnect, `online` or tab return. Full scenes name their board. vite-plugin-pwa precaches the code.
 
 ## When to switch
 

@@ -20,7 +20,7 @@ The owner sends a note from the iPad (text, selection, a marked box) to one runn
 
 ## Choice
 
-`POST /api/notify` appends to `notes.jsonl` and streams on SSE `/api/events`. `draw watch` reconnects and catches up by last note id. A SessionStart hook (`bin/session-hook`) tells each interactive session to run `draw watch --once` as `cc-<id8>`; a pid file keeps one watcher per name. `/api/sessions` reads Claude Code's session files, so the To picker greys out non-listeners. A VS Code extension can press Enter in the session's terminal.
+`POST /api/notify` appends to `notes.jsonl` and streams on SSE `/api/events`. `draw watch` reconnects and resumes from the last note id (`Last-Event-ID` style). A SessionStart hook (`bin/session-hook`) tells each interactive session to run `draw watch --once` as `cc-<id8>`; a pid file keeps one watcher per name. `/api/sessions` reads Claude Code's session files, so the To picker greys out non-listeners. A VS Code extension can press Enter in the session's terminal.
 
 ## When to switch
 

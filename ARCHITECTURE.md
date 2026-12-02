@@ -17,9 +17,9 @@ Each card in `decisions/` is one hard-to-change choice (an ADR). This page is th
 - **AQ-3 Invariants** A command never writes to a board other than the one it names [pins](decisions/2026-11-02-commands-name-their-board.md). No agent read shows a Scratch frame [scratch](decisions/2026-10-22-scratch-areas-server-hidden.md). A retried push changes nothing [merge](decisions/2026-10-23-offline-first-element-merge.md).
 - **AQ-4 Durable execution** N/A: no jobs. Each write is one request.
 - **AQ-5 Queues and claims** N/A. The one queue is ffmpeg: one transcode at a time [media](decisions/2026-11-02-content-addressed-media.md).
-- **AQ-6 Ordering and mutual exclusion** Node runs one request at a time, so the board check and the write are one step [pins](decisions/2026-11-02-commands-name-their-board.md). Concurrent edits [merge per element](how-it-works/per-element-merge.md) by `version`, then `versionNonce` [merge](decisions/2026-10-23-offline-first-element-merge.md).
+- **AQ-6 Ordering and mutual exclusion** Single writer: Node runs one request at a time, so the board check and the write are one atomic step [pins](decisions/2026-11-02-commands-name-their-board.md). Concurrent edits [merge per element](how-it-works/per-element-merge.md) by `version`, then `versionNonce` [merge](decisions/2026-10-23-offline-first-element-merge.md).
 - **AQ-7 Leases and dead-worker recovery** launchd restarts the canvas on exit [launchd](decisions/2026-10-22-launchd-node-agents.md). One `draw watch` per session name, held by a pid file [notes](decisions/2026-10-22-notes-to-sessions-sse.md).
-- **AQ-8 Dead letters** N/A. Unsent tab edits stay in IndexedDB until they go up [merge](decisions/2026-10-23-offline-first-element-merge.md).
+- **AQ-8 Dead letters** N/A. Unsent tab edits wait in an IndexedDB outbox until they go up [merge](decisions/2026-10-23-offline-first-element-merge.md).
 - **AQ-9 Idempotent retries** Per-element merge: a re-sent element with the same version and nonce is a no-op [merge](decisions/2026-10-23-offline-first-element-merge.md). Media are [named by content hash](how-it-works/content-addressed-media.md) [media](decisions/2026-11-02-content-addressed-media.md).
 
 ## Data

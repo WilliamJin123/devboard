@@ -27,6 +27,7 @@ Each card in `decisions/` is one hard-to-change choice (an ADR). This page is th
 - **AQ-10 Store of record** `projects/<board>/canvas-state-v1.json`, written atomically per change; media in `projects/.media/` [boards](decisions/2026-10-22-boards-in-own-private-repo.md). Tabs keep replicas in IndexedDB [merge](decisions/2026-10-23-offline-first-element-merge.md).
 - **AQ-11 Tenant isolation** N/A: one owner. Boards are separate files; a command names its board [pins](decisions/2026-11-02-commands-name-their-board.md).
 - **AQ-12 Format changes** The state file has `schemaVersion`; elements keep Excalidraw's own shape [fork](decisions/2026-10-15-fork-mcp-excalidraw.md).
+- **AQ-20 Partitioning** By board: one state file each [boards](decisions/2026-10-22-boards-in-own-private-repo.md). Media by content hash [media](decisions/2026-11-02-content-addressed-media.md).
 
 ## Outside
 

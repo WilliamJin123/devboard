@@ -9,7 +9,7 @@ import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import type { AppState, BinaryFileData, ExcalidrawImperativeAPI, SceneData } from '@excalidraw/excalidraw/types'
 import type { MermaidConfig } from '@excalidraw/mermaid-to-excalidraw'
 import { useEffect, useRef, useState } from 'react'
-import { fetchJson, getJson, post, postJson, TAB } from './api'
+import { fetchJson, getJson, loginExpired, post, postJson, TAB } from './api'
 import { BoardLoading } from './BoardLoading'
 import { Colors } from './Colors'
 import { type ExportImageOptions, exportForServer } from './export'
@@ -115,6 +115,8 @@ function App(): JSX.Element {
     },
   })
   const [isConnected, setIsConnected] = useState<boolean>(false)
+  // Cloudflare Access login expired: the socket fails like offline; a reload goes through Access's login
+  const [signedOut, setSignedOut] = useState<boolean>(false)
   const projectRef = useRef<string | null>(null)
   // The board the scene on screen belongs to. projectRef moves at project_opened, before the new scene
   // arrives; drafts, syncs and thumbnails of the old scene must still name the old board.
@@ -736,6 +738,7 @@ function App(): JSX.Element {
       if (websocketRef.current !== socket) return
       reconnectTriesRef.current = 0
       setIsConnected(true)
+      setSignedOut(false)
       void loadExistingElements()
     }
 
@@ -756,6 +759,7 @@ function App(): JSX.Element {
 
       // Reconnect after 3 seconds if not a clean close
       if (event.code !== 1000) {
+        void loginExpired().then(setSignedOut)
         reconnectTimerRef.current = setTimeout(connectWebSocket, reconnectTriesRef.current++ ? 3000 : 500)
       }
     }
@@ -1099,13 +1103,19 @@ function App(): JSX.Element {
             <div className={`status-dot ${isConnected ? 'status-connected' : 'status-disconnected'}`}></div>
             {/* Local patch: saving is automatic; this only reports it. */}
             <span className="save-state" role="status">
-              {!isConnected
-                ? 'Offline · kept on this device'
-                : unsent && pushFailed
-                  ? 'Not saved yet · kept on this device'
-                  : unsent || syncStatus === 'syncing'
-                    ? 'Saving…'
-                    : 'Saved'}
+              {signedOut ? (
+                <button type="button" className="sign-in" onClick={() => window.location.reload()}>
+                  Signed out · Sign in
+                </button>
+              ) : !isConnected ? (
+                'Offline · kept on this device'
+              ) : unsent && pushFailed ? (
+                'Not saved yet · kept on this device'
+              ) : unsent || syncStatus === 'syncing' ? (
+                'Saving…'
+              ) : (
+                'Saved'
+              )}
             </span>
           </div>
 

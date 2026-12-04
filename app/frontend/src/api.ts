@@ -28,6 +28,21 @@ export async function fetchJson<T>(url: string, init: { headers?: Headers; timeo
   return reply.data
 }
 
+// Cloudflare Access login expired: Access answers /api with a redirect to its login page.
+// false with no network (truly offline). /api skips the service worker.
+export async function loginExpired(): Promise<boolean> {
+  try {
+    const r = await fetch('/api/sync/status', {
+      redirect: 'manual',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(8000),
+    })
+    return r.type === 'opaqueredirect' || r.status === 401 || r.status === 403
+  } catch {
+    return false
+  }
+}
+
 // GET and parse; null when the server is away or refuses.
 export const getJson = <T>(url: string): Promise<T | null> => fetchJson<T>(url).catch(() => null)
 

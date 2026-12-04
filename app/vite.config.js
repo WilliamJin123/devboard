@@ -29,6 +29,8 @@ const offlineShell = () =>
       globPatterns: ['**/*.{js,css,html,svg}'],
       maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
       navigateFallback: null,
+      // else the precache answers `/` from index.html before NetworkFirst runs: Access never sees the open
+      directoryIndex: null,
       cleanupOutdatedCaches: true,
       runtimeCaching: [
         {

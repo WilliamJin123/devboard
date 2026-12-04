@@ -1,7 +1,7 @@
 ---
 title: "Per-element merge: version, then lower versionNonce, with a replica per board in IndexedDB"
 covers: [app/src/server/elements.ts, app/frontend/src/App.tsx, app/frontend/src/store.ts]
-verified: b73c19f
+verified: 3be38e0
 ---
 ## In one line
 
@@ -23,6 +23,7 @@ Last-writer-wins register per element, with a random tie-break; the scene is a m
 8. **Replica.** IndexedDB `replica:<board>` = elements + acks. The board opens from it with no network. `navigator.storage.persist()` asks the browser not to evict it.
 9. **Reconnect.** The Mac's scene is the remote side; the replica's pending elements the local side; Excalidraw's `reconcileElements` merges them. Pending ones push.
 10. **Triggers.** Hidden tab or `pagehide`: save and push now, no debounce (iPad Safari suspends hidden tabs). `online` or tab return: reconnect the WebSocket, then push. `offline`: close the socket.
+11. **Expired login.** A failed socket probes `/api/sync/status` with `redirect: 'manual'`. A redirect means Cloudflare Access expired: the status shows "Signed out · Sign in" (reload). The service worker serves `/` network first (`directoryIndex: null`), so a fresh open reaches Access's login page.
 
 ## Edge cases
 

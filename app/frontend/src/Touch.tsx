@@ -3,6 +3,8 @@
 // and a finger drag that starts on the selection moves it. Two fingers pinch. A two-finger tap undoes,
 // a three-finger tap redoes. Each switch is to Excalidraw's own tool (hand or selection) for one gesture,
 // set in a capture listener before Excalidraw reads the pointerdown; the pen tool comes back after it.
+// Palm rejection: a touch while the Pencil is down or just lifted is the writing hand, and so is a touch still
+// down when the Pencil lands. Excalidraw never sees it: palm + Pencil read as a two-finger pinch and panned the board.
 
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
@@ -13,7 +15,8 @@ import { type Point, scenePoint } from './view'
 type ToolType = ReturnType<ExcalidrawImperativeAPI['getAppState']>['activeTool']['type']
 const TAP_MS = 300,
   TAP_PX = 10,
-  SLOP = 12 // screen px of grace around the selection, for its handles
+  SLOP = 12, // screen px of grace around the selection, for its handles
+  PALM_MS = 500 // after the Pencil lifts or hovers, a new touch is still the writing hand
 
 // Scene bounds of an element; a line, arrow or stroke spans its points.
 function bounds(el: ExcalidrawElement) {
@@ -57,6 +60,11 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
     let most = 0,
       moved = false,
       began = 0
+    const pens = new Set<number>(),
+      palms = new Set<number>()
+    let penAt = Number.NEGATIVE_INFINITY,
+      letGo = false, // our own pointerup that drops a palm from Excalidraw's pointers
+      view: Pick<ReturnType<ExcalidrawImperativeAPI['getAppState']>, 'scrollX' | 'scrollY' | 'zoom'> | null = null
 
     const tool = () => api.getAppState().activeTool.type
     // Synchronous, so Excalidraw's own pointerdown, next on the same event, reads the new tool.
@@ -77,12 +85,43 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
     const onCanvas = (e: PointerEvent) =>
       e.target instanceof HTMLCanvasElement && e.target.classList.contains('interactive')
     const pad = () => SLOP / api.getAppState().zoom.value
+    const swallow = (e: Event) => {
+      e.stopImmediatePropagation()
+      e.preventDefault()
+    }
+    // The Pencil landed on fingers still down: they are the palm. Excalidraw drops them; the view goes back.
+    const palmsNow = () => {
+      for (const [id, f] of fingers) {
+        palms.add(id)
+        letGo = true
+        document.dispatchEvent(
+          new PointerEvent('pointerup', { pointerId: id, pointerType: 'touch', clientX: f.x, clientY: f.y, bubbles: true }),
+        )
+        letGo = false
+      }
+      fingers.clear()
+      if (view) api.updateScene({ appState: view })
+      view = null
+    }
 
     const down = (e: PointerEvent) => {
+      if (e.pointerType === 'pen') {
+        pens.add(e.pointerId)
+        penAt = e.timeStamp
+      } else if (e.pointerType === 'touch' && (pens.size || e.timeStamp - penAt < PALM_MS)) {
+        palms.add(e.pointerId)
+        swallow(e)
+        return
+      }
       if (!onCanvas(e)) return
       if (back !== null && tool() !== ours) back = ours = null // the user picked a tool on the bar
       const p = scenePoint(api, { x: e.clientX, y: e.clientY })
       if (e.pointerType === 'pen') {
+        if (fingers.size) {
+          palmsNow()
+          restore()
+          return
+        }
         // The Pencil draws, unless it lands on the selection a finger made: then it moves it.
         if (ours === 'selection' && onSelection(api, p, pad())) return
         restore()
@@ -93,6 +132,8 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
         most = 0
         moved = false
         began = e.timeStamp
+        const { scrollX, scrollY, zoom } = api.getAppState()
+        view = { scrollX, scrollY, zoom }
       }
       fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, t: e.timeStamp })
       most = Math.max(most, fingers.size)
@@ -103,12 +144,18 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
     }
 
     const move = (e: PointerEvent) => {
+      if (e.pointerType === 'pen') penAt = e.timeStamp // a hovering Pencil counts: the hand is on the glass
+      if (palms.has(e.pointerId)) return swallow(e)
       const f = fingers.get(e.pointerId)
       if (f && Math.hypot(e.clientX - f.x, e.clientY - f.y) > TAP_PX) moved = true
     }
 
     const up = (e: PointerEvent) => {
+      if (letGo) return
+      if (pens.delete(e.pointerId)) penAt = e.timeStamp
+      if (palms.delete(e.pointerId)) return swallow(e)
       if (!fingers.delete(e.pointerId) || fingers.size) return
+      view = null
       const tap = !moved && e.timeStamp - began < TAP_MS
       if (most > 1) {
         // A pinch or a multi-finger tap: the first finger borrowed the hand, give the tool back.
@@ -135,6 +182,8 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
     }
 
     const cancel = (e: PointerEvent) => {
+      pens.delete(e.pointerId)
+      if (palms.delete(e.pointerId)) return swallow(e)
       fingers.delete(e.pointerId)
       if (!fingers.size && ours === 'hand') restore()
     }
@@ -144,7 +193,13 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
     window.addEventListener('pointermove', move, opts)
     window.addEventListener('pointerup', up, opts)
     window.addEventListener('pointercancel', cancel, opts)
+    // Safari's own pinch events from two palm contacts: dropped while the Pencil or a palm is down.
+    const gesture = (e: Event) => {
+      if (pens.size || palms.size) swallow(e)
+    }
+    for (const type of ['gesturestart', 'gesturechange', 'gestureend']) window.addEventListener(type, gesture, opts)
     return () => {
+      for (const type of ['gesturestart', 'gesturechange', 'gestureend']) window.removeEventListener(type, gesture, opts)
       window.removeEventListener('pointerdown', down, opts)
       window.removeEventListener('pointermove', move, opts)
       window.removeEventListener('pointerup', up, opts)

@@ -1,5 +1,5 @@
 // Local patch: Pencil and finger do different jobs, so the tool rarely needs a tap on the toolbar.
-// The Pencil uses the chosen tool (the pen). One finger pans; a finger tap selects the top shape under it,
+// The Pencil uses the chosen tool (the pen). One finger pans (not in the text tool: a tap places a text box); a finger tap selects the top shape under it,
 // and a finger drag that starts on the selection moves it. Two fingers pinch. A two-finger tap undoes,
 // a three-finger tap redoes. Each switch is to Excalidraw's own tool (hand or selection) for one gesture,
 // set in a capture listener before Excalidraw reads the pointerdown; the pen tool comes back after it.
@@ -97,7 +97,8 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
       fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, t: e.timeStamp })
       most = Math.max(most, fingers.size)
       if (fingers.size > 1) return // Excalidraw pinches with two fingers in any tool
-      if (back === null && tool() === 'selection') return // the user chose selection: Excalidraw's own touch
+      // The user chose selection or text: Excalidraw's own touch. A text box goes where the finger taps.
+      if (back === null && (tool() === 'selection' || tool() === 'text')) return
       use(onSelection(api, p, pad()) ? 'selection' : 'hand')
     }
 

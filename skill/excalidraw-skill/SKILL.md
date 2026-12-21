@@ -19,9 +19,9 @@ Three interfaces drive the same live canvas. Pick the first one that applies:
 
 ### This Mac's setup
 
-- The setup is called **Devboard**: repo `~/Documents/wren_automation/devboard` (private, WilliamJin123/devboard). `devboard` and `draw` are the same CLI.
+- The setup is called **Devboard**: repo `~/.config/devboard` (private, WilliamJin123/devboard). `devboard` and `draw` are the same CLI.
 
-- Canvas runs under launchd at `http://127.0.0.1:3100`, saved to disk per project. Never `draw start`; if `draw status` fails, run `~/Documents/wren_automation/devboard/install.sh`.
+- Canvas runs under launchd at `http://127.0.0.1:3100`, saved to disk per project. Never `draw start`; if `draw status` fails, run `~/.config/devboard/install.sh`.
 - Projects: one canvas open at a time, each its own saved scene. `draw project` lists (* = open), `draw project open <name>` switches (made if new; his iPad tab reloads into it), `draw project rm <name>`. He can also switch or create from the Project dropdown in the page header. Check which is open before drawing; switch when he names another project.
 - Board pin: each session works on one board. Its first `draw` command pins the open board; `draw project open <name>` moves the pin; `--board <name>` overrides one command. If William has another board open, the command fails (exit 1, `board "X" is not open`): wait, or ask before `draw project open X` (it moves his view). Never retry into the open board.
 - Videos: `draw video <file.mp4> [x y] [--width 240] [--id <id>]` stores the mp4 once (deduped by bytes) and places it; it plays on screen only.

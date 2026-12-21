@@ -26,7 +26,7 @@ APP="$DIR/app"
 mkdir -p "$AGENTS" "$HOME/Library/Logs"
 
 agent() { # label, log name, extra env xml, program args... (SCHEDULE: launchd keys; default = always up)
-  local label="com.wrenautomation.$1" log="$2" env="$3"; shift 3
+  local label="dev.williamjin.$1" log="$2" env="$3"; shift 3
   local SCHEDULE="${SCHEDULE:-<key>RunAtLoad</key><true/><key>KeepAlive</key><true/>}"
   local args=""; for a in "$@"; do args+="<string>$a</string>"; done
   launchctl bootout "$DOMAIN/$label" 2>/dev/null || true

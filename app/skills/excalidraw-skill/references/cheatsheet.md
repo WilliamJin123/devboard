@@ -67,7 +67,7 @@ JSON results on stdout — except `describe` (plain text) and raw-content output
 
 | Tool | Description | Required params |
 |------|-------------|-----------------|
-| `create_element` | Create shape/text/arrow/line | `type`, `x`, `y` |
+| `create_element` | Create shape/text/arrow/line | `type` or `shape`, `x`, `y` |
 | `get_element` | Get single element by ID | `id` |
 | `update_element` | Update element properties | `id` |
 | `delete_element` | Delete element | `id` |
@@ -121,7 +121,7 @@ JSON results on stdout — except `describe` (plain text) and raw-content output
 
 | Tool | Description | Required params |
 |------|-------------|-----------------|
-| `read_diagram_guide` | Get design best practices (colors, sizing, layout, anti-patterns) | (none) |
+| `read_diagram_guide` | The drawing style, the named shapes, arrows and layout | (none) |
 
 ### Conversion
 
@@ -186,8 +186,8 @@ Notes:
 
 ## Design Guide (quick version)
 
-Stroke/fill pairs: `#e03131`/`#ffc9c9` red, `#2f9e44`/`#b2f2bb` green, `#1971c2`/`#a5d8ff` blue, `#9c36b5`/`#eebefa` purple, `#e8590c`/`#ffd8a8` orange, `#0c8599`/`#99e9f2` cyan, `#868e96`/`#e9ecef` gray.
-Styling: `"fillStyle": "solid"` for crisp flat fills (default is sketchy hachure); `"strokeStyle": "dashed"` for zone borders / async arrows.
-Sizing: shapes ≥ 120×60 with width ≥ `labelChars * 12`, fonts ≥ 16 (titles ≥ 20), gaps 40–80px (120px+ for labeled arrows), align to a 20px grid.
-Order of work: background zones → primary shapes (with `text`) → arrows (bound via ids) → annotations → refine (align/distribute/screenshot).
+Look: Hello Interview's diagrams. Leave the style fields out and an element gets it: ink `#212B36`, 1px lines, no fill, Comic Shanns 20px. No coloured boxes.
+Shapes: `{"shape": "bucket", "id": "s3", "x": 0, "y": 0, "text": "Photos"}` in place of `type`. Names: `service` `servers` `gateway` `database` `cache` `bucket` `queue` `cloud` `phone` `tablet` `laptop` `browser` `user` `file` `clock` `lock` `zone`. One id is the whole shape. Raw REST: the same, with `"label": {"text": "..."}`.
+Arrows: bind with ids; dashed for events; 120px gaps, 200px with a label; middle `points` bend it round a shape.
+Order of work: zones → shapes → arrows → notes as plain text → screenshot and fix.
 MCP mode has the full guide behind the `read_diagram_guide` tool.

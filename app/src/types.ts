@@ -151,8 +151,15 @@ export interface ServerElement extends Omit<ExcalidrawElementBase, 'id'> {
   originalText?: string
   fontSize?: number
   fontFamily?: string | number
+  // A label as an agent writes it, until a tab turns it into a text element bound to this one
   label?: {
     text: string
+    fontSize?: number
+    fontFamily?: string | number
+    strokeColor?: string
+    textAlign?: string
+    verticalAlign?: string
+    groupIds?: string[]
   }
   points?: readonly (readonly [number, number])[]
   // Arrow element binding: connect arrows to shapes by element ID
@@ -215,9 +222,9 @@ export type WebSocketMessageType =
   | 'set_viewport'
   | 'files_added'
   | 'file_deleted'
-  | 'project_opened'
-  | 'project_renamed'
-  | 'projects_changed'
+  | 'page_changed'
+  | 'show_page'
+  | 'tree_changed'
 
 export interface InitialElementsMessage extends WebSocketMessage {
   type: 'initial_elements'
@@ -337,20 +344,13 @@ export interface Snapshot {
   createdAt: string
 }
 
-// In-memory storage for Excalidraw elements
-export const elements = new Map<string, ServerElement>()
-
-// In-memory storage for snapshots
-export const snapshots = new Map<string, Snapshot>()
-
-// In-memory file storage for image elements (Excalidraw BinaryFiles)
+// An image element's file (Excalidraw BinaryFiles)
 export interface ExcalidrawFile {
   id: string
   dataURL: string
   mimeType: string
   created: number
 }
-export const files = new Map<string, ExcalidrawFile>()
 
 // Helper function to generate unique IDs
 export function generateId(): string {

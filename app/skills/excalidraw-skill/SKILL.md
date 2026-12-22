@@ -59,16 +59,29 @@ The CLI and MCP tools accept the same agent-friendly format and normalize it aut
 The canvas uses a 2D coordinate grid: **(0, 0) is the origin**, **x increases rightward**, **y increases downward**. Plan your layout before writing any JSON.
 
 **General spacing guidelines:**
-- Vertical spacing between tiers: 80–120px (enough that arrows don't crowd labels)
-- Horizontal spacing between siblings: 40–60px minimum; give labeled arrows 120px+
-- Shape width: `max(160, labelCharCount * 12)` to keep the label on one line
-- Shape height: 60px single-line, 80px two-line labels
+- Main path left to right in one row: who asks, the way in, services, stores
+- 120px or more between shapes, 200px where the arrow has a label; 80–120px between rows
+- A `shape` sizes itself. A plain rectangle needs `max(160, labelCharCount * 12)` by 60px (80px for two lines)
 - Background/zone padding: 50px on all sides around contained elements
 
-**Styling for a professional look:**
-- `"fillStyle": "solid"` on shapes gives crisp flat fills — the default is a sketchy hachure pattern
-- Pair pastel `backgroundColor` fills with their darker `strokeColor` (palette in the cheatsheet)
-- `"strokeStyle": "dashed"` on zone borders and async arrows reads as "boundary / background"
+**The look (William, 2026-12-22): Hello Interview's diagrams.** One ink, thin lines, no fills, wide gaps. Leave out `strokeColor`, `strokeWidth`, `backgroundColor`, `fontFamily` and `fontSize`: what you leave out becomes the house style. Never coloured boxes, never a colour per layer. One `strokeColor` may mark the one thing the diagram is about.
+
+**Say what each part is.** Give `shape` in place of `type`; it sizes itself to its label:
+
+| `shape` | For |
+|---|---|
+| `service` / `servers` | one service / many copies of it |
+| `gateway` | an API gateway or load balancer (tall) |
+| `database` / `cache` / `bucket` | a database / Redis / object storage |
+| `queue` | a queue, stream or topic |
+| `cloud` | the internet, a CDN, an outside service |
+| `phone` / `tablet` / `laptop` / `browser` | a client |
+| `user` / `file` / `clock` / `lock` | a person / a document / a schedule / sign-in or a secret |
+| `zone` | a dashed area around parts that live together; draw it first and give its size |
+
+- `{"shape": "bucket", "id": "s3", "x": 700, "y": 100, "text": "Photos"}`. One id is the whole shape: bind arrows to it, move, relabel or delete it by that id. To change its kind, add it again with the same id.
+- Write a store's fields beside it as plain text (`Photos`, then `- photoId (PK)` lines). Notes are plain text, not boxes.
+- `"strokeStyle": "dashed"` on an arrow means an event or background work.
 
 ---
 
@@ -76,22 +89,13 @@ The canvas uses a 2D coordinate grid: **(0, 0) is the origin**, **x increases ri
 
 These are the most common mistakes that produce unreadable diagrams. Avoid all of them.
 
-### 1. Do NOT use `label.text` (or `text`) on large background zone rectangles
+### 1. An area around other shapes is a `zone`
 
-When you put a label on a background rectangle, Excalidraw creates a bound text element centered in the middle of that shape — right where your service boxes will be placed. The text overlaps everything inside the zone and cannot be repositioned.
-
-**Wrong:**
+A plain rectangle puts its label in the middle, on top of what you place inside it. A `zone` puts it in the top left corner:
 ```json
-{"id": "vpc-zone", "type": "rectangle", "x": 50, "y": 50, "width": 800, "height": 400, "text": "VPC (10.0.0.0/16)"}
+{"shape": "zone", "id": "mac", "x": 50, "y": 50, "width": 800, "height": 400, "text": "On this Mac"}
 ```
-
-**Right — use a free-standing text element anchored at the top of the zone:**
-```json
-{"id": "vpc-zone", "type": "rectangle", "x": 50, "y": 50, "width": 800, "height": 400, "backgroundColor": "#e3f2fd"},
-{"id": "vpc-label", "type": "text", "x": 70, "y": 60, "width": 300, "height": 30, "text": "VPC (10.0.0.0/16)", "fontSize": 18}
-```
-
-The free-standing text element sits at the top corner of the zone and doesn't interfere with elements placed inside.
+Make it 40px larger than its contents on each side, 60px at the top.
 
 ### 2. Avoid cross-zone arrows in complex diagrams
 
@@ -125,7 +129,7 @@ After each `add` / `apply` / `batch_create_elements`, take a screenshot and chec
 4. **Arrow-label overlap** — Arrow labels sit at the midpoint. If they overlap a shape, shorten the label or adjust the arrow path.
 5. **Spacing** — At least 40px gap between elements. Cramped layouts are hard to read.
 6. **Readability** — Font size ≥ 16 for body text, ≥ 20 for titles.
-7. **Zone label placement** — If you used `text`/`label.text` on a background zone rectangle, the zone label will be centered in the middle of the zone, overlapping everything inside. Fix: delete the bound text element and add a free-standing text element at the top of the zone instead (see Layout Anti-Patterns above).
+7. **Zone label** — In the middle of the area? It is a plain rectangle; add it again as a `zone`.
 
 If you find any issue: **stop, fix it, re-screenshot, then continue.** Say "I see [issue], fixing it" rather than glossing over problems. Only proceed once all checks pass.
 
@@ -141,26 +145,26 @@ If you find any issue: **stop, fix it, re-screenshot, then continue.** Say "I se
 
 ### Steps (CLI shown; MCP tools are 1:1 — see cheatsheet)
 
-1. Plan your coordinate grid — map out tiers and x-positions before writing JSON. (MCP mode: call `read_diagram_guide` for colors/sizing; the same guidance lives in `references/cheatsheet.md`.)
+1. Plan your coordinate grid — map out tiers and x-positions before writing JSON. (MCP mode: `read_diagram_guide` says the same as this file.)
 2. Optional fresh start: `npx -y mcp-excalidraw-server clear --yes`
 3. Create shapes and arrows in one call. Custom `id` fields (e.g. `"id": "auth-svc"`) make later updates easy:
    ```bash
    npx -y mcp-excalidraw-server add - <<'EOF'
    [
-     {"id": "lb", "type": "rectangle", "x": 300, "y": 50, "width": 180, "height": 60, "text": "Load Balancer"},
-     {"id": "svc-a", "type": "rectangle", "x": 100, "y": 200, "width": 160, "height": 60, "text": "Web Server 1"},
-     {"id": "svc-b", "type": "rectangle", "x": 450, "y": 200, "width": 160, "height": 60, "text": "Web Server 2"},
-     {"id": "db", "type": "rectangle", "x": 275, "y": 350, "width": 210, "height": 60, "text": "PostgreSQL"},
-     {"type": "arrow", "x": 0, "y": 0, "startElementId": "lb", "endElementId": "svc-a"},
-     {"type": "arrow", "x": 0, "y": 0, "startElementId": "lb", "endElementId": "svc-b"},
-     {"type": "arrow", "x": 0, "y": 0, "startElementId": "svc-a", "endElementId": "db"},
-     {"type": "arrow", "x": 0, "y": 0, "startElementId": "svc-b", "endElementId": "db"}
+     {"id": "app", "shape": "phone", "x": 0, "y": 40, "text": "iPhone"},
+     {"id": "gw", "shape": "gateway", "x": 300, "y": 0, "text": "API gateway"},
+     {"id": "files", "shape": "service", "x": 680, "y": 75, "text": "File service"},
+     {"id": "db", "shape": "database", "x": 1060, "y": -40, "text": "File rows"},
+     {"id": "s3", "shape": "bucket", "x": 1060, "y": 180, "text": "Files"},
+     {"type": "arrow", "x": 0, "y": 0, "startElementId": "app", "endElementId": "gw"},
+     {"type": "arrow", "x": 0, "y": 0, "startElementId": "gw", "endElementId": "files"},
+     {"type": "arrow", "x": 0, "y": 0, "startElementId": "files", "endElementId": "db", "text": "status"},
+     {"type": "arrow", "x": 0, "y": 0, "startElementId": "files", "endElementId": "s3", "text": "signed URL"}
    ]
    EOF
    ```
    (The `-` positional is optional — with no file argument, `add` reads stdin.)
-4. Set shape widths using `max(160, labelLength * 12)`.
-5. `screenshot` → view the file → run the Quality Checklist → fix issues before the next batch.
+4. `screenshot` → view the file → run the Quality Checklist → fix issues before the next batch.
 
 ---
 
@@ -168,15 +172,14 @@ If you find any issue: **stop, fix it, re-screenshot, then continue.** Say "I se
 
 Straight arrows can cross through elements in complex diagrams. Use curved or elbowed arrows when needed:
 
-**Curved arrows** (smooth arc over obstacles):
+**Curved arrows** (smooth arc over obstacles), bound at both ends:
 ```json
 {
-  "type": "arrow", "x": 100, "y": 100,
-  "points": [[0, 0], [50, -40], [200, 0]],
-  "roundness": {"type": 2}
+  "type": "arrow", "x": 0, "y": 0, "startElementId": "app", "endElementId": "s3",
+  "points": [[0, 0], [650, -120], [0, 0]]
 }
 ```
-The intermediate waypoint `[50, -40]` lifts the arrow upward. `roundness: {type: 2}` makes it smooth.
+With x and y at 0, the middle point `[650, -120]` is a place on the canvas; the ends snap to the shapes. Three or more points bend on their own.
 
 **Elbowed arrows** (right-angle / L-shaped routing):
 ```json
@@ -268,10 +271,10 @@ Round-trips are safe: text-element block references follow the plugin's own id r
 - **Arrow not connecting?** Verify element IDs with `get <id>`. Make sure `startElementId`/`endElementId` match existing element IDs.
 - **Canvas in a bad state?** `snapshot save` first, then `clear --yes` and rebuild. Or `snapshot restore` to go back.
 - **Element won't update?** It may be locked — `arrange unlock --ids <id>` first.
-- **Duplicate text elements / element count doubling?** The frontend auto-sync timer periodically writes the full Excalidraw scene back to the server. Excalidraw internally generates a bound text element for every shape with a label; clearing and re-sending elements can re-inject cached bound texts. Clean up: `query --type text` to find elements with a `containerId`, `delete` the unwanted ones, wait a few seconds for auto-sync to settle. The safest prevention: **never put labels on background zone rectangles** — use free-standing text elements.
+- **Duplicate text elements / element count doubling?** The frontend auto-sync timer periodically writes the full Excalidraw scene back to the server. Excalidraw internally generates a bound text element for every shape with a label; clearing and re-sending elements can re-inject cached bound texts. Clean up: `query --type text` to find elements with a `containerId`, `delete` the unwanted ones, wait a few seconds for auto-sync to settle. 
 
 ---
 
 ## References
 
-- `references/cheatsheet.md`: full CLI reference, the 26 MCP tools, REST API endpoints + payload shapes, and the diagram design guide (colors, sizing).
+- `references/cheatsheet.md`: full CLI reference, the 26 MCP tools, REST API endpoints + payload shapes, and the short design guide.

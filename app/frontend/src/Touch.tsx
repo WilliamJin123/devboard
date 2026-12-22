@@ -10,13 +10,18 @@ import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { useEffect } from 'react'
 import { flushSync } from 'react-dom'
+import { hand, type ToolType } from './hand'
+import { penNow } from './ink'
+import { DEVICE } from './names'
+import { press } from './useCanvas'
 import { type Point, scenePoint } from './view'
 
-type ToolType = ReturnType<ExcalidrawImperativeAPI['getAppState']>['activeTool']['type']
 const TAP_MS = 300,
   TAP_PX = 10,
   SLOP = 12, // screen px of grace around the selection, for its handles
   PALM_MS = 500 // after the Pencil lifts or hovers, a new touch is still the writing hand
+const DRAWS = new Set<ToolType>(['freedraw', 'rectangle', 'diamond', 'ellipse', 'arrow', 'line', 'eraser', 'frame'])
+
 
 // Scene bounds of an element; a line, arrow or stroke spans its points.
 function bounds(el: ExcalidrawElement) {
@@ -48,9 +53,6 @@ const onSelection = (api: ExcalidrawImperativeAPI, p: Point, pad: number) => {
   return api.getSceneElements().some(el => ids[el.id] && inside(el, p, pad))
 }
 
-const press = (label: string) =>
-  document.querySelector<HTMLButtonElement>(`.excalidraw button[aria-label="${label}"]`)?.click()
-
 export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
   useEffect(() => {
     if (!api) return
@@ -72,15 +74,14 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
       flushSync(() => api.setActiveTool({ type } as Parameters<ExcalidrawImperativeAPI['setActiveTool']>[0]))
     const use = (type: ToolType) => {
       if (tool() === type) return
-      if (back === null || tool() !== ours) back = tool()
+      if (back === null || tool() !== ours) back = hand.held = tool()
       ours = type
       set(type)
     }
     const restore = () => {
-      if (back !== null && tool() === ours) {
-        set(back)
-      }
-      back = ours = null
+      const to = back !== null && tool() === ours ? back : null
+      back = ours = hand.held = null
+      if (to !== null) set(to)
     }
     const onCanvas = (e: PointerEvent) =>
       e.target instanceof HTMLCanvasElement && e.target.classList.contains('interactive')
@@ -104,6 +105,11 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
       view = null
     }
 
+    // A highlighter has one width however hard it is pressed. Exactly .5 would read as "no pressure", so just under.
+    const even = (e: PointerEvent) => {
+      if (penNow() === 'marker' && tool() === 'freedraw') Object.defineProperty(e, 'pressure', { value: 0.4999 })
+    }
+
     const down = (e: PointerEvent) => {
       if (e.pointerType === 'pen') {
         pens.add(e.pointerId)
@@ -114,7 +120,8 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
         return
       }
       if (!onCanvas(e)) return
-      if (back !== null && tool() !== ours) back = ours = null // the user picked a tool on the bar
+      hand.last = e.pointerType
+      if (back !== null && tool() !== ours) back = ours = hand.held = null // the user picked a tool on the bar
       const p = scenePoint(api, { x: e.clientX, y: e.clientY })
       if (e.pointerType === 'pen') {
         if (fingers.size) {
@@ -125,8 +132,10 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
         // The Pencil draws, unless it lands on the selection a finger made: then it moves it.
         if (ours === 'selection' && onSelection(api, p, pad())) return
         restore()
+        even(e)
         return
       }
+      even(e)
       if (e.pointerType !== 'touch') return
       if (!fingers.size) {
         most = 0
@@ -140,18 +149,21 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
       if (fingers.size > 1) return // Excalidraw pinches with two fingers in any tool
       // The user chose selection or text: Excalidraw's own touch. A text box goes where the finger taps.
       if (back === null && (tool() === 'selection' || tool() === 'text')) return
+      if (DEVICE === 'iPhone' && back === null && DRAWS.has(tool())) return // no Pencil there: the finger draws
       use(onSelection(api, p, pad()) ? 'selection' : 'hand')
     }
 
     const move = (e: PointerEvent) => {
       if (e.pointerType === 'pen') penAt = e.timeStamp // a hovering Pencil counts: the hand is on the glass
       if (palms.has(e.pointerId)) return swallow(e)
+      if (e.buttons) even(e)
       const f = fingers.get(e.pointerId)
       if (f && Math.hypot(e.clientX - f.x, e.clientY - f.y) > TAP_PX) moved = true
     }
 
     const up = (e: PointerEvent) => {
       if (letGo) return
+      even(e)
       if (pens.delete(e.pointerId)) penAt = e.timeStamp
       if (palms.delete(e.pointerId)) return swallow(e)
       if (!fingers.delete(e.pointerId) || fingers.size) return

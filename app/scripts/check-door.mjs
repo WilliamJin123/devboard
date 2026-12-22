@@ -1,0 +1,156 @@
+#!/usr/bin/env node
+// The door: nothing passes without a session; a code and a passkey make one; it can be ended from the Mac.
+// Usage: node scripts/check-door.mjs [api|page]. `page` needs a build and runs Chromium with a virtual Face ID.
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import http from 'node:http'
+import path from 'node:path'
+import WebSocket from 'ws'
+import { startRig, until } from './offline-rig.mjs'
+
+const which = process.argv[2]
+const rig = await startRig(['main', 'notes/a'], { door: true })
+const door = rig.doorUrl
+const step = async (what, run) => {
+  await run()
+  console.log(`ok   ${what}`)
+}
+// raw: fetch would tidy the path and set its own Host
+const raw = (base, target, { method = 'GET', headers = {}, body } = {}) =>
+  new Promise((done, fail) => {
+    const u = new URL(base)
+    const req = http.request({ host: '127.0.0.1', port: u.port, path: target, method, headers: { host: u.host, ...headers } }, res => {
+      let text = ''
+      res.on('data', d => (text += d)).on('end', () => done({ status: res.statusCode, text, headers: res.headers }))
+    })
+    req.on('error', fail).end(body)
+  })
+const socket = (base, headers = {}) =>
+  new Promise(done => {
+    const ws = new WebSocket(base.replace('http', 'ws').replace('localhost', '127.0.0.1'), { headers: { host: new URL(base).host, ...headers } })
+    ws.on('open', () => (ws.close(), done('open'))).on('error', e => done(e.message))
+  })
+const json = { 'content-type': 'application/json', origin: door }
+
+async function api() {
+  await step('signed out: every read, write and socket is refused', async () => {
+    for (const p of ['/api/tree', '/API/tree', '//api/tree', '/%61pi/tree', '/api/elements', '/api/files/x', '/api/history?page=x', '/api/notify', '/media/x.mp4', '/health', '/api/local/devices', '/api/nothing', '/api/auth/../tree', '/%zz']) {
+      const r = await raw(door, p)
+      assert.ok(r.status === 401 || (r.status === 404 && !p.startsWith('/api')) || r.status === 400, `${p}: ${r.status}`)
+      assert.ok(!r.text.includes('nodes'), p)
+    }
+    for (const p of ['/api/tree/ops', '/api/elements', '/api/elements/push', '/api/local/invite'])
+      assert.equal((await raw(door, p, { method: 'POST', headers: json, body: '{}' })).status, 401, p)
+    assert.equal((await raw(door, '/api/elements/clear', { method: 'DELETE', headers: json })).status, 401)
+    assert.match(await socket(door, { origin: door }), /401/)
+  })
+  await step('the app itself opens for anyone; it holds no page', async () => {
+    assert.equal((await raw(door, '/')).status, fs.existsSync(new URL('../dist/frontend/index.html', import.meta.url)) ? 200 : 404)
+    assert.deepEqual(JSON.parse((await raw(door, '/api/auth/me')).text), { success: true, in: false, joined: false })
+  })
+  await step('wrong host, wrong origin, made-up cookie', async () => {
+    assert.equal((await raw(door, '/', { headers: { host: 'evil.example' } })).status, 421)
+    assert.equal((await raw(door, '/api/auth/in/options', { method: 'POST', headers: { ...json, origin: 'https://evil.example' }, body: '{}' })).status, 403)
+    assert.equal((await raw(door, '/api/auth/in/options', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status, 403)
+    assert.equal((await raw(door, '/api/tree', { headers: { cookie: '__Host-devboard=AAAA' } })).status, 401)
+  })
+  await step('this Mac: local names only, no other website, no sign-in', async () => {
+    assert.equal((await raw(rig.direct, '/api/tree')).status, 200)
+    assert.equal((await raw(rig.direct, '/api/tree', { headers: { host: 'evil.example' } })).status, 403)
+    const other = await raw(rig.direct, '/api/tree', { headers: { origin: 'https://evil.example' } })
+    assert.equal(other.status, 403)
+    assert.equal(other.headers['access-control-allow-origin'], undefined)
+    assert.match(await socket(rig.direct, { origin: 'https://evil.example' }), /401/)
+    assert.equal(await socket(rig.direct), 'open')
+  })
+  await step('a code: wrong, too old, or guessed fast is refused', async () => {
+    const tryCode = code => raw(door, '/api/auth/join/options', { method: 'POST', headers: json, body: JSON.stringify({ code }) })
+    assert.equal((await tryCode('AAAABBBCCCC')).status, 401)
+    const made = await rig.call('/api/local/invite', { method: 'POST', body: { minutes: 5 } })
+    assert.match(made.code, /^\w{4}-\w{3}-\w{4}$/)
+    assert.equal((await tryCode(made.code.toLowerCase())).status, 200, 'the right code, typed in small letters')
+    const file = path.join(rig.root, 'auth.json')
+    const saved = fs.readFileSync(file, 'utf8')
+    assert.ok(!saved.includes(made.code.replaceAll('-', '')), 'the code is not on disk')
+    assert.equal(fs.statSync(file).mode & 0o777, 0o600)
+    let last = 0
+    for (let i = 0; i < 24; i++) last = (await tryCode('WRONGWRONG1')).status
+    assert.equal(last, 429)
+  })
+}
+
+async function page() {
+  const { chromium } = await import('@playwright/test')
+  const browser = await chromium.launch()
+  const ctx = await browser.newContext({ viewport: { width: 1180, height: 820 } })
+  ctx.setDefaultTimeout(9000)
+  const tab = await ctx.newPage()
+  const cdp = await ctx.newCDPSession(tab)
+  await cdp.send('WebAuthn.enable')
+  await cdp.send('WebAuthn.addVirtualAuthenticator', {
+    options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
+  })
+  const shot = n => process.env.SHOTS && tab.screenshot({ path: `${process.env.SHOTS}/door-${n}.png` })
+  const saved = () => until('Saved', async () => /Saved/.test(await tab.locator('.save-state').innerText()))
+  try {
+    await step('a new device: the link from draw invite, one tap, and the pages are there', async () => {
+      const { link } = await rig.call('/api/local/invite', { method: 'POST', body: {} })
+      await tab.goto(link)
+      await tab.getByRole('button', { name: 'Set up Face ID' }).waitFor()
+      await shot('join')
+      await tab.getByRole('button', { name: 'Set up Face ID' }).click()
+      await tab.locator('.pager').waitFor()
+      await saved()
+      assert.equal(await tab.locator('.sign-in').count(), 0)
+      const [cookie] = await ctx.cookies()
+      assert.ok(cookie.httpOnly && cookie.secure && cookie.sameSite === 'Strict')
+      assert.ok(cookie.expires - Date.now() / 1000 > 364 * 86400, 'a year')
+    })
+    await step('a reload asks nothing; the code is spent', async () => {
+      await tab.goto('about:blank')
+      await tab.goto(door)
+      await saved()
+      assert.equal(JSON.parse(fs.readFileSync(path.join(rig.root, 'auth.json'), 'utf8')).invites.length, 0)
+    })
+    await step('signed out from the Mac: the page stays, a card asks, drawing goes on', async () => {
+      const { devices } = await rig.call('/api/local/devices')
+      assert.equal(devices.length, 1)
+      assert.equal((await rig.call('/api/local/devices/rm', { method: 'POST', body: { id: devices[0].id } })).status, 200)
+      await tab.getByRole('button', { name: 'Use Face ID' }).waitFor()
+      await shot('signed-out')
+      await tab.getByTestId('toolbar-rectangle').click({ force: true })
+      await tab.mouse.move(300, 400)
+      await tab.mouse.down()
+      await tab.mouse.move(420, 480, { steps: 4 })
+      await tab.mouse.up()
+      await tab.waitForTimeout(600)
+      assert.equal((await rig.elements('main')).length, 0)
+    })
+    await step('Face ID: the drawing goes up', async () => {
+      await tab.getByRole('button', { name: 'Use Face ID' }).click()
+      await until('the shape on the Mac', async () => (await rig.elements('main')).length === 1)
+      await saved()
+    })
+    await step('a lost iPad: draw devices rm --all ends every key', async () => {
+      await rig.call('/api/local/devices/rm', { method: 'POST', body: { all: true } })
+      await tab.locator('.sign-in').waitFor()
+      const { devices, passkeys } = await rig.call('/api/local/devices')
+      assert.deepEqual([devices, passkeys], [[], []])
+    })
+  } catch (error) {
+    await shot('fail')
+    throw error
+  } finally {
+    await browser.close()
+  }
+}
+
+try {
+  if (which !== 'page') await api()
+  if (which !== 'api') await page()
+} catch (error) {
+  console.error(`FAIL ${error.message}`)
+  process.exitCode = 1
+} finally {
+  await rig.stop()
+}

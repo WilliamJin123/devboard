@@ -1,6 +1,6 @@
 import { generateKeyBetween, generateNKeysBetween } from 'fractional-indexing'
 import type { ServerElement } from '../types.js'
-import { elements } from '../types.js'
+import { board } from './board-store.js'
 
 // Excalidraw stacks elements by `index`, with each frame above its children:
 // it inserts a new child (a pen stroke) directly below its frame. Agents send
@@ -19,6 +19,7 @@ const valid = (key: unknown): key is string => {
 }
 
 export function fillMissingIndices(): void {
+  const { elements } = board()
   const list = [...elements.values()]
   const keys = list.map(el => (valid(el.index) ? el.index : null))
   const keyed = list.filter((_, i) => !keys[i])
@@ -47,15 +48,15 @@ export function fillMissingIndices(): void {
 function placeBelowFrames(keyed: ServerElement[]): void {
   const above = new Map<string, ServerElement[]>()
   for (const el of keyed) {
-    const frame = el.frameId ? elements.get(el.frameId as string) : undefined
+    const frame = el.frameId ? board().elements.get(el.frameId as string) : undefined
     if (!frame?.index || !el.index || el.index < frame.index) continue
     above.set(frame.id, [...(above.get(frame.id) ?? []), el])
   }
   for (const [frameId, children] of above) {
-    const top = elements.get(frameId)?.index as string
+    const top = board().elements.get(frameId)?.index as string
     const moving = new Set(children)
     let below: string | null = null
-    for (const el of elements.values()) {
+    for (const el of board().elements.values()) {
       if (moving.has(el) || !el.index || el.index >= top) continue
       if (below === null || el.index > below) below = el.index
     }

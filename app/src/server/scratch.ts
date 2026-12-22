@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express'
-import { elements, type ServerElement } from '../types.js'
+import { board } from '../core/board-store.js'
+import type { ServerElement } from '../types.js'
 import { fail } from './reply.js'
 
 // Local patch: scratch areas. A frame named "Scratch…" holds rough work that must never reach a model.
@@ -10,7 +11,7 @@ export const isTab = (req: Request) => req.get('x-devboard-tab') === '1'
 export const isScratchFrame = (e: ServerElement | undefined) =>
   !!e && e.type === 'frame' && SCRATCH_NAME.test(String(e.name ?? ''))
 export function scratchHidden(): Set<string> {
-  const all = Array.from(elements.values())
+  const all = Array.from(board().elements.values())
   const frames = all.filter(isScratchFrame)
   const hidden = new Set<string>()
   if (!frames.length) return hidden
@@ -31,7 +32,7 @@ export function scratchHidden(): Set<string> {
 export function scratchKept(req: Request): ServerElement[] {
   if (isTab(req)) return []
   const hidden = scratchHidden()
-  return Array.from(elements.values()).filter(e => hidden.has(e.id) || isScratchFrame(e))
+  return Array.from(board().elements.values()).filter(e => hidden.has(e.id) || isScratchFrame(e))
 }
 export function visibleTo<T extends { id: string }>(req: Request, list: T[]): T[] {
   if (isTab(req)) return list
@@ -45,7 +46,7 @@ export function scratchBlock(req: Request, res: Response, id: string, write: boo
     fail(res, 404, `Element with ID ${id} not found`)
     return true
   }
-  if (write && isScratchFrame(elements.get(id))) {
+  if (write && isScratchFrame(board().elements.get(id))) {
     fail(res, 403, 'This is a scratch area. Only William changes it.')
     return true
   }

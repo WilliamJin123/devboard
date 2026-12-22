@@ -1,80 +1,274 @@
-import * as projectFs from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import * as fs from 'node:fs'
 import path from 'node:path'
+import { generateKeyBetween, generateNKeysBetween } from 'fractional-indexing'
+import { type BoardStore, board, createStore, onBoard } from '../core/board-store.js'
+import { closeStore, commitCanvasMutation, openStore } from '../core/canvas-persistence.js'
+import logger from '../logger.js'
 
-// Local patch: projects (boards) in folders. agent.mjs sets EXCALIDRAW_PROJECTS_DIR and EXCALIDRAW_CURRENT_FILE
-// (the open board's path). A board is a folder that holds canvas-state-v1.json; any other folder is a folder.
-// Paths use "/" (clients/acme/flow), at most 5 deep. Opening a board swaps the data directory in this process
-// and sends open tabs the new scene.
+// Local patch: pages in notebooks. A page (board) is a folder that holds canvas-state-v1.json; any other
+// folder is a notebook. Each has page.json: {id, order, paper, cover}. The id is made once and never changes; the
+// path is its name and place, at most 5 deep. Agents name a page by path, tabs by id.
+// Design: designs/2026-12-22-ipad-notebooks.md (1, 2). agent.mjs sets the two folders below.
 export const PROJECTS_DIR = process.env.EXCALIDRAW_PROJECTS_DIR
 export const CURRENT_FILE = process.env.EXCALIDRAW_CURRENT_FILE
-// Every project route checks projectsOff first; these hold the same fact for the helpers below.
 export const projectsRoot = (): string => {
   if (!PROJECTS_DIR) throw new Error('projects off')
   return PROJECTS_DIR
 }
-export const currentFile = (): string => {
-  if (!CURRENT_FILE) throw new Error('projects off')
-  return CURRENT_FILE
-}
-export const BOARD_PATH = /^[A-Za-z0-9][A-Za-z0-9 _-]{0,47}(\/[A-Za-z0-9][A-Za-z0-9 _-]{0,47}){0,4}$/
-// STAR_FILE: an empty marker; it moves, renames and goes to the trash with its board or folder.
+
 export const STATE_FILE = 'canvas-state-v1.json',
   THUMB_FILE = 'thumb.png',
-  STAR_FILE = '.star'
-export const boardPath = (v: unknown): string | null => {
-  const p = String(v ?? '')
-    .split('/')
-    .map(s => s.trim())
-    .join('/')
-  return BOARD_PATH.test(p) ? p : null
+  STAR_FILE = '.star', // an empty marker; it moves and goes to the trash with its folder
+  META_FILE = 'page.json'
+const MAX_DEPTH = 5
+
+export const PAPERS = ['plain', 'dots', 'lines', 'grid'] as const
+export type Paper = (typeof PAPERS)[number]
+/** A notebook's cloth. The app draws each one (frontend/src/Book.tsx). */
+export const COVERS = ['plum', 'sky', 'sage', 'butter', 'peach', 'rose', 'sand', 'slate'] as const
+export type Cover = (typeof COVERS)[number]
+export interface PageNode {
+  id: string
+  kind: 'page' | 'notebook'
+  name: string
+  path: string
+  parent: string | null
+  order: string
+  paper: Paper
+  /** A notebook's own choice; without one the app picks by its id. */
+  cover?: Cover
+  star: boolean
+  /** The state file's time; a device that holds this number holds this page. 0 for a notebook. */
+  rev: number
+  thumb: number
 }
+interface Meta {
+  id: string
+  order: string
+  paper?: Paper
+  cover?: Cover
+}
+
+export const PAGE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+// A name is one folder name: letters and digits of any script, emoji, and everyday punctuation.
+const NAME =
+  /^[\p{L}\p{N}\p{Extended_Pictographic}][\p{L}\p{M}\p{N}\p{Extended_Pictographic}\u200d\ufe0f _\-'’&(),.+!?#@=]{0,47}$/u
+export const pageName = (v: unknown): string | null => {
+  const name = String(v ?? '')
+    .normalize('NFC')
+    .trim()
+    .replace(/[. ]+$/, '')
+  return NAME.test(name) ? name : null
+}
+export const boardPath = (v: unknown): string | null => {
+  const names = String(v ?? '')
+    .split('/')
+    .map(pageName)
+  return names.length <= MAX_DEPTH && names.every(n => n !== null) ? names.join('/') : null
+}
+
 export const projectDir = (p: string) => path.join(projectsRoot(), ...p.split('/'))
-export const currentProject = (): string => {
-  if (!CURRENT_FILE) return 'main'
+export const within = (p: string, root: string) => p === root || p.startsWith(`${root}/`)
+export const parentOf = (p: string) => p.split('/').slice(0, -1).join('/')
+const mtime = (file: string): number => {
   try {
-    return boardPath(projectFs.readFileSync(CURRENT_FILE, 'utf8').trim()) ?? 'main'
+    return Math.round(fs.statSync(file).mtimeMs)
   } catch {
-    return 'main'
+    return 0
   }
 }
-export const isBoard = (p: string) =>
-  p === currentProject() || projectFs.existsSync(path.join(projectDir(p), STATE_FILE))
-export const within = (p: string, root: string) => p === root || p.startsWith(`${root}/`)
-// Every board and folder under PROJECTS_DIR. Boards hold no folders.
-export function walkProjects() {
-  const boards: { path: string; updated: number; thumb: boolean }[] = [],
-    folders: string[] = [],
-    starred: string[] = []
-  const walk = (rel: string, depth: number) => {
-    for (const d of projectFs.readdirSync(rel ? projectDir(rel) : projectsRoot(), { withFileTypes: true })) {
-      const p = rel ? `${rel}/${d.name}` : d.name
-      if (!d.isDirectory() || !boardPath(p) || boardPath(p) !== p) continue
-      if (projectFs.existsSync(path.join(projectDir(p), STAR_FILE))) starred.push(p)
-      if (isBoard(p)) {
-        const st = (f: string) => {
-          try {
-            return projectFs.statSync(path.join(projectDir(p), f)).mtimeMs
-          } catch {
-            return 0
-          }
-        }
-        boards.push({ path: p, updated: Math.round(st(STATE_FILE)), thumb: st(THUMB_FILE) > 0 })
-      } else {
-        folders.push(p)
-        if (depth < 4) walk(p, depth + 1)
-      }
+
+export function writeJson(file: string, value: unknown): void {
+  const tmp = `${file}.tmp-${process.pid}`
+  fs.writeFileSync(tmp, `${JSON.stringify(value)}\n`)
+  fs.renameSync(tmp, file)
+}
+export const readJson = <T>(file: string): T | null => {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8')) as T
+  } catch {
+    return null
+  }
+}
+
+export const isOrder = (v: unknown): v is string => {
+  if (typeof v !== 'string') return false
+  try {
+    generateKeyBetween(v, null)
+    return true
+  } catch {
+    return false
+  }
+}
+const readMeta = (p: string): Meta | null => {
+  const m = readJson<Meta>(path.join(projectDir(p), META_FILE))
+  return m && PAGE_ID.test(m.id) && isOrder(m.order) ? m : null
+}
+export const writeMeta = (p: string, meta: Meta) => writeJson(path.join(projectDir(p), META_FILE), meta)
+
+/** Pages and notebooks side by side, in their own order. */
+export const inOrder = (a: PageNode, b: PageNode) =>
+  a.order < b.order ? -1 : a.order > b.order ? 1 : a.name.localeCompare(b.name)
+
+// Every page and notebook on disk. A folder with no page.json (made by hand, or before 12-22) gets one here.
+export function tree(): PageNode[] {
+  const nodes: PageNode[] = []
+  const seen = new Set<string>()
+  const walk = (dir: string, parent: string | null, depth: number): void => {
+    const found: { name: string; p: string; meta: Meta | null }[] = []
+    for (const d of fs.readdirSync(dir ? projectDir(dir) : projectsRoot(), { withFileTypes: true })) {
+      if (!d.isDirectory() || pageName(d.name) !== d.name.normalize('NFC')) continue
+      const p = dir ? `${dir}/${d.name}` : d.name
+      const meta = readMeta(p)
+      // a folder copied by hand carries its source's id: the copy gets its own
+      found.push({ name: d.name, p, meta: meta && !seen.has(meta.id) ? meta : null })
+      if (meta) seen.add(meta.id)
+    }
+    const fresh = found.filter(f => !f.meta).sort((a, b) => a.name.localeCompare(b.name))
+    if (fresh.length) {
+      const last = found.reduce<string | null>((m, f) => (f.meta && (!m || f.meta.order > m) ? f.meta.order : m), null)
+      generateNKeysBetween(last, null, fresh.length).forEach((order, i) => {
+        const f = fresh[i]
+        if (!f) return
+        f.meta = { id: randomUUID(), order }
+        seen.add(f.meta.id)
+        writeMeta(f.p, f.meta)
+      })
+    }
+    for (const { name, p, meta } of found) {
+      if (!meta) continue
+      const rev = mtime(path.join(projectDir(p), STATE_FILE))
+      nodes.push({
+        id: meta.id,
+        kind: rev ? 'page' : 'notebook',
+        name,
+        path: p,
+        parent,
+        order: meta.order,
+        paper: meta.paper ?? 'plain',
+        ...(meta.cover && !rev ? { cover: meta.cover } : {}),
+        star: fs.existsSync(path.join(projectDir(p), STAR_FILE)),
+        rev,
+        thumb: rev ? mtime(path.join(projectDir(p), THUMB_FILE)) : 0,
+      })
+      if (!rev && depth < MAX_DEPTH) walk(p, meta.id, depth + 1)
     }
   }
-  walk('', 0)
-  return {
-    boards: boards.sort((a, b) => a.path.localeCompare(b.path)),
-    folders: folders.sort(),
-    starred: starred.sort(),
-  }
+  walk('', null, 1)
+  return nodes.sort(inOrder)
 }
-// A board or folder may not sit inside a board.
-export const parentIsBoard = (p: string) =>
-  p
-    .split('/')
-    .slice(0, -1)
-    .some((_, i, a) => isBoard(a.slice(0, i + 1).join('/')))
+
+// Old paths, so a session that knows a page by its former name still finds it.
+const treeDir = () => path.join(projectsRoot(), '.tree')
+export const treeFile = (name: string) => {
+  fs.mkdirSync(treeDir(), { recursive: true })
+  return path.join(treeDir(), name)
+}
+export function rememberPaths(moved: { id: string; from: string }[]): void {
+  const file = treeFile('aliases.json')
+  const aliases = readJson<Record<string, string>>(file) ?? {}
+  for (const { id, from } of moved) aliases[from] = id
+  writeJson(file, aliases)
+}
+
+/** A page or notebook by id, path or former path. */
+export function findNode(ref: unknown, nodes = tree()): PageNode | null {
+  const v = String(ref ?? '').normalize('NFC')
+  if (PAGE_ID.test(v)) return nodes.find(n => n.id === v) ?? null
+  const p = boardPath(v)
+  if (!p) return null
+  const hit = nodes.find(n => n.path.toLowerCase() === p.toLowerCase())
+  if (hit) return hit
+  const id = readJson<Record<string, string>>(treeFile('aliases.json'))?.[p]
+  return nodes.find(n => n.id === id) ?? null
+}
+
+// Open stores, by page id. A page loads on its first request and stays while it is in use.
+const stores = new Map<string, BoardStore>()
+const KEEP = 24,
+  IDLE_MS = 10 * 60_000
+let inUse: (id: string) => boolean = () => false
+/** ws.ts says which pages a tab shows; those never close. */
+export const setInUse = (test: (id: string) => boolean) => {
+  inUse = test
+}
+
+export function storeOf(node: PageNode): BoardStore {
+  const open = stores.get(node.id)
+  if (open) {
+    open.usedAt = Date.now()
+    return open
+  }
+  for (const [id, s] of stores) {
+    if (stores.size < KEEP) break
+    if (Date.now() - s.usedAt < IDLE_MS || inUse(id)) continue
+    closeStore(s)
+    stores.delete(id)
+  }
+  const store = openStore(createStore(projectDir(node.path), node.id))
+  stores.set(node.id, store)
+  logger.info(`Loaded "${node.path}" (${store.elements.size} elements)`)
+  return store
+}
+export const openStores = (): BoardStore[] => [...stores.values()]
+export function dropStore(id: string): void {
+  const s = stores.get(id)
+  if (!s) return
+  closeStore(s)
+  stores.delete(id)
+}
+export const closeStores = (): void => {
+  for (const s of stores.values()) closeStore(s)
+  stores.clear()
+}
+
+/** The path of the board this request runs on. */
+export const boardName = (): string => {
+  const { dir } = board()
+  return PROJECTS_DIR && dir ? path.relative(PROJECTS_DIR, dir).split(path.sep).join('/') : 'main'
+}
+
+/** Make a page with an empty scene on disk, so it is a page from its first moment. */
+export function makePage(p: string, meta?: Partial<Meta>): PageNode {
+  const siblings = tree().filter(n => parentOf(n.path) === parentOf(p))
+  fs.mkdirSync(projectDir(p), { recursive: true })
+  writeMeta(p, {
+    id: meta?.id ?? readMeta(p)?.id ?? randomUUID(),
+    order: meta?.order ?? generateKeyBetween(siblings.at(-1)?.order ?? null, null),
+    ...(meta?.paper && meta.paper !== 'plain' ? { paper: meta.paper } : {}),
+  })
+  const id = readMeta(p)?.id as string
+  if (!mtime(path.join(projectDir(p), STATE_FILE))) {
+    const store = openStore(createStore(projectDir(p), id))
+    stores.set(id, store)
+    onBoard(store, () => commitCanvasMutation(() => {}))
+  }
+  const node = findNode(id)
+  if (!node) throw new Error(`could not make ${p}`)
+  return node
+}
+
+// The page a tab showed last: the board an agent gets when it names none.
+export function currentNode(): PageNode {
+  let name = 'main'
+  try {
+    name = fs.readFileSync(CURRENT_FILE as string, 'utf8').trim() || name
+  } catch {
+    /* first start */
+  }
+  const nodes = tree()
+  const hit = findNode(name, nodes)
+  if (hit?.kind === 'page') return hit
+  const newest = nodes.filter(n => n.kind === 'page').sort((a, b) => b.rev - a.rev)[0]
+  return newest ?? makePage(boardPath(name) ?? 'main')
+}
+export function setCurrent(node: PageNode): void {
+  if (!CURRENT_FILE) return
+  try {
+    if (fs.readFileSync(CURRENT_FILE, 'utf8').trim() === node.path) return
+  } catch {
+    /* first start */
+  }
+  fs.writeFileSync(CURRENT_FILE, `${node.path}\n`)
+}

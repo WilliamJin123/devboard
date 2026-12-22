@@ -35,6 +35,7 @@ import {
 import { prepareElement, prepareElementUpdate, sanitizeFilePath } from './normalize.js'
 import { wrapSceneAsObsidianMd } from './obsidian-md.js'
 import { buildSceneFile, importScene } from './scene-io.js'
+import { SHAPE_NAMES } from './shapes.js'
 import { exportToExcalidrawUrl } from './share-url.js'
 
 // Shared by export_to_image and get_canvas_screenshot (see IMAGE_RENDER_PROPERTIES)
@@ -57,7 +58,10 @@ const PointSchema = z.union([PointObjectSchema, PointTupleSchema])
 // Schema definitions using zod
 const ElementSchema = z.object({
   id: z.string().optional(),
-  type: z.enum(Object.values(EXCALIDRAW_ELEMENT_TYPES) as [ExcalidrawElementType, ...ExcalidrawElementType[]]),
+  type: z
+    .enum(Object.values(EXCALIDRAW_ELEMENT_TYPES) as [ExcalidrawElementType, ...ExcalidrawElementType[]])
+    .optional(),
+  shape: z.enum(SHAPE_NAMES).optional(),
   x: z.number(),
   y: z.number(),
   width: z.number().optional(),
@@ -82,6 +86,8 @@ const ElementSchema = z.object({
   endArrowhead: z.string().optional(),
   startArrowhead: z.string().optional(),
 })
+
+const NewElementSchema = ElementSchema.refine(el => el.type || el.shape, 'Give a `type` or a `shape`')
 
 const ElementIdSchema = z.object({
   id: z.string(),
@@ -143,7 +149,7 @@ export async function callExcalidrawTool(
 
     switch (name) {
       case 'create_element': {
-        const params = ElementSchema.parse(args)
+        const params = NewElementSchema.parse(args)
         logger.info('Creating element via MCP', { type: params.type })
 
         const excalidrawElement = prepareElement(params)
@@ -171,7 +177,7 @@ export async function callExcalidrawTool(
         }
       }
       case 'update_element': {
-        const params = ElementIdSchema.merge(ElementSchema.partial()).parse(args)
+        const params = ElementIdSchema.merge(ElementSchema.omit({ shape: true }).partial()).parse(args)
         const { id, ...updates } = params
 
         if (!id) throw new Error('Element ID is required')
@@ -447,7 +453,7 @@ export async function callExcalidrawTool(
         }
       }
       case 'batch_create_elements': {
-        const params = z.object({ elements: z.array(ElementSchema) }).parse(args)
+        const params = z.object({ elements: z.array(NewElementSchema) }).parse(args)
         logger.info('Batch creating elements via MCP', { count: params.elements.length })
 
         const createdElements: ServerElement[] = params.elements.map(elementData => prepareElement(elementData))

@@ -24,6 +24,22 @@ export type ExportRequest = {
   options?: ExportImageOptions
 }
 
+/** A box to crop an export to: a frame that is not in the scene. */
+export const areaFrame = (a: { x: number; y: number; w: number; h: number }) =>
+  ({
+    id: '__area',
+    type: 'frame',
+    x: a.x,
+    y: a.y,
+    width: a.w,
+    height: a.h,
+    angle: 0,
+    name: null,
+    groupIds: [],
+    frameId: null,
+    isDeleted: false,
+  }) as unknown as ExcalidrawFrameLikeElement
+
 // `ready`: the scene on screen is complete; an export of a half-loaded scene is refused, not rendered.
 export async function exportForServer(
   api: ExcalidrawImperativeAPI,
@@ -56,19 +72,7 @@ export async function exportForServer(
           | NonDeleted<ExcalidrawFrameLikeElement>
           | undefined) ?? null)
       : opts.area // Local patch: a marked area crops like a frame that is not in the scene.
-        ? ({
-            id: '__area',
-            type: 'frame',
-            x: opts.area.x,
-            y: opts.area.y,
-            width: opts.area.w,
-            height: opts.area.h,
-            angle: 0,
-            name: null,
-            groupIds: [],
-            frameId: null,
-            isDeleted: false,
-          } as unknown as ExcalidrawFrameLikeElement)
+        ? areaFrame(opts.area)
         : null
     if (opts.frameId && !exportingFrame) throw new Error(`Unknown frame id: ${opts.frameId}`)
     let exportElements =
@@ -86,6 +90,7 @@ export async function exportForServer(
     const appState = api.getAppState()
     const exportAppState = {
       ...appState,
+      viewBackgroundColor: '#ffffff', // the canvas itself is clear: the paper shows through
       exportBackground: data.background !== false,
       exportEmbedScene: embedScene,
       ...(opts.dark !== undefined ? { exportWithDarkMode: opts.dark } : {}),

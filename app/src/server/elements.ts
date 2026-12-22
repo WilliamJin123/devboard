@@ -1,7 +1,10 @@
+import { appendFileSync } from 'node:fs'
 import type { Express, Request, Response } from 'express'
 import { z } from 'zod'
+import { board } from '../core/board-store.js'
 import { commitCanvasMutation } from '../core/canvas-persistence.js'
 import { normalizePoints } from '../core/normalize.js'
+import { bodyOf, isPart, SHAPE_NAMES, shapeOf } from '../core/shapes.js'
 import logger from '../logger.js'
 import {
   type BatchCreatedMessage,
@@ -10,19 +13,15 @@ import {
   type ElementUpdatedMessage,
   EXCALIDRAW_ELEMENT_TYPES,
   type ExcalidrawElementType,
-  elements,
   generateId,
   normalizeFontFamily,
   type ServerElement,
 } from '../types.js'
-import { currentProject } from './boards.js'
+import { boardName, PROJECTS_DIR, treeFile } from './boards.js'
+import { asStored, dependents, follow, freshNonce } from './follow.js'
 import { fail, mutationErrorStatus } from './reply.js'
 import { scratchBlock, scratchKept, visibleTo } from './scratch.js'
-import { broadcast } from './ws.js'
-
-// Every server-side write is an edit: a new versionNonce with each version, so Excalidraw's tie-break
-// (same version, lower nonce wins) stays fair between the server and the tabs.
-export const freshNonce = () => Math.floor(Math.random() * 2 ** 31)
+import { broadcast, viewers } from './ws.js'
 
 function normalizeLineBreakMarkup(text: string): string {
   return text.replace(/<\s*b\s*r\s*\/?\s*>/gi, '\n').replace(/\n{3,}/g, '\n\n')
@@ -43,6 +42,12 @@ const elementFields = {
   label: z
     .object({
       text: z.string(),
+      fontSize: z.number().optional(),
+      fontFamily: z.union([z.string(), z.number()]).optional(),
+      strokeColor: z.string().optional(),
+      textAlign: z.string().optional(),
+      verticalAlign: z.string().optional(),
+      groupIds: z.array(z.string()).optional(),
     })
     .optional(),
   fontSize: z.number().optional(),
@@ -109,16 +114,21 @@ const elementType = z.enum(
 
 const point = z.union([z.tuple([z.number(), z.number()]), z.object({ x: z.number(), y: z.number() })])
 
-const CreateElementSchema = z
-  .object({
-    id: z.string().optional(), // Allow passing ID for MCP sync
-    type: elementType,
-    x: z.number(),
-    y: z.number(),
-    points: z.any().optional(),
-    ...elementFields,
-  })
-  .passthrough()
+// A drawn shape (core/shapes.ts) needs no type: {"shape": "bucket", "x": 0, "y": 0, "label": {"text": "Photos"}}
+const CreateElementSchema = z.preprocess(
+  el => (el && typeof el === 'object' && 'shape' in el ? { ...el, type: 'rectangle' } : el),
+  z
+    .object({
+      id: z.string().optional(), // Allow passing ID for MCP sync
+      type: elementType,
+      shape: z.enum(SHAPE_NAMES).optional(),
+      x: z.number(),
+      y: z.number(),
+      points: z.any().optional(),
+      ...elementFields,
+    })
+    .passthrough(),
+)
 
 const UpdateElementSchema = z
   .object({
@@ -180,22 +190,23 @@ function computeEdgePoint(el: ServerElement, targetCenterX: number, targetCenter
   }
 }
 
-// Helper: resolve arrow bindings in a batch
-function resolveArrowBindings(batchElements: ServerElement[], includeExisting = true): void {
+// Helper: resolve arrow bindings in a batch. An arrow with 3 or more points keeps its middle ones, so a bound
+// arrow can go round a shape. `bound`: also read the bindings a tab wrote, which have no start/end.
+function resolveArrowBindings(batchElements: ServerElement[], includeExisting = true, bound = false): void {
   const elementMap = new Map<string, ServerElement>()
   for (const el of batchElements) elementMap.set(el.id, el)
 
   // Also check existing elements for cross-batch references
   if (includeExisting) {
-    elements.forEach((el, id) => {
+    board().elements.forEach((el, id) => {
       if (!elementMap.has(id)) elementMap.set(id, el)
     })
   }
 
   for (const el of batchElements) {
     if (el.type !== 'arrow' && el.type !== 'line') continue
-    const startRef = el.start
-    const endRef = el.end
+    const startRef = el.start ?? (bound && el.startBinding ? { id: el.startBinding.elementId } : undefined)
+    const endRef = el.end ?? (bound && el.endBinding ? { id: el.endBinding.elementId } : undefined)
 
     if (!startRef && !endRef) continue
 
@@ -210,16 +221,25 @@ function resolveArrowBindings(batchElements: ServerElement[], includeExisting = 
       ? { x: endEl.x + (endEl.width || 0) / 2, y: endEl.y + (endEl.height || 0) / 2 }
       : { x: el.x + 100, y: el.y }
 
+    const last = el.points?.at(-1)
+    const via = (el.points ?? []).slice(1, -1).map(([x, y]) => ({ x: el.x + x, y: el.y + y }))
+    // a free end stays where it is
+    if (!endEl && last) Object.assign(endCenter, { x: el.x + last[0], y: el.y + last[1] })
+
     const GAP = 8
-    const startPt = startEl ? computeEdgePoint(startEl, endCenter.x, endCenter.y) : startCenter
-    const endPt = endEl ? computeEdgePoint(endEl, startCenter.x, startCenter.y) : endCenter
+    const startAim = via[0] ?? endCenter
+    const endAim = via.at(-1) ?? startCenter
+    const startPt = startEl ? computeEdgePoint(startEl, startAim.x, startAim.y) : startCenter
+    const endPt = endEl ? computeEdgePoint(endEl, endAim.x, endAim.y) : endCenter
 
     // Apply gap: move start point slightly away from source, end point slightly away from target
-    const startDx = endPt.x - startPt.x
-    const startDy = endPt.y - startPt.y
+    const startTo = via[0] ?? endPt
+    const endTo = via.at(-1) ?? startPt
+    const startDx = startEl ? startTo.x - startPt.x : 0
+    const startDy = startEl ? startTo.y - startPt.y : 0
     const startDist = Math.sqrt(startDx * startDx + startDy * startDy) || 1
-    const endDx = startPt.x - endPt.x
-    const endDy = startPt.y - endPt.y
+    const endDx = endEl ? endTo.x - endPt.x : 0
+    const endDy = endEl ? endTo.y - endPt.y : 0
     const endDist = Math.sqrt(endDx * endDx + endDy * endDy) || 1
 
     const finalStart = {
@@ -234,10 +254,7 @@ function resolveArrowBindings(batchElements: ServerElement[], includeExisting = 
     // Set arrow position and points
     el.x = finalStart.x
     el.y = finalStart.y
-    el.points = [
-      [0, 0],
-      [finalEnd.x - finalStart.x, finalEnd.y - finalStart.y],
-    ]
+    el.points = [finalStart, ...via, finalEnd].map((p): [number, number] => [p.x - finalStart.x, p.y - finalStart.y])
 
     // Do NOT delete `start` and `end` here.
     // Excalidraw's frontend `convertToExcalidrawElements` method looks for these exact properties
@@ -251,16 +268,35 @@ function resolveArrowBindings(batchElements: ServerElement[], includeExisting = 
 // update/align/distribute moved their endpoints. Returns the re-routed arrows.
 function rerouteBoundArrows(movedId: string): ServerElement[] {
   const rerouted: ServerElement[] = []
-  elements.forEach(el => {
+  board().elements.forEach(el => {
     if (el.type !== 'arrow' && el.type !== 'line') return
-    if (el.start?.id !== movedId && el.end?.id !== movedId) return
-    resolveArrowBindings([el])
+    // a right-angled arrow a tab routed stays: only Excalidraw knows how to route it again
+    const drawn = el.elbowed ? [] : [el.startBinding?.elementId, el.endBinding?.elementId]
+    if (![el.start?.id, el.end?.id, ...drawn].includes(movedId)) return
+    resolveArrowBindings([el], true, true)
     el.updatedAt = new Date().toISOString()
     el.version = (el.version || 0) + 1
     el.versionNonce = freshNonce()
     rerouted.push(el)
   })
   return rerouted
+}
+
+// An element drawn again under its old id is an edit of it: the version goes up, or the tabs keep the old one.
+// A shape also drops the lines and the label it had. Returns the ids that are gone.
+function store(made: ServerElement[]): string[] {
+  const { elements } = board()
+  const was = new Map(made.map(el => [el.id, elements.get(el.id)?.version ?? 0]))
+  const gone = made.filter(shapeOf).flatMap(el => dependents(el.id).map(old => old.id))
+  for (const id of gone) elements.delete(id)
+  for (const el of made) {
+    el.version = (was.get(el.id) ?? 0) + 1
+    elements.set(el.id, el)
+  }
+  return gone.filter(id => !elements.has(id))
+}
+const tellGone = (ids: string[]) => {
+  for (const elementId of ids) broadcast({ type: 'element_deleted', elementId } as ElementDeletedMessage)
 }
 
 // Merge push from a tab: only the shapes it changed, deletes included (isDeleted). Excalidraw's rule
@@ -274,17 +310,31 @@ const isPushedElement = (e: unknown): e is PushedElement =>
   typeof (e as PushedElement).id === 'string' &&
   Number.isFinite((e as PushedElement).version)
 
+// Two edits of one element met and one lost: both go to conflicts.jsonl, so nothing drawn is ever gone.
+function keepLost(lost: ServerElement[], won: ServerElement[]): void {
+  if (!lost.length || !PROJECTS_DIR) return
+  const at = new Date().toISOString()
+  try {
+    const lines = lost.map((mine, i) =>
+      JSON.stringify({ at, page: board().id, path: boardName(), lost: mine, won: won[i] }),
+    )
+    appendFileSync(treeFile('conflicts.jsonl'), `${lines.join('\n')}\n`)
+  } catch (error) {
+    logger.warn('Could not keep a lost edit:', error)
+  }
+}
+
 export function mountElements(app: Express): void {
   // Get all elements
   app.get('/api/elements', (req: Request, res: Response) => {
     try {
-      const elementsArray = visibleTo(req, Array.from(elements.values()))
+      const elementsArray = visibleTo(req, Array.from(board().elements.values()))
       // The board name comes with its scene, so a tab that missed a switch never merges into the wrong one.
       res.json({
         success: true,
         elements: elementsArray,
         count: elementsArray.length,
-        project: currentProject(),
+        project: boardName(),
       })
     } catch (error) {
       logger.error('Error fetching elements:', error)
@@ -300,29 +350,15 @@ export function mountElements(app: Express): void {
 
       // Prioritize passed ID (for MCP sync), otherwise generate new ID
       const id = params.id || generateId()
-      const element: ServerElement = {
-        id,
-        ...params,
-        fontFamily: normalizeFontFamily(params.fontFamily),
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        version: 1,
-        versionNonce: freshNonce(),
-      }
-
-      // Resolve arrow bindings against existing elements
-      if (element.type === 'arrow' || element.type === 'line') {
-        resolveArrowBindings([element])
-      }
-
-      commitCanvasMutation(() => elements.set(id, element))
+      const made = asStored({ id, ...params, fontFamily: normalizeFontFamily(params.fontFamily) })
+      resolveArrowBindings(made)
+      const [element] = made as [ServerElement]
+      const gone = commitCanvasMutation(() => store(made))
 
       // Broadcast to all connected clients
-      const message: ElementCreatedMessage = {
-        type: 'element_created',
-        element: element,
-      }
-      broadcast(message)
+      tellGone(gone)
+      if (made.length > 1) broadcast({ type: 'elements_batch_created', elements: made } as BatchCreatedMessage)
+      else broadcast({ type: 'element_created', element } as ElementCreatedMessage)
 
       res.json({
         success: true,
@@ -346,12 +382,16 @@ export function mountElements(app: Express): void {
         return fail(res, 400, 'Element ID is required')
       }
 
-      const existingElement = elements.get(id)
+      const existingElement = board().elements.get(id)
       if (!existingElement) {
         return fail(res, 404, `Element with ID ${id} not found`)
       }
 
-      const updatedElement: ServerElement = {
+      const owner = bodyOf(existingElement, Array.from(board().elements.values()))
+      if (owner) return fail(res, 400, `Element ${id} is a line of "${owner.id}"; update "${owner.id}"`)
+      if (updates.shape) return fail(res, 400, `To change its shape, add "${id}" again with the new one`)
+
+      const edited: ServerElement = {
         ...existingElement,
         ...updates,
         // Points come as [x, y] tuples or {x, y}; the canvas stores tuples.
@@ -362,6 +402,7 @@ export function mountElements(app: Express): void {
         version: (existingElement.version || 0) + 1,
         versionNonce: freshNonce(),
       }
+      const { element: updatedElement, also } = follow(existingElement, edited, updates as Partial<ServerElement>)
 
       // Keep Excalidraw text source in sync when clients update text via REST.
       // If originalText lags behind text, rendered wrapping/position can drift.
@@ -388,23 +429,24 @@ export function mountElements(app: Express): void {
 
       // Moving/resizing a shape must drag its bound arrows along. Keep the
       // element update and every in-place arrow reroute in one durable mutation.
-      const geometryChanged = ['x', 'y', 'width', 'height'].some(key => Object.hasOwn(body, key))
+      const geometryChanged = (['x', 'y', 'width', 'height'] as const).some(
+        k => updatedElement[k] !== existingElement[k],
+      )
       const reroutedArrows = commitCanvasMutation(() => {
-        elements.set(id, updatedElement)
+        board().elements.set(id, updatedElement)
+        for (const el of also) {
+          if (el.isDeleted) board().elements.delete(el.id)
+          else board().elements.set(el.id, el)
+        }
         return geometryChanged && updatedElement.type !== 'arrow' && updatedElement.type !== 'line'
           ? rerouteBoundArrows(id)
           : []
       })
 
-      // Publish only after the complete mutation has been checkpointed.
-      const message: ElementUpdatedMessage = {
-        type: 'element_updated',
-        element: updatedElement,
-      }
-      broadcast(message)
-      for (const arrow of reroutedArrows) {
-        broadcast({ type: 'element_updated', element: arrow } as ElementUpdatedMessage)
-      }
+      // Publish only after the complete mutation has been checkpointed, as one message: a tab draws it once.
+      const changed = [updatedElement, ...also, ...reroutedArrows]
+      if (changed.length > 1) broadcast({ type: 'elements_merged', elements: changed })
+      else broadcast({ type: 'element_updated', element: updatedElement } as ElementUpdatedMessage)
 
       res.json({
         success: true,
@@ -420,10 +462,10 @@ export function mountElements(app: Express): void {
   app.delete('/api/elements/clear', (req: Request, res: Response) => {
     try {
       const kept = scratchKept(req)
-      const count = elements.size - kept.length
+      const count = board().elements.size - kept.length
       commitCanvasMutation(() => {
-        elements.clear()
-        for (const e of kept) elements.set(e.id, e)
+        board().elements.clear()
+        for (const e of kept) board().elements.set(e.id, e)
       })
 
       broadcast({
@@ -454,19 +496,18 @@ export function mountElements(app: Express): void {
         return fail(res, 400, 'Element ID is required')
       }
 
-      if (!elements.has(id)) {
+      if (!board().elements.has(id)) {
         return fail(res, 404, `Element with ID ${id} not found`)
       }
       if (scratchBlock(req, res, id, true)) return
 
-      commitCanvasMutation(() => elements.delete(id))
+      const gone = [id, ...dependents(id).map(el => el.id)]
+      commitCanvasMutation(() => {
+        for (const one of gone) board().elements.delete(one)
+      })
 
       // Broadcast to all connected clients
-      const message: ElementDeletedMessage = {
-        type: 'element_deleted',
-        elementId: id,
-      }
-      broadcast(message)
+      tellGone(gone)
 
       res.json({
         success: true,
@@ -482,7 +523,7 @@ export function mountElements(app: Express): void {
   app.get('/api/elements/search', (req: Request, res: Response) => {
     try {
       const { type, x_min, x_max, y_min, y_max, ...filters } = req.query
-      let results = visibleTo(req, Array.from(elements.values()))
+      let results = visibleTo(req, Array.from(board().elements.values()))
 
       // Filter by type if specified
       if (type && typeof type === 'string') {
@@ -528,7 +569,7 @@ export function mountElements(app: Express): void {
         return fail(res, 400, 'Element ID is required')
       }
 
-      const element = elements.get(id)
+      const element = board().elements.get(id)
 
       if (!element) {
         return fail(res, 404, `Element with ID ${id} not found`)
@@ -563,17 +604,7 @@ export function mountElements(app: Express): void {
         const params = CreateElementSchema.parse(elementData)
         // Prioritize passed ID (for MCP sync), otherwise generate new ID
         const id = params.id || generateId()
-        const element: ServerElement = {
-          id,
-          ...params,
-          fontFamily: normalizeFontFamily(params.fontFamily),
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-          version: 1,
-          versionNonce: freshNonce(),
-        }
-
-        createdElements.push(element)
+        createdElements.push(...asStored({ id, ...params, fontFamily: normalizeFontFamily(params.fontFamily) }))
       })
 
       // Fully prepare the batch before mutating storage. Replacement imports do
@@ -581,13 +612,13 @@ export function mountElements(app: Express): void {
       resolveArrowBindings(createdElements, !replace)
 
       const kept = replace ? scratchKept(req) : []
-      const replacedCount = replace ? elements.size - kept.length : 0
-      commitCanvasMutation(() => {
+      const replacedCount = replace ? board().elements.size - kept.length : 0
+      const gone = commitCanvasMutation(() => {
         if (replace) {
-          elements.clear()
-          for (const e of kept) elements.set(e.id, e)
+          board().elements.clear()
+          for (const e of kept) board().elements.set(e.id, e)
         }
-        for (const el of createdElements) elements.set(el.id, el)
+        return store(createdElements)
       })
 
       // Publish only after clear + replacement have reached one checkpoint.
@@ -600,6 +631,7 @@ export function mountElements(app: Express): void {
       }
 
       // Broadcast to all connected clients
+      tellGone(gone)
       const message: BatchCreatedMessage = {
         type: 'elements_batch_created',
         elements: [...kept.filter(e => !createdElements.some(c => c.id === e.id)), ...createdElements],
@@ -608,8 +640,9 @@ export function mountElements(app: Express): void {
 
       res.json({
         success: true,
-        elements: createdElements,
-        count: createdElements.length,
+        // a drawn shape answers as one element: its lines are not the agent's business
+        elements: createdElements.filter(e => !isPart(e)),
+        count: createdElements.filter(e => !isPart(e)).length,
       })
     } catch (error) {
       logger.error('Error batch creating elements:', error)
@@ -671,14 +704,14 @@ export function mountElements(app: Express): void {
       })
 
       // Record element count before sync
-      const beforeCount = elements.size
+      const beforeCount = board().elements.size
       let successCount = 0
       const processedElements: ServerElement[] = []
 
       const kept = scratchKept(req)
       commitCanvasMutation(() => {
-        elements.clear()
-        for (const e of kept) elements.set(e.id, e)
+        board().elements.clear()
+        for (const e of kept) board().elements.set(e.id, e)
         frontendElements.forEach((element: ServerElement, index: number) => {
           try {
             // Ensure element has ID, generate one if missing
@@ -694,7 +727,7 @@ export function mountElements(app: Express): void {
               version: element.version || 1,
             }
 
-            elements.set(elementId, processedElement)
+            board().elements.set(elementId, processedElement)
             processedElements.push(processedElement)
             successCount++
           } catch (elementError) {
@@ -721,7 +754,7 @@ export function mountElements(app: Express): void {
         count: successCount,
         syncedAt: new Date().toISOString(),
         beforeCount,
-        afterCount: elements.size,
+        afterCount: board().elements.size,
       })
     } catch (error) {
       logger.error('Sync error:', error)
@@ -741,42 +774,45 @@ export function mountElements(app: Express): void {
       }
       const applied: { id: string; version: number; versionNonce: number }[] = []
       const rejected: ServerElement[] = []
+      const lost: ServerElement[] = [] // the tab's edits a newer one beat
       const changed: ServerElement[] = []
       commitCanvasMutation(() => {
         for (const el of incoming) {
-          const cur = elements.get(el.id)
+          const cur = board().elements.get(el.id)
           const nonce = (e: { versionNonce?: number }) => e.versionNonce ?? 0
           const curVersion = cur?.version ?? 0 // every stored element carries one
           const same = cur && curVersion === el.version && nonce(cur) === nonce(el)
           const wins = !cur || el.version > curVersion || (el.version === curVersion && nonce(el) < nonce(cur))
           if (!same && !wins) {
             rejected.push(cur)
+            lost.push(el)
             continue
           }
           applied.push({ id: el.id, version: el.version, versionNonce: nonce(el) })
           if (same) continue
           if (el.isDeleted) {
             if (cur) {
-              elements.delete(el.id)
+              board().elements.delete(el.id)
               changed.push(el)
             }
             continue
           }
           const next: ServerElement = { ...el, syncedAt: new Date().toISOString(), source: 'frontend_push' }
-          elements.set(el.id, next)
+          board().elements.set(el.id, next)
           changed.push(next)
           // A real label now exists: the container drops its skeleton label, or the next load makes it twice.
-          const box = el.type === 'text' && el.containerId ? elements.get(el.containerId) : undefined
+          const box = el.type === 'text' && el.containerId ? board().elements.get(el.containerId) : undefined
           if (box?.label) {
             const { label: _label, ...rest } = box
-            elements.set(box.id, rest)
+            board().elements.set(box.id, rest)
             changed.push(rest)
           }
         }
       })
       // Deletes go out as the deleted element, so each tab can weigh its version like any edit.
       if (changed.length) broadcast({ type: 'elements_merged', elements: changed })
-      res.json({ success: true, applied, rejected })
+      keepLost(lost, rejected)
+      res.json({ success: true, applied, rejected, rev: board().rev })
     } catch (error) {
       logger.error('Push error:', error)
       fail(res, mutationErrorStatus(error, 500), (error as Error).message)

@@ -15,9 +15,9 @@ import {
   unlinkSync,
   writeFileSync,
 } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join } from 'node:path'
 import type { ExcalidrawFile, ServerElement, Snapshot } from '../types.js'
-import { elements, files, snapshots } from '../types.js'
+import { type BoardStore, board, onBoard, saved } from './board-store.js'
 import { compact } from './compact.js'
 import { fillMissingIndices } from './order-keys.js'
 
@@ -84,38 +84,20 @@ export class CanvasFileReferenceError extends Error {
   }
 }
 
-interface OwnedLock {
-  directory: string
-  ownerPath: string
-  token: string
-}
-
 interface RuntimeStateBackup {
   elements: Map<string, ServerElement>
   files: Map<string, ExcalidrawFile>
   snapshots: Map<string, Snapshot>
 }
 
-let initializedAuthority: string | null | undefined
-let ownedLock: OwnedLock | null = null
-let persistenceUnavailable = false
-
-interface KnownDurableBlob {
-  digest: string
-  size: number
-  mtimeMs: number
-}
-
-// Cache verified/published immutable blob metadata. Entries intentionally
+// A store's knownBlobs caches verified/published immutable blob metadata. Entries intentionally
 // survive runtime deletion because orphan blobs are retained and a file id may
-// never be rebound to different bytes later in the same authority. A cheap
+// never be rebound to different bytes later in the same store. A cheap
 // lstat on later mutations avoids re-reading unchanged base64 payloads while
 // still detecting missing/replaced files during the running process.
-const knownDurableBlobs = new Map<string, KnownDurableBlob>()
 
 export function durableStateDirectory(): string | null {
-  const configured = process.env.EXCALIDRAW_DATA_DIR?.trim()
-  return configured ? resolve(configured) : null
+  return board().dir
 }
 
 export function durableStatePath(): string | null {
@@ -144,10 +126,6 @@ function sha256(value: string): string {
 
 function blobRelativePath(fileId: string): string {
   return `${BLOB_DIRECTORY_NAME}/${sha256(fileId)}.blob`
-}
-
-function durableFileCacheKey(dataDirectory: string, fileId: string): string {
-  return `${dataDirectory}\0${fileId}`
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -251,8 +229,8 @@ function assertRegularFile(path: string, label: string): Stats {
   return metadata
 }
 
-function rememberDurableBlob(cacheKey: string, digest: string, metadata: Stats): void {
-  knownDurableBlobs.set(cacheKey, {
+function rememberDurableBlob(fileId: string, digest: string, metadata: Stats): void {
+  board().knownBlobs.set(fileId, {
     digest,
     size: metadata.size,
     mtimeMs: metadata.mtimeMs,
@@ -287,20 +265,14 @@ function validateRuntimeFile(file: ExcalidrawFile): void {
   assertNonNegativeSafeInteger(file.created, `Canvas file ${file.id} created`)
 }
 
-function verifyBlob(
-  path: string,
-  dataDirectory: string,
-  fileId: string,
-  expectedDataURL: string,
-  expectedDigest: string,
-): void {
+function verifyBlob(path: string, fileId: string, expectedDataURL: string, expectedDigest: string): void {
   const metadata = assertRegularFile(path, `Canvas file ${fileId}`)
   const actualDataURL = readFileSync(path, 'utf8')
   const actualDigest = sha256(actualDataURL)
   if (actualDigest !== expectedDigest || actualDataURL !== expectedDataURL) {
     throw new CanvasFileImmutabilityError(fileId)
   }
-  rememberDurableBlob(durableFileCacheKey(dataDirectory, fileId), actualDigest, metadata)
+  rememberDurableBlob(fileId, actualDigest, metadata)
 }
 
 function ensureBlobDurable(file: ExcalidrawFile): DurableFileRecordV1 {
@@ -318,8 +290,7 @@ function ensureBlobDurable(file: ExcalidrawFile): DurableFileRecordV1 {
   const finalPath = join(dataDirectory, relativePath)
   const contentDigest = sha256(file.dataURL)
 
-  const cacheKey = durableFileCacheKey(dataDirectory, file.id)
-  const knownBlob = knownDurableBlobs.get(cacheKey)
+  const knownBlob = board().knownBlobs.get(file.id)
   if (knownBlob !== undefined) {
     if (knownBlob.digest !== contentDigest) {
       throw new CanvasFileImmutabilityError(file.id)
@@ -329,10 +300,10 @@ function ensureBlobDurable(file: ExcalidrawFile): DurableFileRecordV1 {
     }
     const metadata = assertRegularFile(finalPath, `Canvas file ${file.id}`)
     if (metadata.size !== knownBlob.size || metadata.mtimeMs !== knownBlob.mtimeMs) {
-      verifyBlob(finalPath, dataDirectory, file.id, file.dataURL, contentDigest)
+      verifyBlob(finalPath, file.id, file.dataURL, contentDigest)
     }
   } else if (existsSync(finalPath)) {
-    verifyBlob(finalPath, dataDirectory, file.id, file.dataURL, contentDigest)
+    verifyBlob(finalPath, file.id, file.dataURL, contentDigest)
   } else {
     const temporaryPath = join(blobDirectory, `.tmp-${process.pid}-${randomUUID()}.blob`)
     let descriptor: number | null = null
@@ -349,10 +320,10 @@ function ensureBlobDurable(file: ExcalidrawFile): DurableFileRecordV1 {
         // target rather than overwriting it.
         linkSync(temporaryPath, finalPath)
         fsyncDirectory(blobDirectory)
-        rememberDurableBlob(cacheKey, contentDigest, lstatSync(finalPath))
+        rememberDurableBlob(file.id, contentDigest, lstatSync(finalPath))
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
-        verifyBlob(finalPath, dataDirectory, file.id, file.dataURL, contentDigest)
+        verifyBlob(finalPath, file.id, file.dataURL, contentDigest)
       }
     } finally {
       if (descriptor !== null) closeSync(descriptor)
@@ -370,7 +341,7 @@ function ensureBlobDurable(file: ExcalidrawFile): DurableFileRecordV1 {
 }
 
 function currentDurableState(): DurableCanvasStateV1 {
-  const durableElements = Array.from(elements.entries()).map(([key, element]) => {
+  const durableElements = Array.from(board().elements.entries()).map(([key, element]) => {
     if (element.id !== key) {
       throw new Error(`Canvas elements map key does not match element id: ${key}`)
     }
@@ -378,7 +349,7 @@ function currentDurableState(): DurableCanvasStateV1 {
   })
   validateElementArray(durableElements, 'Canvas runtime elements')
 
-  const durableSnapshots = Array.from(snapshots.entries())
+  const durableSnapshots = Array.from(board().snapshots.entries())
     .map(([key, snapshot]) => {
       if (snapshot.name !== key) {
         throw new Error(`Canvas snapshots map key does not match snapshot name: ${key}`)
@@ -388,7 +359,7 @@ function currentDurableState(): DurableCanvasStateV1 {
     .sort((left, right) => compareStrings(left.name, right.name))
   validateSnapshotArray(durableSnapshots, 'Canvas runtime snapshots')
 
-  const runtimeFileEntries = Array.from(files.entries()).sort(([left], [right]) => compareStrings(left, right))
+  const runtimeFileEntries = Array.from(board().files.entries()).sort(([left], [right]) => compareStrings(left, right))
   for (const [key, file] of runtimeFileEntries) {
     if (file.id !== key) {
       throw new Error(`Canvas files map key does not match file id: ${key}`)
@@ -432,6 +403,7 @@ function writeStateFile(statePath: string): void {
     renameSync(temporaryPath, statePath)
     published = true
     fsyncDirectory(dataDirectory)
+    board().rev = revOf(statePath)
   } catch (error) {
     if (descriptor !== null) closeSync(descriptor)
     removeIfPresent(temporaryPath)
@@ -439,6 +411,9 @@ function writeStateFile(statePath: string): void {
     throw error
   }
 }
+
+/** A state file's version for tabs: its time, which every save moves. */
+export const revOf = (statePath: string): number => Math.round(lstatSync(statePath).mtimeMs)
 
 function processIsRunning(pid: number): boolean {
   try {
@@ -533,7 +508,7 @@ function removeEmptyLockDirectory(lockDirectory: string): boolean {
 export function acquireDurableStateLock(): void {
   const dataDirectory = durableStateDirectory()
   if (!dataDirectory) return
-  if (ownedLock) {
+  if (board().lock) {
     throw new Error('Canvas data directory lock was already acquired in this process')
   }
 
@@ -561,7 +536,7 @@ export function acquireDurableStateLock(): void {
       descriptor = null
       fsyncDirectory(lockDirectory)
       fsyncDirectory(dataDirectory)
-      ownedLock = { directory: lockDirectory, ownerPath, token }
+      board().lock = { directory: lockDirectory, ownerPath, token }
       return
     } catch (error) {
       if (descriptor !== null) closeSync(descriptor)
@@ -605,9 +580,9 @@ export function acquireDurableStateLock(): void {
 }
 
 export function releaseDurableStateLock(): void {
-  if (!ownedLock) return
-  const lock = ownedLock
-  ownedLock = null
+  const { lock } = board()
+  if (!lock) return
+  board().lock = null
 
   try {
     if (!existsSync(lock.directory)) return
@@ -813,7 +788,7 @@ function hydrateFile(record: DurableFileRecordV1): ExcalidrawFile {
     created: record.created,
   }
   validateRuntimeFile(hydrated)
-  rememberDurableBlob(durableFileCacheKey(dataDirectory, record.id), record.sha256, lstatSync(blobPath))
+  rememberDurableBlob(record.id, record.sha256, lstatSync(blobPath))
   return hydrated
 }
 
@@ -824,34 +799,30 @@ function replaceMap<K, V>(target: Map<K, V>, source: Map<K, V>): void {
 
 function captureRuntimeState(): RuntimeStateBackup {
   return {
-    elements: structuredClone(elements) as Map<string, ServerElement>,
+    elements: structuredClone(board().elements) as Map<string, ServerElement>,
     // File payload strings are immutable; clone each record object without
     // duplicating every base64 payload on unrelated element mutations.
-    files: new Map(Array.from(files, ([fileId, file]) => [fileId, { ...file }])) as Map<string, ExcalidrawFile>,
-    snapshots: structuredClone(snapshots) as Map<string, Snapshot>,
+    files: new Map(Array.from(board().files, ([fileId, file]) => [fileId, { ...file }])) as Map<string, ExcalidrawFile>,
+    snapshots: structuredClone(board().snapshots) as Map<string, Snapshot>,
   }
 }
 
 function restoreRuntimeState(backup: RuntimeStateBackup): void {
-  replaceMap(elements, backup.elements)
-  replaceMap(files, backup.files)
-  replaceMap(snapshots, backup.snapshots)
+  replaceMap(board().elements, backup.elements)
+  replaceMap(board().files, backup.files)
+  replaceMap(board().snapshots, backup.snapshots)
 }
 
 function requireOwnedLock(): void {
   const dataDirectory = durableStateDirectory()
-  if (dataDirectory && ownedLock?.directory !== join(dataDirectory, LOCK_FILE_NAME)) {
+  if (dataDirectory && board().lock?.directory !== join(dataDirectory, LOCK_FILE_NAME)) {
     throw new Error('Canvas durable state lock must be held before loading or checkpointing')
   }
 }
 
 function requireInitializedState(): void {
   const dataDirectory = durableStateDirectory()
-  if (
-    !dataDirectory ||
-    ownedLock?.directory !== join(dataDirectory, LOCK_FILE_NAME) ||
-    initializedAuthority !== dataDirectory
-  ) {
+  if (!dataDirectory || board().lock?.directory !== join(dataDirectory, LOCK_FILE_NAME) || !board().loaded) {
     throw new Error('Canvas durable state must be locked and loaded before mutations')
   }
 }
@@ -864,7 +835,7 @@ export function commitCanvasMutation<T>(mutate: () => T): T {
     return value
   }
 
-  if (persistenceUnavailable) {
+  if (board().fenced) {
     throw new CanvasPersistenceError(new Error('Canvas persistence requires a restart after a publication failure'))
   }
 
@@ -892,7 +863,7 @@ export function commitCanvasMutation<T>(mutate: () => T): T {
       // the published scene, reject this request, and fence further mutations
       // until an operator restarts and validates the store. No success or
       // broadcast escapes the caller's error path.
-      persistenceUnavailable = true
+      board().fenced = true
       throw new CanvasPersistenceError(error)
     }
     restoreRuntimeState(backup)
@@ -902,58 +873,46 @@ export function commitCanvasMutation<T>(mutate: () => T): T {
     throw new CanvasPersistenceError(error)
   }
 
+  saved(board())
   return value
 }
 
-// Local patch: open another data directory in this process (project switch). Every mutation is
-// synchronous, so nothing interleaves: drop the old lock, take the new one, load its checkpoint.
-export function switchDurableDirectory(directory: string): DurableStateStatus {
-  if (persistenceUnavailable) {
-    throw new CanvasPersistenceError(new Error('Canvas persistence requires a restart after a publication failure'))
-  }
-  const previous = process.env.EXCALIDRAW_DATA_DIR
-  releaseDurableStateLock()
-  process.env.EXCALIDRAW_DATA_DIR = directory
-  initializedAuthority = undefined
-  try {
+/** Take a board's folder and load it. A failure leaves nothing behind. */
+export function openStore(store: BoardStore): BoardStore {
+  return onBoard(store, () => {
     acquireDurableStateLock()
-    return loadDurableState()
-  } catch (error) {
-    releaseDurableStateLock()
-    process.env.EXCALIDRAW_DATA_DIR = previous
-    initializedAuthority = undefined
-    acquireDurableStateLock()
-    loadDurableState()
-    throw error
-  }
+    try {
+      loadDurableState()
+    } catch (error) {
+      releaseDurableStateLock()
+      throw error
+    }
+    return store
+  })
 }
 
-// Local patch: move `from` (the open data directory or a folder above it) to `to`; the open
-// directory ends up at `opened`.
-export function moveDurableDirectory(from: string, to: string, opened: string): DurableStateStatus {
-  if (!durableStateDirectory()) throw new Error('Canvas persistence is off')
-  releaseDurableStateLock()
-  try {
-    renameSync(from, to)
-  } catch (error) {
-    acquireDurableStateLock()
-    throw error
+export const closeStore = (store: BoardStore): void => onBoard(store, releaseDurableStateLock)
+
+/** The folder of an open store moved (it or a folder above it): only the paths change. */
+export function relocateStore(store: BoardStore, from: string, to: string): void {
+  const moved = (path: string) => to + path.slice(from.length)
+  if (store.dir) store.dir = moved(store.dir)
+  if (store.lock) {
+    store.lock = { ...store.lock, directory: moved(store.lock.directory), ownerPath: moved(store.lock.ownerPath) }
   }
-  process.env.EXCALIDRAW_DATA_DIR = opened
-  initializedAuthority = undefined
-  acquireDurableStateLock()
-  return loadDurableState()
 }
 
 export function loadDurableState(): DurableStateStatus {
-  if (initializedAuthority !== undefined) {
+  const store = board()
+  if (store.loaded) {
     throw new Error('Canvas durable state was already loaded in this process')
   }
+  const { elements, files, snapshots } = store
 
   const dataDirectory = durableStateDirectory()
   const statePath = durableStatePath()
   if (!statePath || !dataDirectory) {
-    initializedAuthority = null
+    store.loaded = true
     return {
       enabled: false,
       loaded: false,
@@ -982,7 +941,7 @@ export function loadDurableState(): DurableStateStatus {
     elements.clear()
     files.clear()
     snapshots.clear()
-    initializedAuthority = dataDirectory
+    store.loaded = true
     return {
       enabled: true,
       loaded: false,
@@ -1002,7 +961,8 @@ export function loadDurableState(): DurableStateStatus {
   fillMissingIndices()
   replaceMap(files, restoredFiles)
   replaceMap(snapshots, restoredSnapshots)
-  initializedAuthority = dataDirectory
+  store.loaded = true
+  store.rev = revOf(statePath)
 
   return {
     enabled: true,

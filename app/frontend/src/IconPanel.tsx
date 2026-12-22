@@ -7,6 +7,7 @@ import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import type React from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { loadPack, type PackItem } from './api'
+import { X } from './icons'
 import { type Drop, placeOnCanvas } from './place'
 
 const previews = new Map<string, Promise<string>>()
@@ -219,7 +220,7 @@ export function IconPanel({ api, onClose }: { api: ExcalidrawImperativeAPI | nul
           autoCorrect="off"
         />
         <button type="button" className="icon-close" onClick={onClose} aria-label="Close">
-          ✕
+          <X size={20} />
         </button>
       </div>
       <div className="icon-cats">

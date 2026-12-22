@@ -1,0 +1,309 @@
+// Keeps every page on this device and every edit moving to the Mac. A page off screen syncs from its copy
+// (replica); the page on screen syncs in useScene.ts. One run at a time: actions, tree, edits up, pages down.
+// Design: designs/2026-12-22-ipad-notebooks.md (3).
+import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
+import { useSyncExternalStore } from 'react'
+import { fetchJson, getBlob, on, post, postBinary, postJson } from './api'
+import { act, flush, orderAfter, type PageNode, pullPages, setUnsentIn, tree, unsentDeleted } from './pages'
+import {
+  dropReplica,
+  fetchFile,
+  forget,
+  keep,
+  kept,
+  keptKeys,
+  pendingIn,
+  type Replica,
+  readFile,
+  readReplica,
+  stamp,
+  writeReplica,
+} from './store'
+import { thumbFromCopy } from './thumbs'
+import { canvasFontsLoaded } from './utils/fonts'
+import type { ServerElement } from './utils/scene'
+import { cleanElementForExcalidraw, prepareServerScene } from './utils/scene'
+
+export type DeviceState = {
+  /** Pages with edits the Mac has not confirmed. */
+  waiting: ReadonlySet<string>
+  /** First sync: pages kept here so far, of all. */
+  kept: number
+  total: number
+  /** Pages an agent changed since they were last on screen. */
+  touched: ReadonlySet<string>
+}
+let state: DeviceState = { waiting: new Set(), kept: 0, total: 0, touched: new Set() }
+const listeners = new Set<() => void>()
+const set = (patch: Partial<DeviceState>) => {
+  state = { ...state, ...patch }
+  for (const l of listeners) l()
+}
+export const useDevice = (): DeviceState =>
+  useSyncExternalStore(
+    l => {
+      listeners.add(l)
+      return () => {
+        listeners.delete(l)
+      }
+    },
+    () => state,
+  )
+
+export function markWaiting(page: string, yes: boolean): void {
+  if (state.waiting.has(page) === yes) return
+  const waiting = new Set(state.waiting)
+  if (yes) waiting.add(page)
+  else waiting.delete(page)
+  set({ waiting })
+  void keep('waiting', [...waiting]).catch(() => {})
+}
+export function markTouched(page: string, yes: boolean): void {
+  if (state.touched.has(page) === yes) return
+  const touched = new Set(state.touched)
+  if (yes) touched.add(page)
+  else touched.delete(page)
+  set({ touched })
+  void keep('touched', [...touched]).catch(() => {})
+}
+export async function loadDevice(): Promise<void> {
+  const [waiting, touched] = await Promise.all([kept<string[]>('waiting'), kept<string[]>('touched')])
+  set({ waiting: new Set([...(waiting ?? []), ...state.waiting]), touched: new Set(touched ?? []) })
+}
+
+export type Pulled = { page: string; rev: number; ids: string[]; changed: ServerElement[]; fileIds: string[] }
+/** A page's scene by delta: `have` names what this device holds unchanged. */
+export const pullDelta = (page: string, have: Record<string, string>): Promise<Pulled> =>
+  postJson<Pulled>('/api/projects/scene', { page, have }, on(page))
+
+export type Pushed = {
+  applied: { id: string; version: number; versionNonce: number }[]
+  rejected: ServerElement[]
+  error?: string
+}
+/** Send elements of a page, their images first, so no element points at a missing file. */
+export async function pushElements(page: string, sent: readonly ExcalidrawElement[], known?: Set<string>) {
+  const used = new Set(sent.flatMap(el => (el.type === 'image' && !el.isDeleted && el.fileId ? [el.fileId] : [])))
+  if (used.size) {
+    const there = known ?? new Set((await fetchJson<{ ids: string[] }>('/api/files?only=ids', { headers: on(page) })).ids)
+    for (const id of used) {
+      if (there.has(id)) continue
+      const f = await readFile(id)
+      if (!f) continue
+      const up = await post('/api/files', { files: [{ id, dataURL: f.dataURL, mimeType: f.mimeType, created: f.created }] }, on(page))
+      if (!up.ok) throw new Error(`Image upload failed: HTTP ${up.status}`)
+      there.add(id)
+    }
+  }
+  return post<Pushed>('/api/elements/push', { elements: sent }, on(page))
+}
+
+const newer = (a: { version?: number; versionNonce?: number }, b: ExcalidrawElement) =>
+  (a.version ?? 0) > b.version || (a.version === b.version && (a.versionNonce ?? 0) < b.versionNonce)
+
+async function pushCopy(page: string): Promise<void> {
+  const copy = await readReplica(page)
+  const sent = copy ? pendingIn(copy) : []
+  if (copy && sent.length) {
+    const r = await pushElements(page, sent)
+    if (!r.ok) throw new Error(r.data.error ?? `HTTP ${r.status}`)
+    const acked = { ...copy.acked }
+    for (const a of r.data.applied) acked[a.id] = stamp(a)
+    // the losers: the pull that follows brings the Mac's version
+    const lost = new Set(r.data.rejected.map(e => e.id))
+    const elements = copy.elements.filter(el => !lost.has(el.id) && !(el.isDeleted && acked[el.id] === stamp(el)))
+    // rev 0: what the Mac holds now is this plus maybe more, so pull
+    await writeReplica(page, { ...copy, elements, acked, rev: 0 })
+  }
+  markWaiting(page, false)
+}
+
+async function pullCopy(n: PageNode): Promise<void> {
+  const copy = await readReplica(n.id)
+  const acked = copy?.acked ?? {}
+  const held = new Map((copy?.elements ?? []).filter(el => acked[el.id] === stamp(el)).map(el => [el.id, el]))
+  const r = await pullDelta(n.id, Object.fromEntries([...held.values()].map(el => [el.id, stamp(el)])))
+  const mine = new Map((copy ? pendingIn(copy) : []).map(el => [el.id, el]))
+  const changed = new Map(r.changed.map(el => [el.id, el]))
+  const acks: Record<string, string> = {}
+  const scene = r.ids.flatMap(id => {
+    const theirs = changed.get(id)
+    const local = mine.get(id)
+    if (theirs) acks[id] = stamp(theirs)
+    if (theirs && local && !newer(theirs, local)) return [local] // ours is newer: it stays pending
+    mine.delete(id)
+    if (theirs) return [cleanElementForExcalidraw(theirs)]
+    const el = held.get(id)
+    if (!el) throw new Error('Scene delta missed an element')
+    acks[id] = stamp(el)
+    return [el]
+  })
+  const shown = new Set(scene.map(el => el.id))
+  const live = [...mine.values()].filter(el => !shown.has(el.id))
+  const measured = canvasFontsLoaded()
+  const deletes = live.filter(el => el.isDeleted)
+  const prepared =
+    changed.size || !copy
+      ? prepareServerScene([...scene, ...live.filter(el => !el.isDeleted)], { refreshDimensions: measured })
+      : [...(scene as ExcalidrawElement[]), ...live.filter(el => !el.isDeleted)]
+  const next: Replica = {
+    elements: [...prepared, ...deletes],
+    acked: acks,
+    rev: r.rev,
+    measured: changed.size || !copy ? measured : copy.measured,
+  }
+  await writeReplica(n.id, next)
+  if (pendingIn(next).length) markWaiting(n.id, true)
+  const wanted = new Set(r.fileIds)
+  for (const el of next.elements)
+    if (el.type === 'image' && el.fileId && wanted.has(el.fileId) && !(await readFile(el.fileId)))
+      await fetchFile(el.fileId, n.id)
+  if (changed.size && copy) await thumbFromCopy(n.id, next.elements).catch(() => {}) // the page changed: so does its picture
+}
+
+// Thumbnails: kept as {v, blob}; v is the Mac's file time, or 0 for one drawn here that has yet to go up.
+// Bytes, not a Blob: Safari refuses Blobs in IndexedDB in a private window.
+type Thumb = { v: number; blob: Blob }
+const thumbListeners = new Map<string, Set<() => void>>()
+export const thumbOf = async (page: string): Promise<Thumb | undefined> => {
+  const t = await kept<{ v: number; png: ArrayBuffer }>(`thumb:${page}`)
+  return t && { v: t.v, blob: new Blob([t.png], { type: 'image/png' }) }
+}
+export const onThumb = (page: string, l: () => void) => {
+  const all = thumbListeners.get(page) ?? new Set()
+  thumbListeners.set(page, all.add(l))
+  return () => {
+    all.delete(l)
+  }
+}
+export async function keepThumb(page: string, blob: Blob, v = 0): Promise<void> {
+  await keep(`thumb:${page}`, { v, png: await blob.arrayBuffer() })
+  for (const l of thumbListeners.get(page) ?? []) l()
+}
+async function syncThumb(n: PageNode): Promise<void> {
+  const mine = await thumbOf(n.id)
+  if (mine?.v === 0) {
+    await postBinary(`/api/projects/thumb?page=${n.id}`, mine.blob)
+    // the Mac's time for it comes with the next tree; until then keep ours
+    await keepThumb(n.id, mine.blob, -1)
+  } else if (n.thumb && mine?.v !== n.thumb) {
+    if (mine?.v === -1) return void (await keepThumb(n.id, mine.blob, n.thumb))
+    const blob = await getBlob(`/api/projects/thumb?page=${n.id}&v=${n.thumb}`)
+    if (blob) await keepThumb(n.id, blob, n.thumb)
+  }
+}
+
+// Before 12-22 a copy was kept by path (`replica:<path>`). Move each to its page id; one whose page the Mac
+// does not know and that holds unsent edits becomes a page, so nothing drawn is lost.
+async function adoptOldCopies(): Promise<void> {
+  for (const key of await keptKeys('replica:')) {
+    const path = key.slice('replica:'.length)
+    const old = await kept<Omit<Replica, 'rev'>>(key)
+    const node = tree().nodes.find(n => n.kind === 'page' && n.path === path)
+    if (old) {
+      const copy: Replica = { ...old, rev: 0 }
+      const unsent = pendingIn(copy).length > 0
+      if (node && !(await readReplica(node.id))) {
+        await writeReplica(node.id, copy)
+        if (unsent) markWaiting(node.id, true)
+      } else if (!node && unsent) {
+        const id = crypto.randomUUID()
+        await writeReplica(id, { ...copy, acked: {} })
+        markWaiting(id, true)
+        act(id, { do: 'create', kind: 'page', name: path.split('/').pop() ?? 'Recovered', parent: null, order: orderAfter(tree().nodes.filter(n => !n.parent), tree().nodes.filter(n => !n.parent).at(-1)) })
+      }
+    }
+    await forget(key)
+  }
+}
+
+let busyPen: () => boolean = () => false
+/** The pen is down: heavy work waits for it to lift. */
+export const setPen = (down: () => boolean) => {
+  busyPen = down
+}
+const calm = async () => {
+  do await new Promise(r => setTimeout(r, busyPen() ? 300 : 30))
+  while (busyPen())
+}
+
+let onScreen: () => string | null = () => null
+export const setOnScreen = (f: () => string | null) => {
+  onScreen = f
+}
+
+setUnsentIn(page => state.waiting.has(page))
+
+let running: Promise<void> | null = null
+let again = false
+/** Bring this device and the Mac level. Safe to call at any time; calls during a run make one more run. */
+export function syncDevice(): Promise<void> {
+  if (running) {
+    again = true
+    return running
+  }
+  running = (async () => {
+    try {
+      do {
+        again = false
+        if (!(await flush())) return
+        for (let held = unsentDeleted(); held.length; held = unsentDeleted()) {
+          for (const page of held) await pushCopy(page)
+          if (!(await flush())) return
+        }
+        await pullPages()
+        await adoptOldCopies()
+        if (!(await flush())) return
+        for (const page of [...state.waiting]) {
+          if (page === onScreen()) continue
+          if (!tree().byId.has(page)) {
+            // deleted elsewhere while this device drew on it: the push brings it back
+            const copy = await readReplica(page)
+            if (!copy || !pendingIn(copy).length) {
+              markWaiting(page, false)
+              continue
+            }
+          }
+          await pushCopy(page)
+          await calm()
+        }
+        const pages = tree().nodes.filter(n => n.kind === 'page').sort((a, b) => b.rev - a.rev)
+        let have = 0
+        const old: PageNode[] = []
+        for (const n of pages) {
+          const copy = n.id === onScreen() ? { rev: n.rev } : await readReplica(n.id)
+          if (copy?.rev === n.rev) have++
+          else old.push(n)
+        }
+        set({ kept: have, total: pages.length })
+        // pictures first: small, and the strip and the library are bare without them
+        for (let i = 0; i < pages.length; i += 6) await Promise.all(pages.slice(i, i + 6).map(n => syncThumb(n).catch(() => {})))
+        for (const n of old) {
+          await calm()
+          if (n.id !== onScreen()) await pullCopy(n)
+          set({ kept: ++have })
+        }
+        for (const n of pages) await syncThumb(n).catch(() => {})
+        // copies of pages that are gone, and have nothing unsent
+        const live = new Set(pages.map(n => n.id))
+        for (const key of await keptKeys('page:')) {
+          const id = key.slice('page:'.length)
+          if (!live.has(id) && !state.waiting.has(id) && id !== onScreen()) await dropReplica(id)
+        }
+      } while (again)
+    } catch (error) {
+      console.log('Sync stopped; it starts again when the Mac answers:', error)
+    }
+  })().finally(() => {
+    running = null
+  })
+  return running
+}
+let soon: ReturnType<typeof setTimeout> | null = null
+export const syncSoon = (ms = 1500): void => {
+  if (soon) return
+  soon = setTimeout(() => {
+    soon = null
+    void syncDevice()
+  }, ms)
+}

@@ -1,11 +1,11 @@
-// Local patch: an X at the top-right of the selection deletes it, as one undo step.
+// Local patch: a bin at the top-right of the selection deletes it, as one undo step.
 // Hidden while a shape is drawn, moved, resized, rotated or its text is edited.
 
 import { CaptureUpdateAction, getCommonBounds, newElementWith } from '@excalidraw/excalidraw'
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { useEffect, useState } from 'react'
-import { X } from './icons'
+import { Trash } from './icons'
 import { type Box, toScreen } from './view'
 
 export function SelectionDelete({ api, flush }: { api: ExcalidrawImperativeAPI | null; flush: () => Promise<void> }) {
@@ -63,13 +63,13 @@ export function SelectionDelete({ api, flush }: { api: ExcalidrawImperativeAPI |
     <button
       type="button"
       className="sel-delete"
-      style={{ left: Math.min(at.x + at.w + 6, window.innerWidth - 52), top: Math.max(at.y - 44, 64) }}
+      style={{ left: Math.min(at.x + at.w + 6, window.innerWidth - 52), top: Math.max(at.y - 48, 76) }}
       onClick={remove}
       onPointerDown={e => e.stopPropagation()}
       aria-label="Delete selected"
       title="Delete"
     >
-      <X size={18} />
+      <Trash size={18} />
     </button>
   )
 }

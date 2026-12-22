@@ -154,10 +154,14 @@ const recenterBoundShapeTextElements = (elements: Partial<ExcalidrawElement>[]):
       return element
     }
 
+    // Excalidraw keeps 5 px between a shape's edge and text aligned to it
+    const { textAlign, verticalAlign } = textElement as { textAlign?: string; verticalAlign?: string }
+    const place = (at: number, size: number, own: number, align: string | undefined, start: string, end: string) =>
+      align === start ? at + 5 : align === end ? at + size - own - 5 : at + (size - own) / 2
     return {
       ...element,
-      x: container.x + (container.width - textElement.width) / 2,
-      y: container.y + (container.height - textElement.height) / 2,
+      x: place(container.x, container.width, textElement.width, textAlign, 'left', 'right'),
+      y: place(container.y, container.height, textElement.height, verticalAlign, 'top', 'bottom'),
     }
   })
 }

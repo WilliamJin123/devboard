@@ -237,9 +237,14 @@ export function expandElementsForExport(sourceElements: ServerElement[], options
         const containerW = base.width ?? 160
         const containerH = base.height ?? 80
         textX = base.x + 10
-        textY = base.y + containerH / 4
         textW = containerW - 20
-        textH = containerH / 2
+        if (label?.verticalAlign === 'top' || label?.verticalAlign === 'bottom') {
+          textH = Math.ceil(labelText.split('\n').length * (label.fontSize ?? 16) * 1.25)
+          textY = label.verticalAlign === 'top' ? base.y + 5 : base.y + containerH - textH - 5
+        } else {
+          textY = base.y + containerH / 4
+          textH = containerH / 2
+        }
       }
 
       boundTextElements.push({
@@ -250,14 +255,14 @@ export function expandElementsForExport(sourceElements: ServerElement[], options
         width: textW,
         height: textH,
         angle: 0,
-        strokeColor: isArrow ? '#1e1e1e' : base.strokeColor,
+        strokeColor: label?.strokeColor ?? (isArrow && !label?.fontFamily ? '#1e1e1e' : base.strokeColor),
         backgroundColor: 'transparent',
         fillStyle: 'solid',
         strokeWidth: 1,
         strokeStyle: 'solid',
         roughness: 1,
         opacity: 100,
-        groupIds: [],
+        groupIds: label?.groupIds ?? [],
         frameId: null,
         roundness: null,
         seed: seedFor(`${textId}:seed`),
@@ -270,10 +275,10 @@ export function expandElementsForExport(sourceElements: ServerElement[], options
         locked: false,
         text: labelText,
         originalText: labelText,
-        fontSize: isArrow ? 14 : (rest.fontSize ?? 16),
-        fontFamily: normalizeFontFamily(rest.fontFamily) ?? 1,
-        textAlign: 'center',
-        verticalAlign: 'middle',
+        fontSize: label?.fontSize ?? (isArrow ? 14 : (rest.fontSize ?? 16)),
+        fontFamily: normalizeFontFamily(label?.fontFamily ?? rest.fontFamily) ?? 1,
+        textAlign: label?.textAlign ?? 'center',
+        verticalAlign: label?.verticalAlign ?? 'middle',
         autoResize: true,
         lineHeight: 1.25,
         containerId: base.id,

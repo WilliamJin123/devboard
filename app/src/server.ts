@@ -3,9 +3,9 @@ import net from 'node:net'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import compression from 'compression'
-import cors from 'cors'
 import dotenv from 'dotenv'
 import express, { type NextFunction, type Request, type Response } from 'express'
+import { board, defaultStore, onBoard, setDefaultStore } from './core/board-store.js'
 import {
   acquireDurableStateLock,
   durableStatePath,
@@ -15,19 +15,21 @@ import {
 import { isMainModule } from './core/entry.js'
 import { removePidFile, writePidFile } from './core/pidfile.js'
 import logger from './logger.js'
-import { CURRENT_FILE, currentProject, PROJECTS_DIR } from './server/boards.js'
+import { admitAtDoor, admitLocal, DOOR_HOST, DOOR_PORT, makeDoor, makeLocalFront, whenSignedOut } from './server/door.js'
+import { closeStores, currentNode, findNode, PROJECTS_DIR, storeOf } from './server/boards.js'
 import { mountElements } from './server/elements.js'
 import { mountExport } from './server/export.js'
 import { mountFiles } from './server/files.js'
+import { mountHistory } from './server/history.js'
 import { mountMedia } from './server/media.js'
 import { mountNotes } from './server/notes.js'
-import { mountProjects } from './server/projects.js'
 import { fail } from './server/reply.js'
 import { mountScene } from './server/scene.js'
+import { isTab } from './server/scratch.js'
 import { mountSnapshots } from './server/snapshots.js'
+import { mountTree, reviveFromTrash } from './server/tree.js'
 import { mountViewport } from './server/viewport.js'
 import { attachWebSockets, clients } from './server/ws.js'
-import { elements } from './types.js'
 
 // Load environment variables
 dotenv.config()
@@ -36,40 +38,65 @@ const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 
 const app = express()
-const server = createServer(app)
+// Two fronts of one app: this Mac's, and the tunnel's (server/door.ts)
+const server = createServer(makeLocalFront(app))
+const door = DOOR_HOST ? createServer(makeDoor(app)) : null
 
-// Middleware
-app.use(cors())
 // gzip JSON replies (scene deltas); media and images are already compressed
 app.use(compression())
 app.use(express.json({ limit: '10mb' }))
 
-// Serve static files from the build directory
-const staticDir = path.join(__dirname, '../dist')
-app.use(express.static(staticDir))
-// Also serve frontend assets
+// The page
 app.use(express.static(path.join(__dirname, '../dist/frontend')))
 // Serve Excalidraw fonts so the font subsetting worker can fetch them for export
 app.use('/assets/fonts', express.static(path.join(__dirname, '../node_modules/@excalidraw/excalidraw/dist/prod/fonts')))
 
-attachWebSockets(server)
-
-// Local patch: a request that names its board (x-canvas-project) runs only while that board is open, so a
-// switch between an agent's commands never lands its writes or reads on another board. Projects routes and
-// the media store take any board. Design: designs/2026-11-02-board-pins.md.
-const ANY_BOARD = /^\/(projects|media|notes)(\/|$)/
-app.use('/api', (req: Request, res: Response, next: NextFunction) => {
-  const raw = req.header('x-canvas-project')
-  if (!raw || !PROJECTS_DIR || !CURRENT_FILE || ANY_BOARD.test(req.path)) return next()
-  const want = raw,
-    open = currentProject()
-  if (want === open) return next()
-  res.status(409).json({
-    success: false,
-    error: `board "${want}" is not open ("${open}" is). Wait for it, or run: draw project open "${want}"`,
-    code: 'project_changed',
-    current: open,
+const forGood = { immutable: true, maxAge: '365d', index: false }
+app.use('/fonts', express.static(path.join(__dirname, '../node_modules/@excalidraw/excalidraw/dist/prod/fonts'), forGood))
+// The icon pack (library/), for the Icons panel and `#addLibrary=`
+app.get('/lib/:pack([a-z0-9-]+).excalidrawlib', (req: Request, res: Response) => {
+  res.set('Cache-Control', 'no-cache').type('json').sendFile(path.join(__dirname, '../../library', `${req.params.pack}.excalidrawlib`), err => {
+    if (err && !res.headersSent) res.status(404).end()
   })
+})
+
+attachWebSockets(server, admitLocal)
+if (door) {
+  const endAll = attachWebSockets(door, admitAtDoor)
+  whenSignedOut(endAll) // each comes back at once and shows its session again
+}
+
+// Local patch: a request runs on the board it names (x-canvas-project: a path or a page id), else on the page
+// a tab showed last. Any board takes reads and writes, open in a tab or not. A name no page has is refused,
+// so a typo never lands on another board. Design: designs/2026-12-22-ipad-notebooks.md (1).
+const NO_BOARD = /^\/(tree|projects|history|media|auth|events|watchers|terminals|sessions)(\/|$)/
+// A push to a page deleted meanwhile brings the page back with its edits; a read does not.
+const PUSH = /^POST \/(elements\/push|files)$/
+app.use('/api', (req: Request, res: Response, next: NextFunction) => {
+  if (!PROJECTS_DIR || NO_BOARD.test(req.path)) return next()
+  const raw = req.header('x-canvas-project')
+  let name = raw
+  try {
+    name = raw && decodeURIComponent(raw)
+  } catch {
+    /* a plain name with a % in it */
+  }
+  const by = isTab(req) ? 'tab' : 'agent'
+  const found = name ? (findNode(name) ?? (by === 'tab' && PUSH.test(`${req.method} ${req.path}`) ? reviveFromTrash(name) : null)) : currentNode()
+  if (found?.kind !== 'page') {
+    res.status(404).json({
+      success: false,
+      error: found ? `"${name}" is a notebook; name a page in it` : `no board "${name}". Make it: draw project open "${name}"`,
+      code: 'no_board',
+    })
+    return
+  }
+  try {
+    onBoard(storeOf(found), next, by)
+  } catch (error) {
+    logger.error(`Could not load "${found.path}"`, error)
+    fail(res, 500, `could not load "${found.path}": ${(error as Error).message}`)
+  }
 })
 
 // Routes, in the order they were registered when they all sat in this file.
@@ -92,14 +119,15 @@ app.get('/', (_req: Request, res: Response) => {
 })
 
 mountNotes(app)
-mountProjects(app)
+mountTree(app)
+mountHistory(app)
 mountScene(app)
 
 app.get('/health', (_req: Request, res: Response) => {
   res.json({
     status: 'healthy',
     timestamp: new Date().toISOString(),
-    elements_count: elements.size,
+    elements_count: board().elements.size,
     websocket_clients: clients.size,
     // Image renderers available right now: headless (always, in-process) and
     // the number of browser tabs that can render on request
@@ -117,7 +145,7 @@ app.get('/health', (_req: Request, res: Response) => {
 app.get('/api/sync/status', (_req: Request, res: Response) => {
   res.json({
     success: true,
-    elementCount: elements.size,
+    elementCount: board().elements.size,
     ...(durableStatePath() ? { durableStateEnabled: true } : {}),
     timestamp: new Date().toISOString(),
     memoryUsage: {
@@ -174,7 +202,8 @@ async function findExistingLoopbackListener(port: number): Promise<string | null
 
 function releaseDurableStateLockSafely(): void {
   try {
-    releaseDurableStateLock()
+    if (PROJECTS_DIR) closeStores()
+    else onBoard(defaultStore(), releaseDurableStateLock)
   } catch (error) {
     logger.error('Failed to release canvas data-directory lock:', error)
   }
@@ -194,13 +223,27 @@ server.on('error', (error: NodeJS.ErrnoException) => {
 })
 
 async function startServer(): Promise<void> {
-  acquireDurableStateLock()
   let durableState: ReturnType<typeof loadDurableState>
-  try {
-    durableState = loadDurableState()
-  } catch (error) {
-    releaseDurableStateLockSafely()
-    throw error
+  if (PROJECTS_DIR) {
+    // the page shown last is ready before the first request; the others load when asked for
+    const store = storeOf(currentNode())
+    setDefaultStore(store)
+    durableState = {
+      enabled: true,
+      loaded: true,
+      path: durableStatePath(),
+      elements: store.elements.size,
+      files: store.files.size,
+      snapshots: store.snapshots.size,
+    }
+  } else {
+    acquireDurableStateLock()
+    try {
+      durableState = loadDurableState()
+    } catch (error) {
+      releaseDurableStateLockSafely()
+      throw error
+    }
   }
 
   if (durableState.loaded) {
@@ -240,10 +283,14 @@ async function startServer(): Promise<void> {
     writePidFile(PORT, process.pid)
     ownsPidFile = true
   })
+  // a door that cannot open must not take this Mac's own front down
+  door?.on('error', error => logger.error(`The door (127.0.0.1:${DOOR_PORT}) did not open:`, error))
+  door?.listen(DOOR_PORT, '127.0.0.1', () => logger.info(`Door for ${DOOR_HOST} on http://127.0.0.1:${DOOR_PORT}`))
 
   const shutdown = (signal: NodeJS.Signals): void => {
     logger.info(`Received ${signal}, shutting down canvas server`)
     if (ownsPidFile) removePidFile(PORT)
+    door?.close()
     server.close(() => {
       releaseDurableStateLockSafely()
       process.exit(0)

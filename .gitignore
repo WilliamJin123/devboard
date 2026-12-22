@@ -9,3 +9,5 @@ backups/
 .DS_Store
 projects/
 pins/
+auth.json
+auth.json.tmp

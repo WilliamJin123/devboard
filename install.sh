@@ -54,7 +54,6 @@ PLIST
 MODE="${1:-}"
 if [ "$MODE" != remove ]; then
   [ -f "$APP/dist/server.js" ] || (cd "$APP" && npm ci --no-audit --no-fund --ignore-scripts && npm run build)
-  ln -sfn "$DIR/library" "$APP/dist/frontend/lib"
   [ -f "$DIR/current" ] || echo main > "$DIR/current"
 fi
 # draw.wrenautomation.com/* has a no-Worker route (wren deploy/scripts/custom-domains.sh): without it

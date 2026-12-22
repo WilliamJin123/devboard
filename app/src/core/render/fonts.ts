@@ -28,6 +28,8 @@ export interface FontEntry {
   // "Liberation Sans" (Excalidraw makes the same substitution server-side).
   renderFamily: string
   file: string
+  // More files of the same family, for glyphs `file` lacks.
+  moreFiles?: string[]
   metrics: FontMetrics
   // Set when the glyphs are a stand-in for a family we do not bundle.
   substituted?: boolean
@@ -40,6 +42,9 @@ const EXCALIFONT = 'Excalifont-Regular.ttf'
 const VIRGIL = 'Virgil-Regular.ttf'
 const CASCADIA = 'CascadiaCode-Regular.ttf'
 const LIBERATION = 'LiberationSans-Regular.ttf'
+
+const COMIC_SHANNS = 'ComicShanns-Regular.ttf'
+const COMIC_SHANNS_ARROWS = 'ComicShanns-Arrows.ttf'
 
 const HAND_DRAWN_METRICS: FontMetrics = { unitsPerEm: 1000, ascender: 886, descender: -374, lineHeight: 1.25 }
 
@@ -81,9 +86,9 @@ const REGISTRY: Record<number, FontEntry> = {
   8: {
     id: 8,
     family: 'Comic Shanns',
-    renderFamily: 'Cascadia Code',
-    file: CASCADIA,
-    substituted: true,
+    renderFamily: 'Comic Shanns',
+    file: COMIC_SHANNS,
+    moreFiles: [COMIC_SHANNS_ARROWS],
     metrics: { unitsPerEm: 1000, ascender: 750, descender: -250, lineHeight: 1.25 },
   },
   9: {
@@ -124,7 +129,7 @@ export function fontFilePath(entry: FontEntry): string {
 
 // Unique TTF paths for resvg's `font.fontFiles`.
 export function fontFilesFor(entries: FontEntry[]): string[] {
-  return [...new Set(entries.map(fontFilePath))]
+  return [...new Set(entries.flatMap(e => [fontFilePath(e), ...(e.moreFiles ?? []).map(f => path.join(FONTS_DIR, f))]))]
 }
 
 // Rewrite Excalidraw family names to the names inside our TTFs. Applied to the
@@ -163,14 +168,14 @@ export function fontFaceCss(entries: FontEntry[]): string {
     .join('\n')
 }
 
-// Bundled fonts cover Latin scripts. For CJK and other scripts resvg needs
+// Bundled fonts cover Latin scripts and the arrow signs. For CJK and other scripts resvg needs
 // the machine's own fonts, at the cost of cross-machine determinism.
 export function needsSystemFonts(elements: ReadonlyArray<{ type?: string; text?: string }>): boolean {
   for (const el of elements) {
     if (el.type !== 'text' || typeof el.text !== 'string') continue
     for (const ch of el.text) {
       const code = ch.codePointAt(0) ?? 0
-      if (code > 0x024f && !(code >= 0x2000 && code <= 0x206f)) return true
+      if (code > 0x024f && !(code >= 0x2000 && code <= 0x206f) && !(code >= 0x2190 && code <= 0x2193)) return true
     }
   }
   return false

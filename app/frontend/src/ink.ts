@@ -1,0 +1,89 @@
+// The pen and the highlighter. Excalidraw draws both with its one pen tool; each keeps its own color and width on
+// this device. While one is in hand Excalidraw's state is the truth and this follows it, so a change made in the
+// style panel counts too.
+import { CaptureUpdateAction } from '@excalidraw/excalidraw'
+import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
+import type { AppState, ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
+import { hand } from './hand'
+import { MARKER_COLORS, MARKER_OPACITY, MARKER_WIDTH, PEN_COLORS, PEN_WIDTH } from './tune'
+
+export type Pen = 'pen' | 'marker'
+type Ink = { color: string; width: number }
+type Inks = { now: Pen } & Record<Pen, Ink>
+const KEY = 'canvas-ink'
+
+const kept = (): Inks => {
+  const start: Inks = {
+    now: 'pen',
+    pen: { color: PEN_COLORS[0], width: PEN_WIDTH },
+    marker: { color: MARKER_COLORS[0], width: MARKER_WIDTH },
+  }
+  try {
+    return { ...start, ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Inks>), now: 'pen' }
+  } catch {
+    return start
+  }
+}
+let inks = kept()
+const keep = (next: Inks) => {
+  inks = next
+  try {
+    localStorage.setItem(KEY, JSON.stringify(next))
+  } catch {
+    /* private mode */
+  }
+}
+
+export const penNow = (): Pen => inks.now
+/** What Excalidraw draws with. */
+export const inkState = (pen: Pen = inks.now) => ({
+  currentItemStrokeColor: inks[pen].color,
+  currentItemStrokeWidth: inks[pen].width,
+  currentItemOpacity: pen === 'marker' ? MARKER_OPACITY : 100,
+})
+export const isMarker = (e: { type: string; opacity: number }) => e.type === 'freedraw' && e.opacity < 70
+
+/** Pick up a pen, and maybe dip it in another color. */
+export function takeUp(api: ExcalidrawImperativeAPI, pen: Pen, color?: string): void {
+  keep({ ...inks, now: pen, ...(color && { [pen]: { ...inks[pen], color } }) })
+  api.updateScene({ appState: inkState() as AppState })
+  api.setActiveTool({ type: 'freedraw' })
+}
+
+const SHAPES = new Set(['rectangle', 'diamond', 'ellipse', 'arrow', 'line', 'text', 'frame'])
+let marked: string | null = null // the highlighter stroke being drawn
+
+/** Each change on the canvas passes here. */
+export function followInk(api: ExcalidrawImperativeAPI): void {
+  const s = api.getAppState()
+  const tool = hand.held ?? s.activeTool.type
+  if (tool === 'freedraw' && !Object.keys(s.selectedElementIds).length) {
+    const { color, width } = inks[inks.now]
+    if (s.currentItemStrokeColor !== color || s.currentItemStrokeWidth !== width)
+      keep({ ...inks, [inks.now]: { color: s.currentItemStrokeColor, width: s.currentItemStrokeWidth } })
+  }
+  // a shape or a text is drawn with the pen's ink, never the highlighter's
+  if (inks.now === 'marker' && SHAPES.has(tool)) {
+    keep({ ...inks, now: 'pen' })
+    api.updateScene({ appState: inkState() as AppState })
+  }
+  if (s.newElement && isMarker(s.newElement)) marked = s.newElement.id
+  else if (marked) {
+    const id = marked
+    marked = null
+    queueMicrotask(() => tuckUnder(api, id))
+  }
+}
+
+// A highlight goes under the words it marks, so they stay black; over a filled box, so it still shows.
+function tuckUnder(api: ExcalidrawImperativeAPI, id: string): void {
+  const all = api.getSceneElementsIncludingDeleted()
+  const mark = all.find(e => e.id === id)
+  if (!mark || mark.isDeleted) return
+  const over = (e: ExcalidrawElement) =>
+    e.x < mark.x + mark.width && e.x + e.width > mark.x && e.y < mark.y + mark.height && e.y + e.height > mark.y
+  const words = all.findIndex(e => !e.isDeleted && (e.type === 'text' || (e.type === 'freedraw' && !isMarker(e))) && over(e))
+  if (words < 0 || words > all.indexOf(mark)) return
+  const rest = all.filter(e => e.id !== id)
+  api.updateScene({ elements: [...rest.slice(0, words), mark, ...rest.slice(words)], captureUpdate: CaptureUpdateAction.NEVER })
+}

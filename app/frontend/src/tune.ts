@@ -1,0 +1,15 @@
+// Values William may tune. Each is one number with its unit; the parts read them from here.
+export const TURN_MS = 260 // a page turn after the finger lifts
+export const EDGE_PX = 24 // how far from the screen's side a swipe may start
+export const FLICK = 0.11 // px per ms: a flick this fast turns the page however short it is
+export const ONE_ROW = 1060 // px wide: from here the tools share the top row with the title
+export const PAPER_STEP = 32 // px between lines or dots at 100 %
+export const AWAY_BEFORE_UPDATE_MS = 10 * 60_000 // away this long: a new build may swap in on return
+// The two pens. The first color of each is what a new device starts with.
+export const PEN_COLORS = ['#1e1e1e', '#e03131', '#1971c2', '#2f9e44', '#f08c00'] as const
+export const MARKER_COLORS = ['#ffd43b', '#69db7c', '#4dabf7', '#f783ac', '#ffa94d'] as const
+export const PEN_WIDTH = 0.5
+export const MARKER_WIDTH = 6
+export const MARKER_OPACITY = 45 // percent
+export const WIDTHS = [0.5, 1, 2, 4] as const // the four presets in the style panel
+export const MARKER_WIDTHS = [3, 6, 8, 10] as const

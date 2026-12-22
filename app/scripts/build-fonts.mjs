@@ -10,9 +10,10 @@
 // Sources:
 //   Virgil, Cascadia Code, Liberation Sans — single-file WOFF2s shipped inside
 //     @excalidraw/excalidraw (dist/prod/fonts).
+//   Comic Shanns — shipped as unicode-range subsets: the Latin one, and the one with the arrow signs.
 //   Excalifont — the package only ships unicode-range subsets, so the full
 //     file comes from Excalidraw's own CDN (or --excalifont <path>).
-// All four are SIL OFL 1.1; see assets/fonts/LICENSES.md.
+// Licenses: assets/fonts/LICENSES.md.
 //
 // Usage: node scripts/build-fonts.mjs [--excalifont /path/to/Excalifont-Regular.woff2]
 
@@ -46,6 +47,14 @@ async function excalifontSource() {
   return buf
 }
 
+// The hash in the file name changes with the subset, so a package update that moves the glyphs fails here.
+function comicShanns(hash) {
+  const dir = path.join(pkgFonts, 'ComicShanns')
+  const file = fs.readdirSync(dir).find(f => f.startsWith(`ComicShanns-Regular-${hash}`))
+  if (!file) throw new Error(`Comic Shanns subset ${hash} is gone; pick the Latin and arrow subsets again`)
+  return fs.readFileSync(path.join(dir, file))
+}
+
 const sources = [
   { out: 'Excalifont-Regular.ttf', read: excalifontSource },
   { out: 'Virgil-Regular.ttf', read: () => fs.readFileSync(path.join(pkgFonts, 'Virgil/Virgil-Regular.woff2')) },
@@ -57,6 +66,8 @@ const sources = [
     out: 'LiberationSans-Regular.ttf',
     read: () => fs.readFileSync(path.join(pkgFonts, 'Liberation/LiberationSans-Regular.woff2')),
   },
+  { out: 'ComicShanns-Regular.ttf', read: () => comicShanns('279a7b31') },
+  { out: 'ComicShanns-Arrows.ttf', read: () => comicShanns('dc6a8806') },
 ]
 
 fs.mkdirSync(outDir, { recursive: true })

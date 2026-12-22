@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { generateId, normalizeFontFamily, type ServerElement } from '../types.js'
 import { ALLOWED_EXPORT_DIR } from './config.js'
+import { withHouseStyle } from './shapes.js'
 
 // Safe file path validation to prevent path traversal attacks
 export function sanitizeFilePath(filePath: string): string {
@@ -42,7 +43,8 @@ export function convertTextToLabel(element: ServerElement): ServerElement {
 
 export interface ElementInput {
   id?: string
-  type: string
+  type?: string // or `shape`
+  shape?: string
   points?: Array<{ x: number; y: number } | [number, number]>
   startElementId?: string
   endElementId?: string
@@ -82,8 +84,9 @@ export function prepareElement(elementData: ElementInput): ServerElement {
     ]
   }
 
-  // Convert text to label format for Excalidraw
-  return convertTextToLabel(element)
+  // Convert text to label format for Excalidraw. The server draws a shape, and gives it its style there.
+  const labelled = convertTextToLabel(element)
+  return element.shape ? labelled : withHouseStyle(labelled)
 }
 
 // Shared update-payload preparation (points, fontFamily, text→label,

@@ -1,16 +1,25 @@
 import type { ServerElement } from '../types.js'
+import { bodyOf, groupsOf, INK, shapeOf } from './shapes.js'
 
 // Build an AI-readable description of the current canvas: element types,
 // positions, connections, labels, spatial layout, and bounding box.
-export function describeScene(allElements: ServerElement[]): string {
-  if (allElements.length === 0) {
+// A label counts as part of the element it sits in, and a drawn shape as one
+// element: its id is the one to update, move or delete.
+export function describeScene(scene: ServerElement[]): string {
+  if (scene.length === 0) {
     return 'The canvas is empty. No elements to describe.'
   }
+  const ids = new Set(scene.map(el => el.id))
+  const labels = new Map(scene.filter(el => el.containerId && el.type === 'text').map(el => [el.containerId, el]))
+  const allElements = scene.filter(
+    el => !(el.type === 'text' && el.containerId && ids.has(el.containerId)) && !bodyOf(el, scene),
+  )
+  const kind = (el: ServerElement) => shapeOf(el) ?? el.type
 
   // Count by type
   const typeCounts: Record<string, number> = {}
   for (const el of allElements) {
-    typeCounts[el.type] = (typeCounts[el.type] || 0) + 1
+    typeCounts[kind(el)] = (typeCounts[kind(el)] || 0) + 1
   }
 
   // Bounding box
@@ -34,22 +43,24 @@ export function describeScene(allElements: ServerElement[]): string {
   const elementDescs: string[] = []
   for (const el of sorted) {
     const parts: string[] = []
-    parts.push(`[${el.id}] ${el.type}`)
+    parts.push(`[${el.id}] ${kind(el)}`)
     parts.push(`at (${Math.round(el.x)}, ${Math.round(el.y)})`)
     if (el.width || el.height) {
       parts.push(`size ${Math.round(el.width || 0)}x${Math.round(el.height || 0)}`)
     }
     if (el.text) parts.push(`text: "${el.text}"`)
-    if (el.label?.text) parts.push(`label: "${el.label.text}"`)
+    const label = labels.get(el.id)
+    const said = label ? (label.originalText ?? label.text) : el.label?.text
+    if (said) parts.push(`label: "${said}"`)
     if (el.backgroundColor && el.backgroundColor !== 'transparent') {
       parts.push(`bg: ${el.backgroundColor}`)
     }
-    if (el.strokeColor && el.strokeColor !== '#000000') {
+    if (el.strokeColor && !['#000000', INK].includes(el.strokeColor)) {
       parts.push(`stroke: ${el.strokeColor}`)
     }
     if (el.locked) parts.push('(locked)')
-    if (el.groupIds && el.groupIds.length > 0) {
-      parts.push(`groups: [${el.groupIds.join(', ')}]`)
+    if (groupsOf(el).length > 0) {
+      parts.push(`groups: [${groupsOf(el).join(', ')}]`)
     }
     elementDescs.push(`  ${parts.join(' | ')}`)
   }
@@ -58,10 +69,11 @@ export function describeScene(allElements: ServerElement[]): string {
   const arrows = allElements.filter(el => el.type === 'arrow')
   const connectionDescs: string[] = []
   for (const arrow of arrows) {
-    if (arrow.startBinding?.elementId || arrow.endBinding?.elementId) {
-      const from = arrow.startBinding?.elementId || '?'
-      const to = arrow.endBinding?.elementId || '?'
-      connectionDescs.push(`  ${from} --> ${to} (arrow: ${arrow.id})`)
+    // an arrow an agent drew carries start/end until a tab binds it
+    const from = arrow.startBinding?.elementId ?? arrow.start?.id
+    const to = arrow.endBinding?.elementId ?? arrow.end?.id
+    if (from || to) {
+      connectionDescs.push(`  ${from ?? '?'} --> ${to ?? '?'} (arrow: ${arrow.id})`)
     }
   }
 
@@ -88,11 +100,11 @@ export function describeScene(allElements: ServerElement[]): string {
   }
 
   // Groups
-  const groupedElements = allElements.filter(el => el.groupIds && el.groupIds.length > 0)
+  const groupedElements = allElements.filter(el => groupsOf(el).length > 0)
   if (groupedElements.length > 0) {
     const groupMap: Record<string, string[]> = {}
     for (const el of groupedElements) {
-      for (const gid of el.groupIds || []) {
+      for (const gid of groupsOf(el)) {
         const members = groupMap[gid] ?? []
         members.push(el.id)
         groupMap[gid] = members

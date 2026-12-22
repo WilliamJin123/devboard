@@ -3,7 +3,7 @@ import * as projectFs from 'node:fs'
 import path from 'node:path'
 import type { Express, Request, Response } from 'express'
 import logger from '../logger.js'
-import { currentProject } from './boards.js'
+import { boardName } from './boards.js'
 import { fail } from './reply.js'
 import { scratchHidden } from './scratch.js'
 
@@ -150,7 +150,7 @@ export function mountNotes(app: Express): void {
     const note: Note = {
       id: Math.max(Date.now(), (notes.at(-1)?.id ?? 0) + 1),
       at: new Date().toISOString(),
-      project: currentProject(),
+      project: boardName(),
       to,
       text,
       ids,

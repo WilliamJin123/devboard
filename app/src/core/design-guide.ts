@@ -1,94 +1,46 @@
+import { shapeList } from './shapes.js'
+
 // Diagram design guide — injected into LLM context via the read_diagram_guide
-// MCP tool and reproduced in the agent skill references.
-export const DIAGRAM_DESIGN_GUIDE = `# Excalidraw Diagram Design Guide
+// MCP tool. The agent skill (SKILL.md) says the same; change both.
+export const DIAGRAM_DESIGN_GUIDE = `# How to draw a diagram here
 
-## Color Palette
+The look is Hello Interview's: black ink on white, thin lines, no fills, wide gaps. The shape says what a part is, so colour does not have to.
 
-### Stroke Colors (use for borders & text)
-| Name    | Hex       | Use for                     |
-|---------|-----------|-----------------------------|
-| Black   | #1e1e1e   | Default text & borders      |
-| Red     | #e03131   | Errors, warnings, critical  |
-| Green   | #2f9e44   | Success, approved, healthy  |
-| Blue    | #1971c2   | Primary actions, links      |
-| Purple  | #9c36b5   | Services, middleware        |
-| Orange  | #e8590c   | Async, queues, events       |
-| Cyan    | #0c8599   | Data stores, databases      |
-| Gray    | #868e96   | Annotations, secondary      |
+## Leave the style out
 
-### Fill Colors (use for backgroundColor — pastel fills)
-| Name         | Hex       | Pairs with stroke |
-|--------------|-----------|-------------------|
-| Light Red    | #ffc9c9   | #e03131           |
-| Light Green  | #b2f2bb   | #2f9e44           |
-| Light Blue   | #a5d8ff   | #1971c2           |
-| Light Purple | #eebefa   | #9c36b5           |
-| Light Orange | #ffd8a8   | #e8590c           |
-| Light Cyan   | #99e9f2   | #0c8599           |
-| Light Gray   | #e9ecef   | #868e96           |
-| White        | #ffffff   | #1e1e1e           |
+Send no strokeColor, strokeWidth, backgroundColor, fontFamily or fontSize. What you leave out becomes the house style: ink #212B36, 1 px lines, no fill, Comic Shanns at 20 px (16 px on arrows).
+Use one colour only to mark the one thing the diagram is about, on its strokeColor. Never fill boxes, never give each layer a colour.
 
-## Sizing Rules
+## Say what each part is
 
-- **Minimum shape size**: width >= 120px, height >= 60px; width >= labelChars * 12 keeps labels on one line
-- **Solid fills**: set \`fillStyle: "solid"\` for crisp flat fills — the default hachure pattern looks sketchy
-- **Font sizes**: body text >= 16, titles/headers >= 20, small labels >= 14
-- **Padding**: leave at least 20px inside shapes for text breathing room
-- **Arrow length**: minimum 80px between connected shapes (120px+ when the arrow has a label)
-- **Consistent sizing**: keep same-role shapes identical dimensions
+Give \`shape\` in place of \`type\`, with \`text\` for the label:
+{"shape": "bucket", "id": "s3", "x": 700, "y": 100, "text": "Photos"}
 
-## Layout Patterns
+${shapeList()}
 
-- **Grid snap**: align to 20px grid for clean layouts
-- **Spacing**: 40–80px gap between adjacent shapes
-- **Flow direction**: top-to-bottom (vertical) or left-to-right (horizontal)
-- **Hierarchy**: important nodes larger or higher; left-to-right = temporal order
-- **Grouping**: cluster related elements visually; use background rectangles as zones
+- Sizes are the least a shape takes; it grows for a longer label. Leave width and height out, except on a \`zone\`.
+- One id is the whole shape. Arrows bind to it; move, relabel or delete it by that id.
+- To change a shape's kind, add it again with the same id.
+- Plain \`rectangle\`, \`ellipse\`, \`diamond\`, \`text\`, \`line\` and \`arrow\` work as before. Use a diamond for a decision.
 
-## Arrow Binding Best Practices
+## Arrows
 
-- **Always bind**: use \`startElementId\` / \`endElementId\` to connect arrows to shapes
-- **Dashed arrows**: use \`strokeStyle: "dashed"\` for async, optional, or event flows
-- **Dotted arrows**: use \`strokeStyle: "dotted"\` for weak dependencies or annotations
-- **Arrowheads**: default "arrow" for directed flow; "dot" for data stores; null for lines
-- **Label arrows**: set \`text\` on arrows to describe the relationship (e.g., "HTTP", "publishes")
+- Always bind them: \`startElementId\` and \`endElementId\`. Put x and y at 0.
+- Label an arrow with what goes over it, in one to four words: "PUT /photos", "new upload". Skip the label when it is obvious.
+- Solid is a call that waits for its answer. \`"strokeStyle": "dashed"\` is an event or background work.
+- \`"startArrowhead": "arrow"\` as well, for data that goes both ways.
+- To go round a shape, give middle points: \`"x": 0, "y": 0, "points": [[0,0],[600,-80],[0,0]]\`. The middle ones are places on the canvas; the ends snap to the shapes, and the arrow bends.
 
-## Diagram Type Templates
+## Place things
 
-### Architecture Diagram
-- Shapes: 160×80 rectangles for services, 120×60 for small components
-- Colors: different fill per layer (frontend=blue, backend=purple, data=cyan)
-- Arrows: solid for sync calls, dashed for async/events
-- Zones: large light-gray background rectangles with 20px fontSize labels
+- Left to right: who asks, the way in, the services, the stores. One main path in a straight row.
+- 120 px or more between shapes, 200 px where the arrow has a label. 80 px between rows.
+- Line up the centres of a row. Shapes have different heights, so work out y from the centre.
+- Beside a store, write its fields as plain text: a name, then \`- userId (PK)\` lines.
+- Notes are plain text next to what they explain, not boxes.
+- A \`zone\` holds what runs in one place. Draw it first, 40 px larger than its contents on each side and 60 px at the top.
 
-### Flowchart
-- Shapes: 140×70 rectangles for steps, 100×100 diamonds for decisions
-- Flow: top-to-bottom, 60px vertical spacing
-- Colors: green start, red end, blue for process steps
-- Arrows: solid, with "Yes"/"No" labels from diamonds
+## Check it
 
-### ER Diagram
-- Shapes: 180×40 per entity (wider for attribute lists)
-- Layout: 80px between entities
-- Arrows: use start/end arrowheads to show cardinality
-- Colors: light-blue fill for entities, no fill for junction tables
-
-## Anti-Patterns to Avoid
-
-1. **Overlapping elements** — always leave gaps; use distribute_elements
-2. **Cramped spacing** — minimum 40px between shapes
-3. **Tiny fonts** — never below 14px; prefer 16+
-4. **Manual arrow coordinates** — always use startElementId/endElementId binding
-5. **Too many colors** — limit to 3–4 fill colors per diagram
-6. **Inconsistent sizes** — same-role shapes should be same width/height
-7. **No labels** — every shape and meaningful arrow should have text
-8. **Flat layouts** — use zones/groups to create visual hierarchy
-
-## Drawing Order (Recommended)
-
-1. **Background zones** — large rectangles with light fill, low opacity
-2. **Primary shapes** — services, entities, steps (with labels via \`text\`)
-3. **Arrows** — connect shapes using binding IDs
-4. **Annotations** — standalone text elements for notes, titles
-5. **Refinement** — align, distribute, adjust spacing, screenshot to verify
+Take a screenshot after each batch. Look for: a label cut or touching a line, an arrow through a shape, two labels on top of each other, uneven gaps. Fix, then look again.
 `

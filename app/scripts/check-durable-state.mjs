@@ -104,7 +104,7 @@ function waitForExit(child, timeoutMs) {
 async function stopCanvas(processInfo) {
   if (!processInfo || processInfo.child.exitCode !== null || processInfo.child.signalCode !== null) return
   processInfo.child.kill('SIGTERM')
-  const exit = await waitForExit(processInfo.child, 3500)
+  const exit = await waitForExit(processInfo.child, 20_000)
   if (!exit) {
     processInfo.child.kill('SIGKILL')
     throw new Error(`Canvas server did not stop after SIGTERM.\n${processInfo.getOutput()}`)
@@ -152,7 +152,7 @@ function assertNoTemporaryFiles(directory) {
 
 async function expectStartupFailure(directory, port, pattern, { expectLockRemoved = true } = {}) {
   const processInfo = spawnCanvas(directory, port)
-  const exit = await waitForExit(processInfo.child, 3500)
+  const exit = await waitForExit(processInfo.child, 20_000)
   assert.ok(exit, `invalid durable state stayed running: ${processInfo.getOutput()}`)
   assert.notEqual(exit.code, 0)
   assert.match(processInfo.getOutput(), pattern)

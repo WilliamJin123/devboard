@@ -1,0 +1,154 @@
+/* The look: tokens, buttons, and Excalidraw's own parts. Layout of the notebook: notebook.css.
+   Radii: bars and menus 16, panels 22, controls 12, pictures 10. One gray family, a little violet. The bars are solid,
+   not glass: a blur over a live canvas costs time on every stroke of the pen. */
+:root {
+  --canvas: #f3f3f6; --paper: #fdfdfe; --sheet: #fff; --ink: #35333d; --ink-2: #65636f; --ink-3: #74727e;
+  --accent: #6a5a93; --accent-ink: #55477c; --on-accent: #fbfaff;
+  --warn: #9a5b00; --bad: #c31c15; --star: #b7791f;
+  --hair: rgb(28 27 34 / .1); --fill: rgb(28 27 34 / .055); --tint: rgb(106 90 147 / .14);
+  --lift: 0 0 0 .5px rgb(28 27 34 / .1), 0 1px 2px rgb(28 27 34 / .05), 0 8px 28px -8px rgb(40 34 66 / .2);
+  --paper-ink: rgb(40 38 60 / .15); --raised: #fdfdfe;
+  --bar: 16px; --panel: 22px; --control: 12px; --picture: 10px;
+  --body: "Figtree Variable", "Figtree", system-ui, -apple-system, sans-serif;
+  --out: cubic-bezier(.23, 1, .32, 1); --move: cubic-bezier(.77, 0, .175, 1);
+}
+:root[data-theme="dark"] {
+  --canvas: #161619; --paper: #232328; --sheet: #121212; --ink: #e2e0e8; --ink-2: #aaa8b5; --ink-3: #918f9c;
+  --accent: #a99bd8; --accent-ink: #cabff0; --on-accent: #17141f;
+  --warn: #e8b05c; --bad: #ff7b70; --star: #e0a64a;
+  --hair: rgb(240 239 244 / .12); --fill: rgb(240 239 244 / .07); --tint: rgb(169 155 216 / .2);
+  --lift: 0 0 0 .5px rgb(240 239 244 / .16), 0 10px 32px -10px rgb(0 0 0 / .8);
+  --paper-ink: rgb(232 228 255 / .13); --raised: #3b3a43;
+  color-scheme: dark;
+}
+
+/* thin lines, to sit with the light text */
+.lucide { stroke-width: 1.75; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+body { margin: 0; font-family: var(--body); background: var(--sheet); color: var(--ink); -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; }
+::selection { background: var(--tint); }
+.app { position: fixed; inset: 0; color: var(--ink); font-family: var(--body); }
+button { font: inherit; cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+button:disabled { cursor: default; opacity: .32; }
+:where(button, input, select, textarea, [tabindex]):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+textarea, input { caret-color: var(--accent); }
+
+/* Buttons: one filled (the thing to do here), one quiet. */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border: 0; border-radius: var(--control); background: var(--accent); color: var(--on-accent); font-size: 15px; font-weight: 560; white-space: nowrap; transition: transform .12s var(--out), background .15s; }
+.btn.q { background: var(--fill); color: var(--ink); }
+.btn.wide { width: 100%; }
+.btn:active:not(:disabled) { transform: scale(.97); }
+.btn svg { flex: none; }
+.chip { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--fill); color: var(--ink); font-size: 14px; font-weight: 530; white-space: nowrap; }
+
+/* Text field with a mic in its corner: Voice text, Claude. */
+.field { position: relative; }
+.field textarea { display: block; width: 100%; padding: 12px 52px 12px 14px; border: 0; border-radius: var(--control); background: var(--fill); box-shadow: inset 0 0 0 1px var(--hair); color: var(--ink); font: inherit; font-size: 16px; line-height: 1.4; resize: none; outline: 0; field-sizing: content; min-height: 92px; max-height: 40dvh; }
+.field textarea:focus { box-shadow: inset 0 0 0 2px var(--accent); }
+.field textarea::placeholder, .icon-search::placeholder { color: var(--ink-3); opacity: 1; }
+.mic { position: absolute; right: 4px; bottom: 4px; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 10px; background: none; color: var(--ink-2); transition: background .15s, color .15s; }
+.mic[aria-pressed="true"] { background: var(--bad); color: #fff; }
+.pane.pane { width: 340px; max-width: calc(100vw - 24px); display: grid; gap: 10px; padding: 12px; }
+.pane-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-left: 4px; font-size: 14.5px; color: var(--ink-2); }
+.pane-note { margin: 0; padding: 0 4px; font-size: 14px; line-height: 1.4; color: var(--ink-2); animation: soft .18s var(--out); }
+.pane-check { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 4px; font-size: 14.5px; }
+.pane-check input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+.picks { display: grid; gap: 2px; max-height: 236px; margin: 0 -4px; overflow-y: auto; overscroll-behavior: contain; }
+.picks .menu-row { width: 100%; border: 0; background: none; color: var(--ink); text-align: left; }
+.picks .menu-row[aria-checked="true"] { background: var(--tint); }
+.picks .menu-row svg { margin-left: auto; color: var(--accent-ink); animation: swap .15s var(--out); }
+@keyframes soft { from { opacity: .25; filter: blur(2px); } }
+
+/* Drag a box over the page (Mark an area, Scratch area). */
+.nt-mark { position: fixed; inset: 0; z-index: 60; cursor: crosshair; touch-action: none; background: rgb(106 90 147 / .07); animation: fade .15s var(--out); }
+.nt-mark-hint { position: absolute; top: max(14px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; padding: 4px 4px 4px 18px; border-radius: var(--bar); background: var(--ink); color: var(--paper); font-size: 15px; font-weight: 500; white-space: nowrap; }
+.nt-mark-hint button { min-height: 40px; padding: 0 16px; border: 0; border-radius: var(--control); background: color-mix(in srgb, var(--paper) 18%, transparent); color: inherit; font-weight: 560; }
+.nt-box { position: fixed; border: 2px dashed var(--accent); background: var(--tint); border-radius: 8px; pointer-events: none; }
+.nt-box-set { z-index: 4; }
+@keyframes fade { from { opacity: 0; } }
+
+/* ---- Excalidraw's own parts. Its toolbar, menu and footer are hidden: Bar.tsx and Tools.tsx do their work, and
+   press its undo and redo. */
+.excalidraw {
+  --ui-font: var(--body);
+  --color-primary: #6a5a93; --color-primary-darker: #5d4f82; --color-primary-darkest: #4f436f; --color-primary-hover: #5d4f82;
+  --color-primary-light: #e7e2f1; --color-primary-light-darker: #d9d1ea; --color-surface-primary-container: #e7e2f1; --color-on-primary-container: #4f436f;
+  --default-border-radius: 10px;
+}
+.excalidraw.theme--dark {
+  --color-primary: #a99bd8; --color-primary-darker: #b7abdf; --color-primary-darkest: #c4bae6; --color-primary-hover: #b7abdf;
+  --color-primary-light: #3a3450; --color-primary-light-darker: #463e60; --color-surface-primary-container: #3a3450; --color-on-primary-container: #cabff0;
+}
+.excalidraw :is(.main-menu-trigger, .shapes-section, .layer-ui__wrapper__top-right, .layer-ui__wrapper__footer, .App-toolbar-container, .App-bottom-bar .App-toolbar, .HintViewer, .default-sidebar-trigger, .mobile-misc-tools-container) { display: none !important; }
+.excalidraw .App-bottom-bar { border: 0; }
+
+/* The style panel: opens under its button on the bar. */
+:root[data-style-hidden="1"] .excalidraw :is(.selected-shape-actions, .App-mobile-menu) { display: none; }
+.excalidraw .selected-shape-actions > .App-menu__left, .excalidraw .App-mobile-menu {
+  position: fixed; top: calc(max(12px, env(safe-area-inset-top)) + 56px); right: auto; bottom: auto; left: clamp(12px, calc(var(--style-x, 50vw) - 124px), calc(100vw - 260px)); width: 248px;
+  max-height: calc(100dvh - 160px); overflow-y: auto; overscroll-behavior: contain; padding: 14px; border: 0; border-radius: var(--bar); background: var(--paper); box-shadow: var(--lift);
+  transform-origin: 50% 0; animation: pop .17s var(--out); --text-primary-color: var(--ink);
+}
+@keyframes pop { from { opacity: 0; transform: scale(.95); filter: blur(3px); } }
+.excalidraw :is(.selected-shape-actions, .App-mobile-menu) .panelColumn { row-gap: 14px; }
+.excalidraw :is(.selected-shape-actions, .App-mobile-menu) fieldset { margin: 0; }
+.excalidraw :is(.selected-shape-actions, .App-mobile-menu) :is(legend, h3, .control-label) { margin: 0 0 6px; font-size: 13px; font-weight: 530; color: var(--ink-2); }
+.excalidraw fieldset:has(> .sw-slot) { order: -1; }
+.excalidraw fieldset:has(.sw-slot) > .buttonList { display: none; }
+.excalidraw .buttonList { gap: 6px; }
+/* Layers and actions act on a selection only; the bin beside it deletes. */
+:root[data-style-sel="0"] .excalidraw fieldset:has(.zIndexButton), :root[data-style-sel="0"] .excalidraw fieldset:has(button[title^="Duplicate"]),
+.excalidraw .selected-shape-actions button[title="Delete"], .excalidraw .range-wrapper :is(.zero-label, .value-bubble) { display: none; }
+.excalidraw .range-wrapper { padding-bottom: 0; }
+/* a loop of the pen filled with color is a shape's affair: it shows once the stroke is selected */
+:root[data-style-pen="1"] .excalidraw :is(.selected-shape-actions, .App-mobile-menu) .panelColumn > div:has(.cp-slot):nth-of-type(2) { display: none; }
+.excalidraw :is(.selected-shape-actions, .App-mobile-menu) .color-picker__button, .excalidraw .color-picker__button .color-picker__button-outline { border-radius: 50%; }
+.excalidraw :is(.selected-shape-actions, .App-mobile-menu) input[type="range"] { width: 100%; height: 28px; margin: 0; background: none !important; -webkit-appearance: none; appearance: none; }
+.excalidraw :is(.selected-shape-actions, .App-mobile-menu) input[type="range"]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 13%, transparent); }
+.excalidraw :is(.selected-shape-actions, .App-mobile-menu) input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -9px; border: 0; border-radius: 50%; background: var(--raised); box-shadow: 0 0 0 .5px var(--hair), 0 1px 5px rgb(20 16 40 / .28); }
+.sw-presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.sw-presets button { display: grid; place-items: center; height: 40px; border: 0; border-radius: 10px; background: var(--fill); color: var(--ink); transition: background .15s, color .15s; }
+.sw-presets button[aria-pressed="true"] { background: var(--tint); color: var(--accent-ink); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.sw-line { display: block; width: 24px; border-radius: 9px; background: currentColor; }
+.sw-custom { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.sw-custom input { flex: 1; min-width: 0; }
+.sw-val { width: 32px; text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+/* Color rows (Colors.tsx): Excalidraw's row hides, ours takes its place. The last swatch is the system picker. */
+.excalidraw div:has(> .cp-slot) > .color-picker-container { display: none; }
+.cp-row { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: .25rem 0; }
+.excalidraw .cp-row .color-picker__button { flex: none; }
+.excalidraw .cp-custom { width: 1.625rem; height: 1.625rem; border: 0; cursor: pointer; background: radial-gradient(circle, var(--swatch-color) 0 42%, transparent 44%), conic-gradient(#e03131, #f08c00, #f2d000, #2f9e44, #1971c2, #9c36b5, #e03131); }
+.cp-custom input { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; opacity: 0; cursor: pointer; }
+
+/* The bin beside a selection (SelectionDelete.tsx). */
+.sel-delete { position: fixed; z-index: 4; width: 42px; height: 42px; display: grid; place-items: center; border: 0; border-radius: var(--control); background: var(--paper); color: var(--bad); box-shadow: var(--lift); touch-action: manipulation; animation: pop .15s var(--out); }
+.sel-delete:active { background: var(--bad); color: #fff; }
+
+/* Icons panel (IconPanel.tsx) */
+.icon-ghost { position: fixed; z-index: 50; width: 72px; height: 72px; padding: 6px; pointer-events: none; opacity: .92; transform: translate(-50%, -50%); background: var(--paper); box-shadow: var(--lift); border-radius: var(--control); }
+.icon-ghost svg { width: 100%; height: 100%; }
+.icon-panel { position: absolute; z-index: 20; top: calc(max(12px, env(safe-area-inset-top)) + 58px); right: 12px; bottom: 12px; width: 344px; max-width: calc(100% - 24px); display: flex; flex-direction: column; overflow: hidden; border-radius: var(--panel); background: var(--paper); color: var(--ink); box-shadow: var(--lift); animation: from-right .24s cubic-bezier(.32, .72, 0, 1); }
+@keyframes from-right { from { opacity: 0; transform: translateX(24px); } }
+.icon-panel-top { display: flex; gap: 4px; padding: 12px 8px 8px 12px; }
+.icon-search { flex: 1; min-width: 0; min-height: 44px; padding: 0 14px; border: 0; border-radius: var(--control); background: var(--fill); box-shadow: inset 0 0 0 1px var(--hair); color: var(--ink); font: inherit; font-size: 16px; -webkit-appearance: none; appearance: none; }
+.icon-close { width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: var(--control); background: none; color: var(--ink-2); }
+.icon-cats { display: flex; gap: 4px; flex: none; padding: 0 12px 10px; overflow-x: auto; scrollbar-width: none; }
+.icon-cats button { flex: none; min-height: 36px; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: var(--ink-2); font-size: 14px; font-weight: 530; white-space: nowrap; transition: background .15s, color .15s; }
+.icon-cats button span { margin-left: 3px; color: var(--ink-3); font-weight: 450; font-variant-numeric: tabular-nums; }
+.icon-cats button.on { background: var(--tint); color: var(--accent-ink); }
+.icon-list { flex: 1; overflow-y: auto; padding: 0 12px 16px; }
+.icon-list h3 { margin: 16px 0 6px 4px; font-size: 13px; font-weight: 560; color: var(--ink-2); }
+.icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 4px; }
+.icon-tile { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 96px; padding: 8px 4px; border: 0; border-radius: var(--control); background: none; color: var(--ink); touch-action: pan-y; -webkit-user-drag: none; }
+.icon-tile:active { background: var(--fill); }
+.icon-art { width: 60px; height: 60px; display: grid; place-items: center; }
+.icon-art svg { max-width: 60px; max-height: 60px; width: auto; height: auto; }
+:root[data-theme="dark"] :is(.icon-art, .icon-ghost) svg { filter: invert(93%) hue-rotate(180deg); }
+.icon-name { max-width: 100%; font-size: 12px; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
+.icon-empty { padding: 16px 4px; color: var(--ink-2); }
+
+@media (hover: hover) and (pointer: fine) {
+  .btn.q:hover, .chip:hover, .mic:not([aria-pressed="true"]):hover, .icon-close:hover, .icon-tile:hover, .icon-cats button:not(.on):hover { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+  .btn:not(.q):hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 90%, var(--ink)); }
+}

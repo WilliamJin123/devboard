@@ -1,4 +1,4 @@
-// Local patch: every Excalidraw color row (stroke, background, canvas background) becomes one row of quick picks
+// Local patch: every Excalidraw color row (stroke, background) becomes one row of quick picks
 // and a custom swatch, the system color picker. It takes the place of Excalidraw's fixed picks and its palette
 // popover: same height, more colors. Swatches reuse Excalidraw's classes, so size, checkerboard and dark-mode
 // filter match.
@@ -10,30 +10,26 @@ import { createPortal } from 'react-dom'
 import { restyle } from './edits'
 import { useSlots } from './slots'
 
-type Kind = 'stroke' | 'background' | 'canvas'
+type Kind = 'stroke' | 'background'
 type Capture = 'EVENTUALLY' | 'IMMEDIATELY'
 
 // Open-color shades, as Excalidraw's own picks. Purple = grape.
 const PICKS: Record<Kind, string[]> = {
   stroke: ['#1e1e1e', '#e03131', '#f08c00', '#2f9e44', '#1971c2', '#9c36b5'],
   background: ['transparent', '#ffc9c9', '#ffec99', '#b2f2bb', '#a5d8ff', '#eebefa'],
-  canvas: ['#ffffff', '#f8f9fa', '#f5faff', '#fffce8', '#fdf8f6'],
 }
 // Excalidraw's label on each row's popover button names the row.
-const KIND_OF: Record<string, Kind> = { Stroke: 'stroke', Background: 'background', 'Canvas background': 'canvas' }
+const KIND_OF: Record<string, Kind> = { Stroke: 'stroke', Background: 'background' }
 
 const read = (s: AppState, el: ExcalidrawElement | undefined): Record<Kind, string> => ({
   stroke: el ? el.strokeColor : s.currentItemStrokeColor,
   background: el ? el.backgroundColor : s.currentItemBackgroundColor,
-  canvas: s.viewBackgroundColor,
 })
 
 const set = (api: ExcalidrawImperativeAPI, kind: Kind, c: string, capture: Capture) =>
   kind === 'stroke'
     ? restyle(api, { currentItemStrokeColor: c }, { strokeColor: c }, capture)
-    : kind === 'background'
-      ? restyle(api, { currentItemBackgroundColor: c }, { backgroundColor: c }, capture)
-      : restyle(api, { viewBackgroundColor: c }, null, capture)
+    : restyle(api, { currentItemBackgroundColor: c }, { backgroundColor: c }, capture)
 
 // The color input takes #rrggbb only.
 const hex6 = (c: string) =>
@@ -44,7 +40,7 @@ const kindOf = (slot: HTMLElement) =>
 
 export function Colors({ api }: { api: ExcalidrawImperativeAPI | null }) {
   const slots = useSlots('div:has(> .color-picker-container)', 'cp-slot')
-  const [now, setNow] = useState<Record<Kind, string>>({ stroke: '', background: '', canvas: '' })
+  const [now, setNow] = useState<Record<Kind, string>>({ stroke: '', background: '' })
 
   useEffect(() => {
     if (!api) return
@@ -53,7 +49,7 @@ export function Colors({ api }: { api: ExcalidrawImperativeAPI | null }) {
       const id = Object.keys(s.selectedElementIds)[0]
       const next = read(s, id ? api.getSceneElements().find(e => e.id === id) : undefined)
       setNow(prev =>
-        prev.stroke === next.stroke && prev.background === next.background && prev.canvas === next.canvas ? prev : next,
+        prev.stroke === next.stroke && prev.background === next.background ? prev : next,
       )
     }
     sync()

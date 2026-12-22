@@ -5,10 +5,8 @@
 import { CaptureUpdateAction, restoreElements } from '@excalidraw/excalidraw'
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
-import { useState } from 'react'
 import { BoxDraw } from './BoxDraw'
 import { edited } from './edits'
-import { EyeOff } from './icons'
 import type { Box } from './view'
 
 export const SCRATCH_NAME = 'Scratch (Claude ignores)'
@@ -40,11 +38,15 @@ export function withoutScratch<T extends Placed>(all: readonly T[]): T[] {
   return all.filter(e => !hidden.has(e.id) && !(e.containerId && hidden.has(e.containerId)))
 }
 
-export function Scratch({ api, flush }: { api: ExcalidrawImperativeAPI | null; flush: () => Promise<void> }) {
-  const [drawing, setDrawing] = useState(false)
-
+export function Scratch(props: {
+  api: ExcalidrawImperativeAPI | null
+  flush: () => Promise<void>
+  drawing: boolean
+  done: () => void
+}) {
+  const { api } = props
   const make = (b: Box) => {
-    setDrawing(false)
+    props.done()
     if (!api) return
     // restoreElements fills in every field Excalidraw needs from this skeleton.
     const skeleton = {
@@ -74,29 +76,9 @@ export function Scratch({ api, flush }: { api: ExcalidrawImperativeAPI | null; f
       appState: { selectedElementIds: {} },
       captureUpdate: CaptureUpdateAction.IMMEDIATELY,
     })
-    void flush() // a button edit has no canvas touch, so autosave would wait; save now
+    void props.flush() // a button edit has no canvas touch, so autosave would wait; save now
   }
 
-  return (
-    <>
-      <button
-        type="button"
-        className="btn-secondary"
-        onClick={() => setDrawing(true)}
-        title="Drag a box. Claude never sees what is inside it."
-        aria-label="Scratch"
-      >
-        <EyeOff size={17} />
-        <span className="hb-word">Scratch</span>
-      </button>
-      {drawing && api && (
-        <BoxDraw
-          api={api}
-          hint="Drag a box for scratch work. Claude never sees inside it"
-          onDone={make}
-          onCancel={() => setDrawing(false)}
-        />
-      )}
-    </>
-  )
+  if (!props.drawing || !api) return null
+  return <BoxDraw api={api} hint="Drag a box. Claude never sees inside it." onDone={make} onCancel={props.done} />
 }

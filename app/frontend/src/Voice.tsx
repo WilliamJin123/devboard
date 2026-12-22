@@ -1,10 +1,11 @@
 // Local patch: Voice text. Speak, check the draft, then place it on the canvas as one text box.
 // Spoken "new line", "new paragraph" and "bullet" shape the text (see formatSpeech).
 
+import { Popover } from '@base-ui/react/popover'
 import { CaptureUpdateAction, convertToExcalidrawElements, FONT_FAMILY } from '@excalidraw/excalidraw'
 import type { ExcalidrawTextElement } from '@excalidraw/excalidraw/element/types'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
-import { useState } from 'react'
+import { type RefObject, useEffect, useState } from 'react'
 import { Mic } from './icons'
 import { appendSaid, canDictate, formatSpeech, useDictation } from './speech'
 import { viewCentre } from './view'
@@ -35,23 +36,26 @@ function wrap(text: string, font: string, maxWidth: number): string {
     .join('\n')
 }
 
-export function Voice({ api, flush }: { api: ExcalidrawImperativeAPI | null; flush: () => Promise<void> }) {
-  const [open, setOpen] = useState(false)
+export function Voice(props: {
+  api: ExcalidrawImperativeAPI | null
+  flush: () => Promise<void>
+  open: boolean
+  close: () => void
+  anchor: RefObject<HTMLElement | null>
+}) {
+  const { api, open } = props
   const [draft, setDraft] = useState('')
   const [status, setStatus] = useState('')
   const mic = useDictation(said => setDraft(d => formatSpeech(appendSaid(d, said))), setStatus)
-  if (!canDictate) return null
-
-  const toggle = () => {
-    if (open) {
-      mic.stop()
-      setOpen(false)
-      return
-    }
-    setOpen(true)
+  // it listens from the moment it opens
+  // biome-ignore lint/correctness/useExhaustiveDependencies: on open and close only
+  useEffect(() => {
+    if (!open || !canDictate) return
     setStatus('')
     mic.start()
-  }
+    return () => mic.stop()
+  }, [open])
+  if (!canDictate) return null
 
   const place = () => {
     const text = formatSpeech(draft).trim()
@@ -95,58 +99,33 @@ export function Voice({ api, flush }: { api: ExcalidrawImperativeAPI | null; flu
       appState: { selectedElementIds: { [box.id]: true } },
       captureUpdate: CaptureUpdateAction.IMMEDIATELY,
     })
-    void flush() // a button edit has no canvas touch, so autosave would wait; save now
+    void props.flush() // a button edit has no canvas touch, so autosave would wait; save now
     setDraft('')
-    setOpen(false)
+    props.close()
   }
 
   return (
-    <div className="notify">
-      <button
-        type="button"
-        className={`btn-secondary notify-toggle ${open ? 'on' : ''}`}
-        onClick={toggle}
-        aria-expanded={open}
-        aria-label="Voice text"
-      >
-        <Mic size={17} />
-        <span className="hb-word">Voice text</span>
-      </button>
-      {open && (
-        <div className="nt-pop">
-          <div className="nt-area">
-            <span>Say "new line", "new paragraph" or "bullet" to shape the text.</span>
-          </div>
-          <div className="nt-text">
-            <textarea
-              value={draft}
-              onChange={e => setDraft(e.target.value)}
-              placeholder="Speak, then check the text here"
-              rows={6}
-            />
-            <button
-              type="button"
-              className={`nt-mic ${mic.listening ? 'on' : ''}`}
-              onClick={mic.toggle}
-              aria-pressed={mic.listening}
-              title="Speak"
-            >
-              {mic.listening ? 'Stop' : 'Mic'}
+    <Popover.Root open={open} onOpenChange={o => !o && props.close()}>
+      <Popover.Portal>
+        <Popover.Positioner className="over" anchor={props.anchor} sideOffset={8} collisionPadding={12}>
+          <Popover.Popup className="menu pane" initialFocus={false} aria-label="Voice text">
+            <div className="field">
+              <textarea value={draft} onChange={e => setDraft(e.target.value)} placeholder="Speak. Say “new line” or “bullet” to shape it." rows={5} aria-label="What you said" />
+              <button type="button" className="mic" onClick={mic.toggle} aria-pressed={mic.listening} aria-label={mic.listening ? 'Stop listening' : 'Speak'}>
+                <Mic size={18} />
+              </button>
+            </div>
+            {(mic.interim || status) && (
+              <p className="pane-note" role="status">
+                {mic.interim || status}
+              </p>
+            )}
+            <button type="button" className="btn wide" onClick={place} disabled={!draft.trim()}>
+              Place on page
             </button>
-          </div>
-          {mic.interim && <div className="nt-status vc-interim">{mic.interim}</div>}
-          <div className="nt-row">
-            <button type="button" className="nt-mark-btn" onClick={() => setDraft(d => formatSpeech(d))}>
-              Tidy
-            </button>
-            <span style={{ flex: 1 }} />
-            <button type="button" className="nt-send" onClick={place} disabled={!draft.trim()}>
-              Place on canvas
-            </button>
-          </div>
-          {status && <div className="nt-status">{status}</div>}
-        </div>
-      )}
-    </div>
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
   )
 }

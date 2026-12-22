@@ -1,0 +1,258 @@
+// The tools, in one bar: pick, pens, shapes, what can be added, then the ink. A color tapped with no pen in hand
+// picks the pen up in that color. Excalidraw's own bar is hidden; its tools and keys do the work.
+import { Menu } from '@base-ui/react/menu'
+import { Popover } from '@base-ui/react/popover'
+import type { AppState, ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
+import { type RefObject, useEffect, useRef, useState } from 'react'
+import { restyle } from './edits'
+import { hand, type ToolType } from './hand'
+import {
+  AppWindow,
+  Arrow,
+  Circle,
+  Diamond,
+  Eraser,
+  EyeOff,
+  Frame,
+  Highlighter,
+  Image,
+  Mic,
+  Minus,
+  Pen as PenIcon,
+  Plus,
+  Pointer,
+  Shapes,
+  Square,
+  Type,
+} from './icons'
+import { followInk, inkState, penNow, takeUp } from './ink'
+import { DEVICE } from './names'
+import { canDictate } from './speech'
+import { MARKER_COLORS, PEN_COLORS } from './tune'
+import { useCanvas } from './useCanvas'
+
+export type Panel = 'icons' | 'voice' | 'scratch' | null
+
+const SHAPES = [
+  ['rectangle', Square, 'Box'],
+  ['ellipse', Circle, 'Circle'],
+  ['diamond', Diamond, 'Diamond'],
+  ['line', Minus, 'Line'],
+] as const
+type Shape = (typeof SHAPES)[number][0]
+const isShape = (t: string): t is Shape => SHAPES.some(([s]) => s === t)
+const DRAWN = new Set<string>(['rectangle', 'ellipse', 'diamond', 'line', 'arrow', 'text', 'frame', 'embeddable', 'image'])
+const COLOR_WORDS: Record<string, string> = {
+  '#1e1e1e': 'Black',
+  '#e03131': 'Red',
+  '#1971c2': 'Blue',
+  '#2f9e44': 'Green',
+  '#f08c00': 'Orange',
+  '#ffd43b': 'Yellow',
+  '#69db7c': 'Green',
+  '#4dabf7': 'Blue',
+  '#f783ac': 'Pink',
+  '#ffa94d': 'Orange',
+}
+
+// Drawn with the Pencil, a shape hands back to the pen: the next stroke writes. With a mouse Excalidraw's own rule
+// stays (the shape is selected).
+function useBackToPen(api: ExcalidrawImperativeAPI) {
+  useEffect(() => {
+    let was: ToolType = api.getAppState().activeTool.type
+    let owed = false
+    return api.onChange(() => {
+      followInk(api)
+      const s = api.getAppState()
+      const tool = s.activeTool.type
+      if (tool !== was) {
+        owed = tool === 'selection' && DRAWN.has(was) && hand.last === 'pen' && hand.held === null
+        was = tool
+      }
+      if (!owed || s.newElement || s.multiElement || s.editingTextElement || s.selectedElementsAreBeingDragged) return
+      owed = false
+      setTimeout(() => {
+        if (api.getAppState().activeTool.type === 'selection' && !api.getAppState().editingTextElement) takeUp(api, 'pen')
+      }, 0)
+    })
+  }, [api])
+}
+
+export function Tools(props: {
+  api: ExcalidrawImperativeAPI
+  open: (p: Panel) => void
+  styleOpen: boolean
+  setStyleOpen: (on: boolean) => void
+  plus: RefObject<HTMLButtonElement>
+}) {
+  const { api } = props
+  const c = useCanvas(api)
+  const [shape, setShape] = useState<Shape>('rectangle')
+  const [shapesOpen, setShapesOpen] = useState(false)
+  const styleButton = useRef<HTMLButtonElement>(null)
+  useBackToPen(api)
+  // On a device with a Pencil the page opens ready to write.
+  useEffect(() => {
+    if (DEVICE === 'iPad') takeUp(api, 'pen')
+    else api.updateScene({ appState: inkState() as AppState })
+  }, [api])
+  // the style panel is Excalidraw's own; it opens under this button
+  useEffect(() => {
+    if (!props.styleOpen) return
+    const place = () => {
+      const r = styleButton.current?.getBoundingClientRect()
+      if (r) document.documentElement.style.setProperty('--style-x', `${Math.round(r.left + r.width / 2)}px`)
+    }
+    place()
+    window.addEventListener('resize', place)
+    return () => window.removeEventListener('resize', place)
+  }, [props.styleOpen])
+  if (!c) return null
+
+  const { tool } = c
+  const pick = (type: ToolType) => {
+    if (DRAWN.has(type) && penNow() === 'marker') takeUp(api, 'pen')
+    api.setActiveTool({ type } as Parameters<ExcalidrawImperativeAPI['setActiveTool']>[0])
+  }
+  const pen = (which: 'pen' | 'marker') => {
+    // again on the pen in hand: its width and opacity
+    if (tool === 'freedraw' && penNow() === which) return props.setStyleOpen(!props.styleOpen)
+    takeUp(api, which)
+  }
+  const dip = (color: string) => {
+    if (c.picked) return restyle(api, {}, { strokeColor: color })
+    if (tool === 'freedraw') return takeUp(api, penNow(), color)
+    if (DRAWN.has(tool)) return api.updateScene({ appState: { currentItemStrokeColor: color } as AppState })
+    takeUp(api, penNow(), color)
+  }
+  const Now = SHAPES.find(([s]) => s === shape)?.[1] ?? Square
+  const colors: readonly string[] = c.pen === 'marker' ? MARKER_COLORS : PEN_COLORS
+  const is = (t: string) => (tool === t ? true : undefined)
+
+  return (
+    <div className="bar-group tools" role="toolbar" aria-label="Tools">
+      <button type="button" className="bar-btn" aria-label="Select" aria-pressed={!!is('selection')} title="Select  V" onClick={() => pick('selection')}>
+        <Pointer size={20} />
+      </button>
+      <button type="button" className="bar-btn" aria-label="Pen" aria-pressed={!!is('freedraw') && penNow() === 'pen'} title="Pen  P" onClick={() => pen('pen')}>
+        <PenIcon size={20} />
+      </button>
+      <button type="button" className="bar-btn" aria-label="Highlighter" aria-pressed={!!is('freedraw') && penNow() === 'marker'} title="Highlighter" onClick={() => pen('marker')}>
+        <Highlighter size={20} />
+      </button>
+      <button type="button" className="bar-btn" aria-label="Eraser" aria-pressed={!!is('eraser')} title="Eraser  E" onClick={() => pick('eraser')}>
+        <Eraser size={20} />
+      </button>
+      <hr />
+      <Popover.Root
+        open={shapesOpen}
+        onOpenChange={o => {
+          setShapesOpen(o)
+          if (o && !isShape(tool)) pick(shape) // the last shape is ready at once; the others are one tap away
+        }}
+      >
+        <Popover.Trigger className="bar-btn" aria-label="Shapes" aria-pressed={isShape(tool)} title="Shapes  R O D L">
+          <Now size={20} />
+        </Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Positioner className="over" sideOffset={8} collisionPadding={12}>
+            <Popover.Popup className="menu shapes" initialFocus={false} finalFocus={false} aria-label="Shapes">
+              {SHAPES.map(([s, Icon, word]) => (
+                <button
+                  key={s}
+                  type="button"
+                  className="bar-btn"
+                  aria-label={word}
+                  aria-pressed={tool === s}
+                  onClick={() => {
+                    setShape(s)
+                    pick(s)
+                    setShapesOpen(false)
+                  }}
+                >
+                  <Icon size={20} />
+                </button>
+              ))}
+            </Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>
+      <button type="button" className="bar-btn" aria-label="Arrow" aria-pressed={!!is('arrow')} title="Arrow  A" onClick={() => pick('arrow')}>
+        <Arrow size={20} />
+      </button>
+      <button type="button" className="bar-btn" aria-label="Text" aria-pressed={!!is('text')} title="Text  T" onClick={() => pick('text')}>
+        <Type size={20} />
+      </button>
+      <Menu.Root modal={false}>
+        <Menu.Trigger ref={props.plus} className="bar-btn" aria-label="Add" aria-pressed={['image', 'frame', 'embeddable'].includes(tool)} title="Add">
+          <Plus size={21} />
+        </Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Positioner className="over" sideOffset={8} collisionPadding={12}>
+            <Menu.Popup className="menu" finalFocus={false}>
+              <Menu.Item className="menu-row" onClick={() => pick('image')}>
+                <Image size={18} /> Image
+              </Menu.Item>
+              <Menu.Item className="menu-row" onClick={() => props.open('icons')}>
+                <Shapes size={18} /> Icons
+              </Menu.Item>
+              {canDictate && (
+                <Menu.Item className="menu-row" onClick={() => props.open('voice')}>
+                  <Mic size={18} /> Voice text
+                </Menu.Item>
+              )}
+              <Menu.Item className="menu-row" onClick={() => pick('frame')}>
+                <Frame size={18} /> Frame
+              </Menu.Item>
+              <Menu.Item className="menu-row" onClick={() => pick('embeddable')}>
+                <AppWindow size={18} /> Web page
+              </Menu.Item>
+              <Menu.Item className="menu-row" onClick={() => props.open('scratch')}>
+                <EyeOff size={18} />
+                <span>
+                  Scratch area
+                  <small>Claude never sees inside it</small>
+                </span>
+              </Menu.Item>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
+      <hr />
+      <div className="ink" role="radiogroup" aria-label="Color">
+        {colors.map((color, i) => (
+          // biome-ignore lint/a11y/useSemanticElements: a swatch, not a dot in a form
+          <button
+            // by place, so a swatch eases to its new color when the pen changes
+            // biome-ignore lint/suspicious/noArrayIndexKey: see above
+            key={i}
+            type="button"
+            role="radio"
+            aria-checked={c.color.toLowerCase() === color}
+            aria-label={COLOR_WORDS[color] ?? color}
+            className="dot"
+            onClick={() => dip(color)}
+          >
+            <span style={{ background: color }} />
+          </button>
+        ))}
+      </div>
+      <button
+        ref={styleButton}
+        type="button"
+        className="bar-btn stroke-btn"
+        aria-label="Style"
+        aria-expanded={props.styleOpen}
+        title="Width and style"
+        onClick={() => {
+          if (!c.picked && !DRAWN.has(tool) && tool !== 'freedraw') takeUp(api, penNow())
+          props.setStyleOpen(!props.styleOpen)
+        }}
+      >
+        <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
+          <path d="M4 17c3-9 6.500-9.500 9-4s6 4.500 9-4" stroke={c.color} strokeOpacity={c.opacity / 100} strokeWidth={Math.min(9, 1.4 + c.width * 1.1)} />
+        </svg>
+      </button>
+    </div>
+  )
+}

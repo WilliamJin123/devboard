@@ -1,12 +1,13 @@
 import type { Express, Request, Response } from 'express'
 import { z } from 'zod'
+import { board } from '../core/board-store.js'
 import { MAX_SCALE, RenderError, renderScene } from '../core/render/index.js'
 import logger from '../logger.js'
-import { elements, files, generateId } from '../types.js'
+import { generateId } from '../types.js'
 import { withPosters } from './media.js'
 import { fail } from './reply.js'
 import { scratchHidden, visibleTo } from './scratch.js'
-import { broadcast, clients, sceneMessage } from './ws.js'
+import { broadcast, sceneMessage, viewers } from './ws.js'
 
 // Image export: request (MCP -> Express -> WebSocket -> Frontend)
 interface PendingExport {
@@ -35,7 +36,8 @@ const exportImageSchema = z.object({
 
 type ExportImageBody = z.infer<typeof exportImageSchema>
 
-const NO_BROWSER_TAB_ERROR = 'No frontend client connected. Open the canvas in a browser first.'
+const NO_BROWSER_TAB_ERROR =
+  'No frontend client connected. Open the canvas in a browser first (draw project show <page>).'
 
 // Ask the open browser tab(s) to render — Excalidraw's own exporter in a real
 // browser. Slower (re-sync + 3 s collection window) and needs a tab, but it
@@ -98,7 +100,7 @@ export function mountExport(app: Express): void {
     const renderer = options.renderer ?? 'auto'
 
     const respondBrowser = async () => {
-      if (clients.size === 0) {
+      if (viewers().length === 0) {
         return fail(res, 503, NO_BROWSER_TAB_ERROR)
       }
       try {
@@ -113,7 +115,10 @@ export function mountExport(app: Express): void {
 
     try {
       const { renderer: _renderer, ...renderOptions } = options
-      const scene = withPosters(visibleTo(req, Array.from(elements.values())), Object.fromEntries(files))
+      const scene = withPosters(
+        visibleTo(req, Array.from(board().elements.values())),
+        Object.fromEntries(board().files),
+      )
       const result = await renderScene(scene, renderOptions)
       res.json({
         success: true,
@@ -129,7 +134,7 @@ export function mountExport(app: Express): void {
         return fail(res, error.status, error.message)
       }
       logger.error('Headless image export failed:', error)
-      if (renderer === 'auto' && clients.size > 0) {
+      if (renderer === 'auto' && viewers().length > 0) {
         // The reference renderer is available; use it rather than fail
         logger.warn('Falling back to the browser tab for this export')
         return respondBrowser()

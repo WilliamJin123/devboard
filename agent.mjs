@@ -2,8 +2,8 @@
 import { execFileSync, spawn } from 'node:child_process'
 // launchd entry for the three agents: `agent.mjs canvas | tunnel | backup`.
 // Node, not bash: macOS lets launchd's node read ~/Documents, but not /bin/bash (same as autobrowse's agents).
-//   canvas  serves the project named in ./current (default main) on $HOST:$PORT.
-//   tunnel  cloudflared for draw.wrenautomation.com, token from ./tunnel.token.
+//   canvas  serves the boards on $HOST:$PORT for this Mac, and on 127.0.0.1:3102 for the tunnel (passkey needed).
+//   tunnel  cloudflared for devboard.williamjin.dev, token from ./tunnel.token.
 //   backup  commits changed boards in ./projects (its own private repo, devboard-boards) and pushes.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -26,6 +26,9 @@ if (mode === 'canvas') {
     EXCALIDRAW_PROJECTS_DIR: path.join(DIR, 'projects'),
     EXCALIDRAW_CURRENT_FILE: path.join(DIR, 'current'),
     EXCALIDRAW_DATA_DIR: path.join(DIR, 'projects', name),
+    DEVBOARD_HOST: process.env.DEVBOARD_HOST ?? 'devboard.williamjin.dev',
+    // the old address, behind Cloudflare Access, until the iPad has moved
+    DEVBOARD_LOCAL_NAMES: process.env.DEVBOARD_LOCAL_NAMES ?? 'draw.wrenautomation.com',
   })
   const { startServer } = await import(path.join(DIR, 'app/dist/server.js'))
   await startServer()

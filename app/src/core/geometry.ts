@@ -6,6 +6,7 @@ import {
   getElements,
   updateElementOnCanvas,
 } from './canvas-client.js'
+import { groupsOf, partsOf, shapeOf } from './shapes.js'
 
 export type Alignment = 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom'
 export type Direction = 'horizontal' | 'vertical'
@@ -208,6 +209,21 @@ export async function ungroupElements(
   return { groupId, ungrouped: true, elementIds: memberIds, successCount }
 }
 
+// A drawn shape is copied by drawing it again: its lines and label are elements of their own.
+async function drawAgain(body: ServerElement, shape: string): Promise<Partial<ServerElement>> {
+  const all = await getElements()
+  const label = all.find(el => el.type === 'text' && el.containerId === body.id)
+  const [line] = partsOf(body, all)
+  return {
+    shape,
+    label: { text: label?.originalText ?? label?.text ?? body.label?.text ?? '' },
+    strokeColor: line?.strokeColor ?? body.strokeColor,
+    opacity: line?.opacity ?? body.opacity,
+    groupIds: groupsOf(body),
+    boundElements: null,
+  }
+}
+
 export async function duplicateElements(
   elementIds: string[],
   offsetX = 20,
@@ -222,8 +238,10 @@ export async function duplicateElements(
     }
 
     const { createdAt, updatedAt, version, syncedAt, source, syncTimestamp, ...rest } = original
+    const shape = shapeOf(original)
     const duplicate: ServerElement = {
       ...rest,
+      ...(shape && (await drawAgain(original, shape))),
       id: generateId(),
       x: original.x + offsetX,
       y: original.y + offsetY,

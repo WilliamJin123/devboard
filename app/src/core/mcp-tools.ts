@@ -1,5 +1,13 @@
 import type { Tool } from '@modelcontextprotocol/server'
 import { EXCALIDRAW_ELEMENT_TYPES } from '../types.js'
+import { SHAPE_NAMES } from './shapes.js'
+
+const SHAPE_PROPERTY = {
+  type: 'string',
+  enum: SHAPE_NAMES,
+  description:
+    'A drawn shape that says what a part is (bucket, database, queue, ...). Give it in place of `type`, with `text` for its label. Arrows bind to its id; update, move and delete it by its id. Sizes itself to the label.',
+}
 
 // Shared by export_to_image and get_canvas_screenshot. Rendering happens
 // headless inside the canvas server by default; no browser tab is needed.
@@ -55,6 +63,7 @@ export const tools: Tool[] = [
           description:
             'Custom element ID (optional, auto-generated if omitted). Use with startElementId/endElementId in batch_create_elements.',
         },
+        shape: SHAPE_PROPERTY,
         type: {
           type: 'string',
           enum: Object.values(EXCALIDRAW_ELEMENT_TYPES),
@@ -87,7 +96,7 @@ export const tools: Tool[] = [
         endArrowhead: { type: 'string', description: 'Arrowhead style at end: arrow, bar, dot, triangle, or null' },
         startArrowhead: { type: 'string', description: 'Arrowhead style at start: arrow, bar, dot, triangle, or null' },
       },
-      required: ['type', 'x', 'y'],
+      required: ['x', 'y'],
     },
   },
   {
@@ -315,6 +324,7 @@ export const tools: Tool[] = [
                 type: 'string',
                 description: 'Custom element ID. Arrows can reference this via startElementId/endElementId.',
               },
+              shape: SHAPE_PROPERTY,
               type: {
                 type: 'string',
                 enum: Object.values(EXCALIDRAW_ELEMENT_TYPES),
@@ -347,7 +357,7 @@ export const tools: Tool[] = [
                 description: 'Arrowhead style at start: arrow, bar, dot, triangle, or null',
               },
             },
-            required: ['type', 'x', 'y'],
+            required: ['x', 'y'],
           },
         },
       },

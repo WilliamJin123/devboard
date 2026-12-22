@@ -1,8 +1,8 @@
 import type { Express, Request, Response } from 'express'
+import { board } from '../core/board-store.js'
 import { CanvasFileImmutabilityError, commitCanvasMutation, durableStatePath } from '../core/canvas-persistence.js'
 import logger from '../logger.js'
-import { type ExcalidrawFile, files } from '../types.js'
-import { boardPath } from './boards.js'
+import type { ExcalidrawFile } from '../types.js'
 import { fail, mutationErrorStatus } from './reply.js'
 import { boardFile } from './scene.js'
 import { broadcast } from './ws.js'
@@ -43,7 +43,7 @@ function prepareFileWrites(fileList: unknown[]): ExcalidrawFile[] {
       continue
     }
 
-    const previous = prepared.get(candidate.id) ?? files.get(candidate.id)
+    const previous = prepared.get(candidate.id) ?? board().files.get(candidate.id)
     const mimeType =
       typeof candidate.mimeType === 'string' && candidate.mimeType.length > 0
         ? candidate.mimeType
@@ -78,14 +78,14 @@ export function mountFiles(app: Express): void {
   // ─── Files API (for image elements) ───────────────────────────
   // GET all files
   app.get('/api/files', (req: Request, res: Response) => {
-    if (req.query.only === 'ids') return void res.json({ ids: [...files.keys()] })
-    res.json({ files: Object.fromEntries(files) })
+    if (req.query.only === 'ids') return void res.json({ ids: [...board().files.keys()] })
+    res.json({ files: Object.fromEntries(board().files) })
   })
 
   // Local patch: one image as raw bytes. An id never changes its bytes (see prepareFileWrites): cache forever.
   // ?board= reads a closed board's image (preload).
   app.get('/api/files/:id', (req: Request, res: Response) => {
-    const file = boardFile(boardPath(req.query.board), req.params.id as string)
+    const file = boardFile(req.query.board, req.params.id as string)
     if (!file) return fail(res, 404, 'no such file')
     const comma = file.dataURL.indexOf(',')
     const body = file.dataURL.slice(comma + 1)
@@ -106,7 +106,7 @@ export function mountFiles(app: Express): void {
       const preparedFiles = prepareFileWrites(fileList)
 
       commitCanvasMutation(() => {
-        for (const file of preparedFiles) files.set(file.id, file)
+        for (const file of preparedFiles) board().files.set(file.id, file)
       })
       // Broadcast only after every referenced blob and the checkpoint are durable.
       broadcast({ type: 'files_added', files: fileList })
@@ -122,10 +122,10 @@ export function mountFiles(app: Express): void {
   app.delete('/api/files/:id', (req: Request, res: Response) => {
     try {
       const id = req.params.id as string
-      if (!files.has(id)) {
+      if (!board().files.has(id)) {
         return fail(res, 404, `File with ID ${id} not found`)
       }
-      commitCanvasMutation(() => files.delete(id))
+      commitCanvasMutation(() => board().files.delete(id))
       broadcast({ type: 'file_deleted', fileId: id })
       res.json({ success: true })
     } catch (error) {

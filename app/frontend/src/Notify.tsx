@@ -2,11 +2,12 @@
 // The note carries the text and either a marked area (a box dragged over the canvas) or the selected shapes.
 // Claude then screenshots only that part, which keeps the image small. Mic = Safari speech to text.
 
+import { Popover } from '@base-ui/react/popover'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { useEffect, useState } from 'react'
 import { getJson, postJson } from './api'
 import { BoxDraw } from './BoxDraw'
-import { Send } from './icons'
+import { Check, Mic, Scan, Send, X } from './icons'
 import { appendSaid, canDictate, useDictation } from './speech'
 import { type Box, boxStyle, toScreen } from './view'
 
@@ -93,7 +94,7 @@ export function Notify({ api, flush }: { api: ExcalidrawImperativeAPI | null; fl
           })()
         : undefined
     if (!text.trim() && !ids.length && !area) {
-      setStatus('Write a note, mark an area or select shapes')
+      setStatus('Write what to do, or pick a part of the page')
       return
     }
     setStatus('Sending…')
@@ -121,8 +122,20 @@ export function Notify({ api, flush }: { api: ExcalidrawImperativeAPI | null; fl
   // The marked box follows the canvas when it pans or zooms (onChange re-renders).
   const shown = api && area && !marking ? toScreen(api, area) : null
 
+  const looksAt = area ? 'The marked area' : picked ? `${picked} selected ${picked === 1 ? 'shape' : 'shapes'}` : 'The whole page'
+  const row = (watch: string, name: string, about: string) => (
+    // biome-ignore lint/a11y/useSemanticElements: a styled row; an <input type=radio> would be a restyle
+    <button key={watch || 'all'} type="button" role="radio" aria-checked={to === watch} className="menu-row pick" onClick={() => setTo(watch)}>
+      <span>
+        {name}
+        <small>{about}</small>
+      </span>
+      {to === watch && <Check size={17} />}
+    </button>
+  )
+
   return (
-    <div className="notify">
+    <>
       {marking && api && (
         <BoxDraw
           api={api}
@@ -140,127 +153,70 @@ export function Notify({ api, flush }: { api: ExcalidrawImperativeAPI | null; fl
         />
       )}
       {shown && <div className="nt-box nt-box-set" style={boxStyle(shown)} />}
-      <button
-        type="button"
-        className={`btn-secondary notify-toggle ${open ? 'on' : ''}`}
-        onClick={() => setOpen(o => !o)}
-        aria-expanded={open}
-        aria-label="Send to Claude"
+      <Popover.Root
+        open={open}
+        onOpenChange={(o, why) => {
+          // it stays while he picks shapes on the page: they are what it sends
+          if (!o && why.reason === 'outside-press' && why.event.target instanceof HTMLCanvasElement) return why.cancel()
+          setOpen(o)
+        }}
       >
-        <Send size={17} />
-        <span className="hb-word">Send to Claude</span>
-      </button>
-      {open && (
-        <div className="nt-pop">
-          <div className="nt-area">
-            <span>
-              {area
-                ? 'Area marked: Claude checks this box'
-                : picked
-                  ? `${picked} shape${picked > 1 ? 's' : ''} selected: Claude checks these`
-                  : 'Nothing marked: Claude checks the whole canvas'}
-            </span>
-            {area ? (
-              <button type="button" className="nt-mark-btn" onClick={() => setArea(null)}>
-                Clear
+        <Popover.Trigger className="bar-btn" aria-label="Send to Claude" title="Send to Claude">
+          <Send size={20} />
+        </Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Positioner className="over" align="end" sideOffset={8} collisionPadding={12}>
+            <Popover.Popup className="menu pane" initialFocus={false} aria-label="Send to Claude">
+              <div className="field">
+                <textarea value={text} onChange={e => setText(e.target.value)} placeholder="Ask Claude about this page" rows={3} aria-label="Message to Claude" />
+                {canDictate && (
+                  <button type="button" className="mic" onClick={mic.toggle} aria-pressed={mic.listening} aria-label={mic.listening ? 'Stop listening' : 'Speak'}>
+                    <Mic size={18} />
+                  </button>
+                )}
+              </div>
+              <div className="pane-row">
+                <span>{looksAt}</span>
+                {area ? (
+                  <button type="button" className="chip" onClick={() => setArea(null)}>
+                    <X size={15} /> Clear
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="chip"
+                    onClick={() => {
+                      setOpen(false)
+                      setMarking(true)
+                    }}
+                  >
+                    <Scan size={15} /> Mark an area
+                  </button>
+                )}
+              </div>
+              <div className="picks" role="radiogroup" aria-label="Send to">
+                {row('', 'All sessions', listening ? `${listening} listening` : 'None is listening. The note waits for one.')}
+                {sessions.filter(x => x.listening).map(x => row(x.watch, x.name, [x.folder, x.status === 'busy' && 'busy'].filter(Boolean).join(', ')))}
+                {others.map(w => row(w, `@${w}`, 'watcher'))}
+              </div>
+              {canEnter && (
+                <label className="pane-check">
+                  <input type="checkbox" checked={enter} onChange={e => pickEnter(e.target.checked)} />
+                  <span>Also send what I typed in this session on the Mac</span>
+                </label>
+              )}
+              <button type="button" className="btn wide" onClick={() => void send()}>
+                Send
               </button>
-            ) : (
-              <button
-                type="button"
-                className="nt-mark-btn"
-                onClick={() => {
-                  setOpen(false)
-                  setMarking(true)
-                }}
-              >
-                Mark area
-              </button>
-            )}
-          </div>
-          <div className="nt-text">
-            <textarea
-              value={text}
-              onChange={e => setText(e.target.value)}
-              placeholder="What should Claude check?"
-              rows={4}
-            />
-            {canDictate && (
-              <button
-                type="button"
-                className={`nt-mic ${mic.listening ? 'on' : ''}`}
-                onClick={mic.toggle}
-                aria-pressed={mic.listening}
-                title="Speak"
-              >
-                {mic.listening ? 'Stop' : 'Mic'}
-              </button>
-            )}
-          </div>
-          <div className="nt-to" role="radiogroup" aria-label="Send to">
-            {/* biome-ignore lint/a11y/useSemanticElements: styled buttons with the radio roles; an <input type=radio> would be a restyle */}
-            <button
-              type="button"
-              role="radio"
-              aria-checked={to === ''}
-              className={to === '' ? 'on' : ''}
-              onClick={() => setTo('')}
-            >
-              <b>All listening</b>
-              <span>
-                {listening} session{listening === 1 ? '' : 's'}
-              </span>
-            </button>
-            {sessions
-              .filter(x => x.listening)
-              .map(x => (
-                // biome-ignore lint/a11y/useSemanticElements: same
-                <button
-                  key={x.watch}
-                  type="button"
-                  role="radio"
-                  aria-checked={to === x.watch}
-                  className={to === x.watch ? 'on' : ''}
-                  onClick={() => setTo(x.watch)}
-                >
-                  <b>{x.name}</b>
-                  <span>
-                    {x.folder}
-                    {x.status === 'busy' ? ' · busy' : ''}
-                    {x.terminal ? ' · VS Code' : ''}
-                  </span>
-                </button>
-              ))}
-            {others.map(w => (
-              // biome-ignore lint/a11y/useSemanticElements: same
-              <button
-                key={w}
-                type="button"
-                role="radio"
-                aria-checked={to === w}
-                className={to === w ? 'on' : ''}
-                onClick={() => setTo(w)}
-              >
-                <b>@{w}</b>
-                <span>watcher</span>
-              </button>
-            ))}
-          </div>
-          {canEnter && (
-            <label className="nt-enter">
-              <input type="checkbox" checked={enter} onChange={e => pickEnter(e.target.checked)} />
-              <span>Also send what I typed in this session on the Mac</span>
-            </label>
-          )}
-          <button type="button" className="nt-send" onClick={() => void send()}>
-            Send
-          </button>
-          {status && (
-            <div className="nt-status" role="status">
-              {status}
-            </div>
-          )}
-        </div>
-      )}
-    </div>
+              {status && (
+                <p className="pane-note" role="status">
+                  {status}
+                </p>
+              )}
+            </Popover.Popup>
+          </Popover.Positioner>
+        </Popover.Portal>
+      </Popover.Root>
+    </>
   )
 }

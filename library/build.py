@@ -14,6 +14,7 @@ BRANDS={
 }
 BRAND_CAT={n.strip().lower():c for c,ns in BRANDS.items() for n in ns.split(",")}
 SETS=[ # (file, category, tags)
+ ("drawn-shapes","Diagram shapes","shape diagram hello interview architecture"), # app/scripts/build-shapes.mjs
  ("system-design","System design","server database cache queue"),
  ("systems-design-components","System design","cloud stream servers lb api"),
  ("systemdesignicons","System design","service cluster cache mapreduce"),
@@ -41,7 +42,7 @@ SETS=[ # (file, category, tags)
  ("basic-ux-wireframing-elements","Wireframes","ui ux wireframe"),
  ("lo-fi-wireframing-kit","Wireframes","ui ux wireframe"),
 ]
-ORDER=list(BRANDS)+["System design","Cloud & AWS","Flow & decisions","Business & planning","Notes & people","Tech logos","App logos","UI icons","Wireframes"]
+ORDER=["Diagram shapes"]+list(BRANDS)+["System design","Cloud & AWS","Flow & decisions","Business & planning","Notes & people","Tech logos","App logos","UI icons","Wireframes"]
 def rnd(v):
   if isinstance(v,float): return round(v,1)
   if isinstance(v,list): return [rnd(x) for x in v]

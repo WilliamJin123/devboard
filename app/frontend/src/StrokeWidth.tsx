@@ -1,120 +1,71 @@
-// Local patch: the Style button and stroke width. One button at the top right opens or folds Excalidraw's
-// style panel (the choice is remembered); it shows only when there is something to style: a selection, or a
-// tool that draws. The width row replaces Excalidraw's three fixed widths inside that panel: four presets
-// and a slider for any width. It sets the pen default and the selected shapes.
-
+// Local patch: Excalidraw's style panel, opened by the Style button on the bar (Tools.tsx). Its three fixed widths
+// become four presets and a slider for any width: for the pen in hand, or the selected shapes.
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { restyle } from './edits'
-import { ChevronDown } from './icons'
 import { useSlots } from './slots'
+import { MARKER_WIDTHS, WIDTHS } from './tune'
+import { useCanvas } from './useCanvas'
 
-const PRESETS: [number, string][] = [
-  [0.5, 'Fine'],
-  [1, 'Thin'],
-  [2, 'Bold'],
-  [4, 'Heavy'],
-]
+const WORDS = ['Fine', 'Thin', 'Bold', 'Heavy']
 const MIN = 0.25,
   MAX = 10
-const NOTHING_TO_STYLE = new Set(['selection', 'lasso', 'hand', 'eraser', 'laser'])
 
-const remembered = () => {
-  try {
-    return window.localStorage?.getItem('canvas-style-hidden') === '1'
-  } catch {
-    return false
-  }
-}
-
-export function StrokeWidth({ api }: { api: ExcalidrawImperativeAPI | null }) {
-  const [width, setWidth] = useState(0.5)
-  const [color, setColor] = useState('#1e1e1e')
-  const [shown, setShown] = useState(false)
-  const [hidden, setHidden] = useState(remembered)
-  const slot = useSlots('.selected-shape-actions fieldset:has(input[name="stroke-width"])', 'sw-slot')[0]
-
-  // Follow the selection, or the pen default when nothing is selected.
-  useEffect(() => {
-    if (!api) return
-    const read = () => {
-      const s = api.getAppState()
-      const ids = Object.keys(s.selectedElementIds)
-      const el = ids.length ? api.getSceneElements().find(e => e.id === ids[0]) : undefined
-      setWidth(el ? el.strokeWidth : s.currentItemStrokeWidth)
-      setColor(el ? el.strokeColor : s.currentItemStrokeColor)
-      document.documentElement.dataset.styleSel = ids.length ? '1' : '0'
-      setShown(!s.viewModeEnabled && (ids.length > 0 || !NOTHING_TO_STYLE.has(s.activeTool.type)))
-    }
-    read()
-    return api.onChange(read)
-  }, [api])
+export function StrokeWidth({ api, open, close }: { api: ExcalidrawImperativeAPI; open: boolean; close: () => void }) {
+  const c = useCanvas(api)
+  const slot = useSlots(':is(.selected-shape-actions, .App-mobile-menu) fieldset:has(input[name="stroke-width"])', 'sw-slot')[0]
+  const picked = !!c?.picked
+  const styled = picked || !['selection', 'lasso', 'hand', 'eraser', 'laser'].includes(c?.tool ?? 'hand')
 
   useEffect(() => {
-    document.documentElement.dataset.styleHidden = hidden ? '1' : '0'
-    try {
-      window.localStorage?.setItem('canvas-style-hidden', hidden ? '1' : '0')
-    } catch {
-      /* private mode */
+    document.documentElement.dataset.styleSel = picked ? '1' : '0'
+    document.documentElement.dataset.stylePen = !picked && c?.tool === 'freedraw' ? '1' : '0'
+  }, [picked, c?.tool])
+  useEffect(() => {
+    document.documentElement.dataset.styleHidden = open ? '0' : '1'
+    api.updateScene({ appState: { openMenu: open ? 'shape' : null } as never }) // the phone's panel asks this
+  }, [api, open])
+  useEffect(() => {
+    if (open && !styled) close()
+  }, [open, styled, close])
+  // A stroke with the pen puts the panel away; picking other shapes keeps it.
+  useEffect(() => {
+    if (!open) return
+    const down = (e: PointerEvent) => {
+      if (e.target instanceof HTMLCanvasElement && api.getAppState().activeTool.type === 'freedraw') close()
     }
-  }, [hidden])
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close()
+    }
+    window.addEventListener('pointerdown', down, true)
+    window.addEventListener('keydown', key)
+    return () => {
+      window.removeEventListener('pointerdown', down, true)
+      window.removeEventListener('keydown', key)
+    }
+  }, [api, open, close])
 
+  if (!slot || !c) return null
   const apply = (w: number) => {
-    if (!api) return
     const value = Math.min(MAX, Math.max(MIN, Math.round(w * 100) / 100))
-    setWidth(value)
-    restyle(api, { currentItemStrokeWidth: value }, { strokeWidth: value })
+    restyle(api, picked ? {} : { currentItemStrokeWidth: value }, { strokeWidth: value })
   }
-
-  return (
-    <>
-      {shown && (
-        <button
-          type="button"
-          className="style-toggle"
-          onClick={() => setHidden(h => !h)}
-          aria-expanded={!hidden}
-          aria-label="Style"
-        >
-          <span className="st-swatch" style={{ background: color }} />
-          <span className="st-line" style={{ height: Math.min(8, Math.max(1, width * 1.5)) }} />
-          <span>Style</span>
-          <ChevronDown size={16} className="st-chev" />
-        </button>
-      )}
-      {slot &&
-        createPortal(
-          <div className="sw-row">
-            <div className="sw-presets">
-              {PRESETS.map(([w, label]) => (
-                <button
-                  key={w}
-                  type="button"
-                  className={width === w ? 'on' : ''}
-                  onClick={() => apply(w)}
-                  title={`${label} (${w})`}
-                  aria-label={label}
-                >
-                  <span className="sw-line" style={{ height: Math.max(1, w * 1.5) }} />
-                </button>
-              ))}
-            </div>
-            <div className="sw-custom">
-              <input
-                type="range"
-                min={MIN}
-                max={MAX}
-                step={0.25}
-                value={width}
-                onChange={e => apply(Number(e.target.value))}
-                aria-label="Stroke width"
-              />
-              <span className="sw-val">{width}</span>
-            </div>
-          </div>,
-          slot,
-        )}
-    </>
+  const presets: readonly number[] = c.pen === 'marker' ? MARKER_WIDTHS : WIDTHS
+  return createPortal(
+    <div className="sw-row">
+      <div className="sw-presets">
+        {presets.map((w, i) => (
+          <button key={w} type="button" aria-pressed={c.width === w} onClick={() => apply(w)} title={`${WORDS[i]} (${w})`} aria-label={WORDS[i]}>
+            <span className="sw-line" style={{ height: Math.max(1, w * 1.5) }} />
+          </button>
+        ))}
+      </div>
+      <div className="sw-custom">
+        <input type="range" min={MIN} max={MAX} step={0.25} value={c.width} onChange={e => apply(Number(e.target.value))} aria-label="Stroke width" />
+        <span className="sw-val">{c.width}</span>
+      </div>
+    </div>,
+    slot,
   )
 }

@@ -1,7 +1,8 @@
 import type { Express, Request, Response } from 'express'
+import { board } from '../core/board-store.js'
 import { commitCanvasMutation } from '../core/canvas-persistence.js'
 import logger from '../logger.js'
-import { elements, type Snapshot, snapshots } from '../types.js'
+import type { Snapshot } from '../types.js'
 import { fail, mutationErrorStatus } from './reply.js'
 import { visibleTo } from './scratch.js'
 
@@ -20,11 +21,11 @@ export function mountSnapshots(app: Express): void {
         // Snapshots are historical values, not aliases to live mutable elements.
         // Bound-arrow rerouting mutates arrow objects in place. structuredClone
         // is available across the supported Node.js >=24 runtime range.
-        elements: structuredClone(Array.from(elements.values())),
+        elements: structuredClone(Array.from(board().elements.values())),
         createdAt: new Date().toISOString(),
       }
 
-      commitCanvasMutation(() => snapshots.set(name, snapshot))
+      commitCanvasMutation(() => board().snapshots.set(name, snapshot))
       logger.info(`Snapshot saved: "${name}" with ${snapshot.elements.length} elements`)
 
       res.json({
@@ -42,7 +43,7 @@ export function mountSnapshots(app: Express): void {
   // Snapshots: list
   app.get('/api/snapshots', (_req: Request, res: Response) => {
     try {
-      const list = Array.from(snapshots.values()).map(s => ({
+      const list = Array.from(board().snapshots.values()).map(s => ({
         name: s.name,
         elementCount: s.elements.length,
         createdAt: s.createdAt,
@@ -63,7 +64,7 @@ export function mountSnapshots(app: Express): void {
   app.get('/api/snapshots/:name', (req: Request, res: Response) => {
     try {
       const { name = '' } = req.params
-      const snapshot = snapshots.get(name)
+      const snapshot = board().snapshots.get(name)
 
       if (!snapshot) {
         return fail(res, 404, `Snapshot "${name}" not found`)

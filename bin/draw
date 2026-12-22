@@ -1,19 +1,20 @@
 #!/usr/bin/env bash
 # devboard CLI (also `draw`): the excalidraw-canvas CLI against the launchd canvas (127.0.0.1:3100); never spawns its own.
-# Projects: each is its own saved scene in <devboard>/projects/<path>; folders nest with / (clients/acme).
-# `current` names the open one.
-#   draw project                 list (* = open)
-#   draw project open <path>     switch the canvas to <path> (made if new, in place); open tabs get its scene
-#   draw project rm <path>       delete a project (not the open one)
+# Pages: each is its own saved scene in <devboard>/projects/<notebook>/<page>; notebooks nest with /.
+#   draw project                 list (> = this session's page, * = the page William's screen showed last)
+#   draw project open <path>     this session draws on <path> from now on (made if new). His screen stays put
+#   draw project show <path>     the same, and turn his open tabs to it
+#   draw project rm <path>       move a page or notebook to the trash
+# The iPad: draw invite [minutes]        a one-time link and QR code that lets a new device in (10 minutes)
+#           draw devices [rm <id>|rm --all]  who is signed in; end one, or every device and passkey (a lost iPad)
 # Notes: draw watch [--name x] [--all] prints one line per note sent from the canvas (run it in Monitor).
 # Icons: draw icon <name> <x> <y> places a library item (brand logos etc.); draw icon --list names them.
 set -euo pipefail
 DIR="$(cd "$(dirname "$(realpath "$0")")/.." && pwd -P)"
 URL=http://127.0.0.1:3100
 cur="$(cat "$DIR/current" 2>/dev/null || echo main)"
-# Board pin (designs/2026-11-02-board-pins.md): every command names its board; the canvas refuses it while
-# another board is open. --board or DRAW_BOARD names it; else this Claude session's pin; else the open board
-# (pinned on a session's first command). `draw project open` moves the pin.
+# Every command names its page: --board, else DRAW_BOARD, else this Claude session's pin, else the page shown
+# last (pinned on a session's first command). Any page takes writes, on his screen or not.
 board="${DRAW_BOARD:-}"; args=()
 while [ $# -gt 0 ]; do
   case "$1" in --board) board="${2:?board}"; shift 2 ;; --board=*) board="${1#--board=}"; shift ;; *) args+=("$1"); shift ;; esac
@@ -28,21 +29,30 @@ if [ "${1:-}" = icon ]; then
   [ "${2:-}" = --list ] && exec node "$DIR/library/icon.js" --list
   node "$DIR/library/icon.js" "${@:2}" | cli add; exit
 fi
+if [ "${1:-}" = invite ] || [ "${1:-}" = devices ]; then exec node "$DIR/bin/door.mjs" "$URL" "$@"; fi
 [ "${1:-}" = project ] || cli "$@"
+post() { node -e '
+  const [path, body] = process.argv.slice(1)
+  fetch("'$URL'" + path, { method: "POST", headers: { "content-type": "application/json" }, body })
+    .then(async r => { const j = await r.json(); if (!r.ok) throw Error(j.error); const bad = j.results?.find(x => !x.ok); if (bad) throw Error(bad.error); console.log(j.path ?? "ok") })
+    .catch(e => { console.error(e.cause ? "the canvas is down; run ~/.config/devboard/install.sh" : e.message); process.exit(1) })
+' "$1" "$2"; }
+json() { node -p 'JSON.stringify(Object.fromEntries(process.argv.slice(1).map(a => [a.slice(0, a.indexOf("=")), a.endsWith("=true") ? true : a.slice(a.indexOf("=") + 1)])))' "$@"; }
 case "${2:-}" in
-  "") (cd "$DIR/projects" && find . -name canvas-state-v1.json -not -path './.git/*' | sed 's|^\./||; s|/canvas-state-v1.json$||' | sort) \
-        | while IFS= read -r p; do [ "$p" = "$cur" ] && echo "* $p" || echo "  $p"; done
-      [ "$board" = "$cur" ] || echo "this session's board: $board (not open)" >&2 ;;
-  open)
-    name="${3:?name}"; [[ "$name" =~ ^[A-Za-z0-9][A-Za-z0-9\ _/-]*$ ]] || { echo "name: letters, digits, spaces, dashes; folders with /" >&2; exit 2; }
-    [ -n "$pin" ] && { mkdir -p "$DIR/pins"; printf '%s\n' "$name" > "$pin"; }
-    [ "$name" = "$cur" ] && { echo "open: $name"; exit 0; }
-    curl -sf -X POST -H 'content-type: application/json' -d "{\"name\":\"$name\"}" "$URL/api/projects/open" >/dev/null \
-      && echo "open: $name" || { echo "could not open $name; see ~/Library/Logs/excalidraw-canvas.log" >&2; exit 1; } ;;
+  "") curl -sf "$URL/api/projects" | node -e '
+        const [mine] = process.argv.slice(1), j = JSON.parse(require("fs").readFileSync(0, "utf8"))
+        for (const p of j.projects) console.log(`${p === mine ? ">" : " "}${p === j.current ? "*" : " "} ${p}`)' "$board" ;;
+  open|show)
+    name="${3:?name}"; show=false; [ "$2" = show ] && show=true
+    path="$(post /api/projects/open "$(json "name=$name" "show=$show")")" || exit 1
+    [ -n "$pin" ] && { mkdir -p "$DIR/pins"; printf '%s\n' "$path" > "$pin"; }
+    echo "$2: $path" ;;
   rm)
-    name="${3:?name}"; [ "$name" = "$cur" ] && { echo "can't delete the open project" >&2; exit 2; }
-    [ -d "$DIR/projects/$name" ] || { echo "no project $name" >&2; exit 2; }
-    mkdir -p "$DIR/backups"; tar -czf "$DIR/backups/${name//\//--}-$(date +%Y%m%d-%H%M%S).tgz" -C "$DIR/projects" "$name"
-    rm -rf "${DIR:?}/projects/$name"; echo "deleted: $name (tarball in backups/)" ;;
-  *) echo "usage: draw project [open <name> | rm <name>]" >&2; exit 2 ;;
+    name="${3:?name}"
+    ops="$(curl -sf "$URL/api/tree" | node -e '
+      const n = JSON.parse(require("fs").readFileSync(0, "utf8")).nodes.find(n => n.path === process.argv[1])
+      if (!n) { console.error(`no page ${process.argv[1]}`); process.exit(2) }
+      console.log(JSON.stringify({ ops: [{ op: crypto.randomUUID(), do: "delete", id: n.id }] }))' "$name")" || exit 2
+    post /api/tree/ops "$ops" >/dev/null && echo "deleted: $name (in trash/)" ;;
+  *) echo "usage: draw project [open <name> | show <name> | rm <name>]" >&2; exit 2 ;;
 esac

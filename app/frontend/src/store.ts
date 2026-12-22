@@ -1,5 +1,5 @@
-// What this browser keeps: the library (IndexedDB), each board's replica and its image files, and the
-// last board it showed. Offline first: a board opens from here before (or without) the Mac.
+// What this browser keeps: the library, each page's copy and its image files (IndexedDB). Offline first: a
+// page opens from here before (or without) the Mac. The page tree is in pages.ts, the sync in device.ts.
 import type { LibraryPersistedData, LibraryPersistenceAdapter } from '@excalidraw/excalidraw/data/library'
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import type { BinaryFileData, LibraryItems } from '@excalidraw/excalidraw/types'
@@ -63,29 +63,21 @@ export const libraryAdapter: LibraryPersistenceAdapter = {
   },
 }
 
-// Local patch: offline first. Each board has a replica in this browser: its elements and, per element,
+// Local patch: offline first. Each page has a copy (replica) in this browser: its elements and, per element,
 // the version the Mac last confirmed (acked). An element whose version differs from its ack is pending:
 // the next push sends it. The Mac keeps the newer version of each element, so a retry is safe.
-// measured: text sizes come from this device's loaded fonts, so a switch need not measure again
-export type Replica = { elements: ExcalidrawElement[]; acked: Record<string, string>; measured?: boolean }
-const replicaKey = (project: string) => `replica:${project}`
+// rev: the Mac's number for the scene this copy holds; another number means the page changed there.
+// measured: text sizes come from this device's loaded fonts, so a turn need not measure again
+export type Replica = {
+  elements: ExcalidrawElement[]
+  acked: Record<string, string>
+  rev: number
+  measured?: boolean
+}
+const replicaKey = (page: string) => `page:${page}`
 export const stamp = (el: { version?: number; versionNonce?: number }) => `${el.version}:${el.versionNonce ?? 0}`
-// The board to open from the replica when the Mac can't be reached.
-const LAST_PROJECT_KEY = 'canvas-last-project'
-export const lastProject = () => {
-  try {
-    return window.localStorage?.getItem(LAST_PROJECT_KEY) ?? null
-  } catch {
-    return null
-  }
-}
-export const rememberProject = (p: string) => {
-  try {
-    window.localStorage?.setItem(LAST_PROJECT_KEY, p)
-  } catch {
-    /* private mode */
-  }
-}
+export const pendingIn = (r: Replica) => r.elements.filter(el => r.acked[el.id] !== stamp(el))
+
 const idb = async <T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> => {
   const db = await libraryDb()
   return new Promise<T>((resolve, reject) => {
@@ -94,32 +86,40 @@ const idb = async <T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => 
     req.onerror = () => reject(req.error)
   })
 }
+export const kept = <T>(key: string): Promise<T | undefined> =>
+  idb<T | undefined>('readonly', st => st.get(key)).catch(() => undefined)
+export const keep = (key: string, value: unknown) => idb('readwrite', st => st.put(value, key))
+export const forget = (key: string) => idb('readwrite', st => st.delete(key)).catch(() => undefined)
+export const keptKeys = (prefix: string): Promise<string[]> =>
+  idb('readonly', st => st.getAllKeys(IDBKeyRange.bound(prefix, `${prefix}\uffff`)))
+    .then(keys => keys.map(String))
+    .catch(() => [])
+
 // recent replicas in memory: an IndexedDB read clones the whole board (0.2-0.5 s on a busy iPad)
 const recent = new Map<string, Replica>()
-const remember = (project: string, r: Replica) => {
-  recent.delete(project)
-  recent.set(project, r)
-  if (recent.size > 8) recent.delete(recent.keys().next().value as string)
+const remember = (page: string, r: Replica) => {
+  recent.delete(page)
+  recent.set(page, r)
+  if (recent.size > 12) recent.delete(recent.keys().next().value as string)
 }
-export const readReplica = async (project: string): Promise<Replica | undefined> => {
-  const hit = recent.get(project)
+export const readReplica = async (page: string): Promise<Replica | undefined> => {
+  const hit = recent.get(page)
   if (hit) return hit
-  const r = await idb<Replica | undefined>('readonly', st => st.get(replicaKey(project))).catch(() => undefined)
-  if (r) remember(project, r)
+  const r = await kept<Replica>(replicaKey(page))
+  if (r) remember(page, r)
   return r
 }
-export const writeReplica = (project: string, r: Replica) => {
-  remember(project, r)
-  return idb('readwrite', st => st.put(r, replicaKey(project))).catch(() => undefined)
+export const writeReplica = (page: string, r: Replica) => {
+  remember(page, r)
+  return keep(replicaKey(page), r)
 }
-export const dropReplica = (project: string) => {
-  recent.delete(project)
-  return idb('readwrite', st => st.delete(replicaKey(project))).catch(() => undefined)
+export const dropReplica = (page: string) => {
+  recent.delete(page)
+  return forget(replicaKey(page))
 }
 // Image data once per file, apart from the replica: it never changes, and it is the bulk of the bytes.
-export const readFile = (id: string) =>
-  idb<BinaryFileData | undefined>('readonly', st => st.get(`file:${id}`)).catch(() => undefined)
-export const writeFile = (f: BinaryFileData) => idb('readwrite', st => st.put(f, `file:${f.id}`)).catch(() => undefined)
+export const readFile = (id: string) => kept<BinaryFileData>(`file:${id}`)
+export const writeFile = (f: BinaryFileData) => keep(`file:${f.id}`, f).catch(() => undefined)
 // One image from the Mac by id (immutable, HTTP-cached), kept on this device after.
 export const fetchFile = async (id: string, board?: string): Promise<BinaryFileData | undefined> => {
   try {

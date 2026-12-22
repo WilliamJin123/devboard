@@ -32,8 +32,8 @@ for (const [i, token] of argv.entries()) {
   }
 }
 
-// Local patch: DRAW_BOARD (set by bin/draw from the session's pin) names the board on every canvas request;
-// the server refuses it while another board is open (designs/2026-11-02-board-pins.md).
+// Local patch: DRAW_BOARD (set by bin/draw from the session's pin) names the board on every canvas request.
+// The server runs the request on that board, whatever page a tab shows.
 const board = process.env.DRAW_BOARD
 if (board) {
   const base = process.env.EXPRESS_SERVER_URL ?? 'http://127.0.0.1:3100'
@@ -42,7 +42,7 @@ if (board) {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     if (!url.startsWith(base)) return send(input, init)
     const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined))
-    headers.set('x-canvas-project', board)
+    headers.set('x-canvas-project', encodeURIComponent(board))
     return send(input, { ...init, headers })
   }
 }

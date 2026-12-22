@@ -3,7 +3,7 @@ import { z } from 'zod'
 import logger from '../logger.js'
 import { generateId } from '../types.js'
 import { fail } from './reply.js'
-import { broadcast, clients } from './ws.js'
+import { broadcast, viewers } from './ws.js'
 
 // Viewport control: request (MCP -> Express -> WebSocket -> Frontend)
 interface PendingViewport {
@@ -58,8 +58,12 @@ export function mountViewport(app: Express): void {
       const { scrollToContent, scrollToElementIds, scrollToElementId, viewportZoomFactor, zoom, offsetX, offsetY } =
         viewportRequestSchema.parse(req.body)
 
-      if (clients.size === 0) {
-        return fail(res, 503, 'No frontend client connected. Open the canvas in a browser first.')
+      if (viewers().length === 0) {
+        return fail(
+          res,
+          503,
+          'No frontend client connected. Open the canvas in a browser first (draw project show <page>).',
+        )
       }
 
       const requestId = generateId()

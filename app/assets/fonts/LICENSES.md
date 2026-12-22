@@ -3,8 +3,9 @@
 These TTF files back the headless renderer (`screenshot`, `export_to_image`,
 `render`) so PNGs and SVGs produced without a browser use the same typefaces as
 the Excalidraw canvas. They are generated from Excalidraw's WOFF2 files by
-`scripts/build-fonts.mjs` (see that script for the sources) and are all
-licensed under the SIL Open Font License, Version 1.1, reproduced below.
+`scripts/build-fonts.mjs` (see that script for the sources). Comic Shanns is under
+the MIT License. The others are under the SIL Open Font License, Version 1.1,
+reproduced below.
 
 | File | Typeface | Copyright / attribution |
 |---|---|---|
@@ -12,6 +13,7 @@ licensed under the SIL Open Font License, Version 1.1, reproduced below.
 | `Virgil-Regular.ttf` | Virgil | Copyright (c) 2021 - Present, Ellinor Rapp, with Reserved Font Name Virgil. |
 | `CascadiaCode-Regular.ttf` | Cascadia Code | Copyright (c) 2019 - Present, Microsoft Corporation, with Reserved Font Name Cascadia Code. |
 | `LiberationSans-Regular.ttf` | Liberation Sans | Copyright (c) 2012 Red Hat, Inc., with Reserved Font Name Liberation. Digitized data copyright (c) 2010 Google Corporation. |
+| `ComicShanns-Regular.ttf`, `ComicShanns-Arrows.ttf` | Comic Shanns | Copyright (c) 2018 Shannon Miwa and later authors. MIT License; the full notice is inside each file (https://github.com/shannpersand/comic-shanns). |
 
 Excalifont and Virgil are distributed by the Excalidraw project. Cascadia Code
 is distributed by Microsoft. Liberation Sans is distributed by Red Hat. This

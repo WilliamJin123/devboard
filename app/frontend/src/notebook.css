@@ -304,7 +304,7 @@ div.place-name { flex: 1; min-width: 210px; }
   .excalidraw .selected-shape-actions > .App-menu__left { top: calc(max(12px, env(safe-area-inset-top)) + 114px); }
   .turn-look img.whole { top: 140px; height: calc(100% - 220px); }
   .lib, .past { grid-template-columns: 224px minmax(0, 1fr); }
-  .lib-top { flex-wrap: wrap; } .lib-cover { order: -3; } .lib-top h2 { flex: 1 1 60%; order: -2; } .lib-top .lib-close { order: -1; } .lib-find { flex: 1; }
+  .lib-top { flex-wrap: wrap; } .lib-cover { order: -3; } .lib-top h2 { flex: 1 1 calc(100% - 130px); order: -2; } .lib-top .lib-close { order: -1; } .lib-find { flex: 1; }
   .lib-crumb:not(:last-child), .lib-crumb .next { display: none; } .lib-crumb:last-child { flex: 0 1 auto; } .lib-crumb .back { display: block; }
 }
 /* phone: the tools sit at the thumb, the ink on a second line; the notebooks run along the top */

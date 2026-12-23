@@ -6,7 +6,7 @@ area: Runtime
 replaces: []
 replaced_by: []
 covers: [agent.mjs, install.sh]
-verified: b73c19f
+verified: cdb85b0
 sources: [commit a43d4c5]
 ---
 ## Problem
@@ -20,7 +20,7 @@ The canvas, the tunnel and the backup must be up at login and restart on exit, r
 
 ## Choice
 
-`install.sh` writes `com.wrenautomation.*` agents: canvas (127.0.0.1:3100, `RunAtLoad` + `KeepAlive`), tunnel (cloudflared), backup (nightly 03:30). All run `node agent.mjs canvas|tunnel|backup`. The canvas serves the board named in `./current`.
+`install.sh` writes `dev.williamjin.*` agents: canvas (127.0.0.1:3100 for this Mac, 127.0.0.1:3102 for the tunnel, `RunAtLoad` + `KeepAlive`), tunnel (cloudflared), backup (nightly 03:30). All run `node agent.mjs canvas|tunnel|backup`. The canvas serves every page; `./current` names the one a tab showed last.
 
 ## When to switch
 

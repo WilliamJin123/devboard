@@ -62,7 +62,7 @@ The mechanisms the cards name, explained step by step.
 <!-- notes: made by record.mjs --write; do not edit -->
 
 - [Content-addressed media: sha256 of the encoded mp4 names it; a source-hash alias skips re-encodes](how-it-works/content-addressed-media.md): An upload streams to disk while hashed. ffmpeg encodes it with fixed flags; the output's sha256 names the file. A board element links `/media/<sha>.mp4`; the bytes stay out of the scene.
-- [Per-element merge: version, then lower versionNonce, with a replica per board in IndexedDB](how-it-works/per-element-merge.md): Each element carries `version` and `versionNonce`. Mac and tabs keep, per element, the higher version, then the lower nonce. A tab pushes only elements whose stamp differs from what the Mac last confirmed.
+- [Per-element merge: version, then lower versionNonce, with a copy per page in IndexedDB](how-it-works/per-element-merge.md): Each element carries `version` and `versionNonce`. Mac and tabs keep, per element, the higher version, then the lower nonce. A tab pushes only elements whose stamp differs from what the Mac last confirmed.
 
 <!-- /notes -->
 

@@ -22,7 +22,7 @@ Out of scope: a native app (adds builds and updates for Pencil squeeze only); ot
 | Growth | Today 17 boards, 17 MB JSON, 5 MB images, 16 MB video. In 12 months about 150 pages, 150 MB. First to break: the first sync of a new device | guessed | `du`, 12-22 |
 | Writers | One server process writes `projects/`. Clients write only through it. `git commit` writes `.git` | measured | `agent.mjs`, `lsof` |
 | Readers | The nightly backup (reads all boards), `draw project` (lists folders) | measured | `agent.mjs`, `bin/draw` |
-| Blast radius | Mac asleep: agents and sync wait; drawing does not. Tunnel down: the same. One broken board file: that board only | guessed, proved by the stall test | below |
+| Blast radius | Mac asleep: agents and sync wait; drawing does not. Tunnel down: the same. One broken board file: that board only | measured | "Stall test" below, `check-boards.mjs` |
 | Alert | The page says "Offline", or "3 pages to send"; "Signed out" when the session ended. Backup job failure: launchd log | measured | `SaveState.tsx`, `check-offline.mjs` |
 
 ## Options: the sync core
@@ -156,7 +156,20 @@ Field ranking (ST-36). Page tile: picture, name, "changed by Claude" mark, time.
 
 ## Stall test
 
-Planned, before the address goes live: `kill -STOP` the server for 5 minutes. Steady state: a stroke appears within 50 ms, a page turn within 300 ms. During the stall: draw on two pages, make, rename and reorder pages, reload the app. Then `kill -CONT`: every edit is on the Mac within 30 s and nothing is doubled. Repeat with the network cut. The result replaces this paragraph.
+Run 2026-12-22 on a throwaway server, WebKit at 1180 x 820, Mac load 45 to 77: `kill -STOP` on the server for 5 minutes, then `kill -CONT`. Steady state: a stroke and a page turn cost the same with the server frozen.
+
+| What | Steady | Frozen |
+|---|---|---|
+| A stroke, first touch to last | 32 ms | 20 to 30 ms |
+| A page turn, tap to the end of its motion | 599 to 609 ms | 604 to 605 ms |
+| Make a page, name it, draw on it | not timed | 1.4 s, the typing included |
+| Reload: app and page | not timed | 330 ms |
+
+- After 5 s the state said "Saving"; after 5 minutes, "3 pages to send".
+- After `CONT`, every edit was on the Mac in 1.9 s, once. No page doubled, no error in the page.
+- Nothing hung. Agents were not run during the freeze; they wait on the same process.
+- A page turn's motion ends at 600 ms, not 300. The page itself turns on the tap and takes the pen at once; a touch ends the motion.
+- The network cut: `check-offline.mjs` (WebKit and Chromium), with create, rename, delete and revive.
 
 ## Order of work
 

@@ -6,7 +6,7 @@ area: Notes
 replaces: []
 replaced_by: []
 covers: [app/src/server/scratch.ts]
-verified: b73c19f
+verified: cdb85b0
 sources: [commit 85eb3c4]
 ---
 ## Problem

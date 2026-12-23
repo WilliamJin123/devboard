@@ -1,6 +1,6 @@
 // Where the edits are: on the Mac, on their way, or only on this device. Saving is automatic; this reports it.
 import { useDevice } from './device'
-import { Check, CloudAlert, CloudOff, CloudUpload } from './icons'
+import { Check, CloudAlert, CloudDownload, CloudOff, CloudUpload } from './icons'
 import { usePages } from './pages'
 
 export function SaveState(props: { connected: boolean; signedIn: boolean; unsent: number; failed: boolean }) {
@@ -16,7 +16,7 @@ export function SaveState(props: { connected: boolean; signedIn: boolean; unsent
       : props.unsent || pages || actions
         ? (['saving', CloudUpload, 'Saving'] as const)
         : device.total > device.kept
-          ? (['saving', CloudUpload, ''] as const) // the library counts them
+          ? (['getting', CloudDownload, ''] as const) // first copies come in; the library counts them
           : (['saved', Check, ''] as const)
   return (
     <span

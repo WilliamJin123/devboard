@@ -24,6 +24,7 @@ export {
   ChevronRight,
   Circle,
   CloudAlert,
+  CloudDownload,
   CloudOff,
   CloudUpload,
   Copy,

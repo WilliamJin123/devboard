@@ -25,7 +25,7 @@
 .place-name b .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .place-name svg { flex: none; }
 .place-name b svg { color: var(--ink-3); }
-div.place-name { flex: 1; min-width: 210px; }
+div.place-name { flex: 1 1 210px; min-width: 0; }
 .place-name .name input { height: 36px; padding: 0 10px; border-radius: 10px; }
 .save-state { flex: none; display: inline-flex; align-items: center; gap: 4px; color: var(--ink-3); }
 .save-state svg { animation: swap .15s var(--out); }
@@ -321,6 +321,7 @@ div.place-name { flex: 1; min-width: 210px; }
   .tools { position: fixed; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); transform: translateX(-50%); height: auto; width: 366px; max-width: calc(100vw - 16px); flex-wrap: wrap; justify-content: center; }
   .tools hr { display: none; } .tools > hr:last-of-type { display: block; width: calc(100% - 20px); height: 1px; margin: 2px 0; }
   .dot { width: 46px; }
+  .tools .bar-btn { width: min(44px, (100vw - 24px) / 8); } /* eight in a row, down to a Slide Over window (320) */
   .zoom, .redo { display: none; }
   .pager { bottom: calc(118px + env(safe-area-inset-bottom)); }
   .toasts { bottom: calc(174px + env(safe-area-inset-bottom)); }

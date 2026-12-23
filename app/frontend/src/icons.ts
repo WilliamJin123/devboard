@@ -33,6 +33,7 @@ export {
   EyeOff,
   File,
   Frame,
+  Hand,
   Highlighter,
   History,
   Image,

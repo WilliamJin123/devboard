@@ -305,8 +305,8 @@ div.place-name { flex: 1 1 210px; min-width: 0; }
   .tile.page:not([aria-current], .over-me):hover, .strip-tile:not([aria-current]):hover { background: var(--fill); }
 }
 
-/* Under 1060 px the tools take a row of their own (ONE_ROW in tune.ts). */
-@media (max-width: 1059px) {
+/* Under 1104 px the tools take a row of their own (ONE_ROW in tune.ts). */
+@media (max-width: 1103px) {
   .bar { grid-template-columns: minmax(0, 1fr) auto; }
   .tools { grid-row: 2; grid-column: 1 / -1; justify-self: center; }
   .excalidraw .selected-shape-actions > .App-menu__left { top: calc(max(12px, env(safe-area-inset-top)) + 114px); }
@@ -321,7 +321,10 @@ div.place-name { flex: 1 1 210px; min-width: 0; }
   .tools { position: fixed; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); transform: translateX(-50%); height: auto; width: 366px; max-width: calc(100vw - 16px); flex-wrap: wrap; justify-content: center; }
   .tools hr { display: none; } .tools > hr:last-of-type { display: block; width: calc(100% - 20px); height: 1px; margin: 2px 0; }
   .dot { width: 46px; }
-  .tools .bar-btn { width: min(44px, (100vw - 24px) / 8); } /* eight in a row, down to a Slide Over window (320) */
+  /* one row of tools, down to a Slide Over window (320); a finger moves the page, so the hand shows only for a mouse */
+  .tools .bar-btn { width: min(44px, (100vw - 24px) / 8); }
+  @media (pointer: coarse) { .hand-btn { display: none; } }
+  @media not (pointer: coarse) { .tools .bar-btn { width: min(40px, (100vw - 24px) / 9); } }
   .zoom, .redo { display: none; }
   .pager { bottom: calc(118px + env(safe-area-inset-bottom)); }
   .toasts { bottom: calc(174px + env(safe-area-inset-bottom)); }

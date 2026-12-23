@@ -1,4 +1,4 @@
-// The tools, in one bar: pick, pens, shapes, what can be added, then the ink. A color tapped with no pen in hand
+// The tools, in one bar: move the page, pick, pens, shapes, what can be added, then the ink. A color tapped with no pen in hand
 // picks the pen up in that color. Excalidraw's own bar is hidden; its tools and keys do the work.
 import { Menu } from '@base-ui/react/menu'
 import { Popover } from '@base-ui/react/popover'
@@ -14,6 +14,7 @@ import {
   Eraser,
   EyeOff,
   Frame,
+  Hand,
   Highlighter,
   Image,
   Mic,
@@ -142,6 +143,16 @@ export function Tools(props: {
 
   return (
     <div className="bar-group tools" role="toolbar" aria-label="Tools">
+      <button
+        type="button"
+        className="bar-btn hand-btn"
+        aria-label="Hand"
+        aria-pressed={!!is('hand')}
+        title="Move around  H, or hold Space"
+        onClick={() => pick('hand')}
+      >
+        <Hand size={20} />
+      </button>
       <button
         type="button"
         className="bar-btn"

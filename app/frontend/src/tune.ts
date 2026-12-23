@@ -2,7 +2,7 @@
 export const TURN_MS = 260 // a page turn after the finger lifts
 export const EDGE_PX = 24 // how far from the screen's side a swipe may start
 export const FLICK = 0.11 // px per ms: a flick this fast turns the page however short it is
-export const ONE_ROW = 1060 // px wide: from here the tools share the top row with the title
+export const ONE_ROW = 1104 // px wide: from here the tools share the top row with the title
 export const PAPER_STEP = 32 // px between lines or dots at 100 %
 export const AWAY_BEFORE_UPDATE_MS = 10 * 60_000 // away this long: a new build may swap in on return
 // The two pens. The first color of each is what a new device starts with.

@@ -2,7 +2,7 @@
 title: Notebooks on the iPad: library, page turn, strip, history, sign-in (WA-1867)
 covers:
   - app/frontend/src/look.css 37d701014bfd27b0e4dcee4fc67da2286580eb14
-  - app/frontend/src/notebook.css 0a3e017b903ab4beb3686318a244a0bfd83526c9
+  - app/frontend/src/notebook.css 1b0c093e9a5d761c38c15920b57d3f6f86d59ea1
   - app/frontend/src/motion.ts f3c79103e9a3a6deb1110aae4237722733145c79
   - app/frontend/src/later.ts 8686519c6e243f992f4cfe6b601d05e37684f5f5
   - app/frontend/src/Library.tsx d4f2dd4c218e2b7fa2b13ee1f5f1561d226d1c62
@@ -16,7 +16,7 @@ covers:
   - app/frontend/src/SignIn.tsx 4e25df23e9e5d5916cb894af966343cb06144870
   - app/frontend/src/SaveState.tsx 0c5ae153cd64e5ef78474760b41e6037ff590a60
   - app/frontend/src/Bar.tsx 84fa5e61f9f33eb8fd5b430a1f86de3d04d21c54
-  - app/frontend/src/Tools.tsx e9f97223f880d42841773264f53a65137eec3f87
+  - app/frontend/src/Tools.tsx 3fe7e2633d9dfd813daf73723d43a48ddb26a10d
   - app/frontend/src/Toasts.tsx f4a6c3e7f1fd034fc5ec59497a32df7ab14314d2
   - app/frontend/src/Cover.tsx e0b0f05b4fe4ae6e879978d686519851f45e954f
   - app/frontend/src/Colors.tsx 67bd0034bfc7b076fd2418f49dfa4b4359ce9b30
@@ -37,6 +37,7 @@ Shots: `~/Pictures/ui-proof/devboard/ipad-notebooks/<set>-<state>-<look>-<width>
 | Naming a page or its notebook: one field alone in the bar | `his-naming-*`, `worst-naming-light-390` |
 | A Slide Over window (320) | `worst-page-light-320`, `worst-library-light-320` |
 | Pages still coming to a new device | `worst-getting-*` |
+| The Hand tool (hidden on phones: a finger moves the page) | `his-hand-dark-1440` |
 | Page strip | `his-strip-*` |
 | Library, a notebook, an empty notebook | `his-library-*`, `his-book-*`, `worst-empty-*` |
 | Deleted, a search with no hit | `his-trash-*`, `worst-find-*` |

@@ -13,19 +13,10 @@ const DIR = path.dirname(fileURLToPath(import.meta.url))
 const mode = process.argv[2]
 
 if (mode === 'canvas') {
-  const name =
-    (() => {
-      try {
-        return fs.readFileSync(path.join(DIR, 'current'), 'utf8').trim()
-      } catch {
-        return ''
-      }
-    })() || 'main'
-  fs.mkdirSync(path.join(DIR, 'projects', name), { recursive: true })
+  fs.mkdirSync(path.join(DIR, 'projects'), { recursive: true })
   Object.assign(process.env, {
     EXCALIDRAW_PROJECTS_DIR: path.join(DIR, 'projects'),
     EXCALIDRAW_CURRENT_FILE: path.join(DIR, 'current'),
-    EXCALIDRAW_DATA_DIR: path.join(DIR, 'projects', name),
     DEVBOARD_HOST: process.env.DEVBOARD_HOST ?? 'devboard.williamjin.dev',
     // the old address, behind Cloudflare Access, until the iPad has moved
     DEVBOARD_LOCAL_NAMES: process.env.DEVBOARD_LOCAL_NAMES ?? 'draw.wrenautomation.com',

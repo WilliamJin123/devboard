@@ -1,10 +1,16 @@
-// Local patch: puts library shapes on the canvas for the Icons panel and the Library sidebar.
-// Size follows the zoom: a small item shows at least MIN_PX on screen; a big one keeps its own size on screen.
-import { CaptureUpdateAction, restoreElements } from '@excalidraw/excalidraw'
+// Puts a shape or an icon from the picker on the canvas. A shape keeps its own size; an icon follows the zoom:
+// a small one shows at least MIN_PX on screen, a big one keeps its own size on screen.
+
+import { CaptureUpdateAction, getCommonBounds, restoreElements } from '@excalidraw/excalidraw'
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
+import { animate } from 'motion/react'
 import { nonce } from './edits'
-import { type Point, scenePoint, viewCentre } from './view'
+import { focusCanvas, holdSelection } from './hand'
+import { penNow } from './ink'
+import { newShape, type ShapeName, used } from './shapes'
+import { ONE_ROW, PEN_COLORS, PHONE } from './tune'
+import { type Point, scenePoint, toScene } from './view'
 
 export type Drop = Point
 
@@ -73,20 +79,110 @@ function cloneAt(shapes: readonly ExcalidrawElement[], cx: number, cy: number, k
   })) as unknown as ExcalidrawElement[]
 }
 
-// at = the drop point on screen; none = the middle of the view. The new shapes come in selected, as one undo step.
+type Rect = { x: number; y: number; w: number; h: number }
+const boxOf = (els: readonly ExcalidrawElement[]): Rect => {
+  const [x1, y1, x2, y2] = getCommonBounds(els)
+  return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 }
+}
+
+// The part of the page in sight: not under the bars, nor under the open panel.
+function inSight(api: ExcalidrawImperativeAPI): Rect {
+  const { width, height, offsetLeft, offsetTop } = api.getAppState()
+  const phone = width <= PHONE
+  let [right, bottom] = [width - 16, height - (phone ? 176 : 76)]
+  const panel = document.querySelector('.icon-panel')?.getBoundingClientRect()
+  if (panel && phone) bottom = panel.top - offsetTop
+  else if (panel) right = panel.left - offsetLeft
+  const top = width >= ONE_ROW || phone ? 76 : 132
+  return toScene(api, { x: offsetLeft + 16, y: offsetTop + top, w: right - 16, h: bottom - top })
+}
+
+const GAP = 40 // room for an arrow
+const STEP = 40
+// The spot nearest the middle where the new shape covers nothing. A shape around the spot (an area, a frame) is
+// where it goes, not in its way. A full view moves on to the nearest free spot outside it.
+function freeSpot(api: ExcalidrawImperativeAPI, { w, h }: Rect): Point {
+  const sight = inSight(api)
+  const middle = { x: sight.x + sight.w / 2, y: sight.y + sight.h / 2 }
+  const taken = api.getSceneElements().map(e => boxOf([e]))
+  const free = (c: Point) => {
+    const [x1, y1, x2, y2] = [c.x - w / 2, c.y - h / 2, c.x + w / 2, c.y + h / 2]
+    return taken.every(
+      t =>
+        x2 + GAP <= t.x ||
+        t.x + t.w + GAP <= x1 ||
+        y2 + GAP <= t.y ||
+        t.y + t.h + GAP <= y1 ||
+        (t.x < x1 && t.y < y1 && t.x + t.w > x2 && t.y + t.h > y2),
+    )
+  }
+  // to the side before up or down, right before left: the way a diagram is read
+  const far = (p: Point) => Math.hypot(p.x, p.y * 1.5) - (p.x > 0 ? 0.1 : 0)
+  const within = (across: number, down: number) => {
+    const spots: Point[] = []
+    for (let i = -across; i <= across; i++) for (let j = -down; j <= down; j++) spots.push({ x: i, y: j })
+    return spots
+      .sort((a, b) => far(a) - far(b))
+      .map(p => ({ x: middle.x + p.x * STEP, y: middle.y + p.y * STEP }))
+      .find(free)
+  }
+  const steps = (room: number) => Math.max(0, Math.floor(room / 2 / STEP))
+  const near = within(steps(sight.w - w), steps(sight.h - h))
+  if (near) return near
+  const next = within(steps(sight.w) + 30, steps(sight.h) + 30)
+  if (!next) return middle
+  glide(api, middle.x - next.x, middle.y - next.y)
+  return next
+}
+
+/** Move the view, so what was just placed is in sight. */
+function glide(api: ExcalidrawImperativeAPI, dx: number, dy: number): void {
+  const { scrollX, scrollY } = api.getAppState()
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+  animate(0, 1, {
+    duration: still ? 0 : 0.28,
+    ease: [0.23, 1, 0.32, 1],
+    onUpdate: t => api.updateScene({ appState: { scrollX: scrollX + dx * t, scrollY: scrollY + dy * t } as never }),
+  })
+}
+
+// The new things come in selected, as one undo step, ready to drag.
+function add(api: ExcalidrawImperativeAPI, added: readonly ExcalidrawElement[]): void {
+  holdSelection(api)
+  const outer = added.flatMap(e => e.groupIds.at(-1) ?? [])
+  api.updateScene({
+    elements: [...api.getSceneElementsIncludingDeleted(), ...added],
+    appState: {
+      selectedElementIds: Object.fromEntries(added.filter(e => !isLabel(e)).map(e => [e.id, true] as const)),
+      selectedGroupIds: Object.fromEntries(outer.map(g => [g, true] as const)),
+    },
+    captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+  })
+  focusCanvas()
+}
+const isLabel = (e: ExcalidrawElement) => e.type === 'text' && Boolean(e.containerId)
+
+/** A drawn shape, at its own size and in the ink in hand. at = the drop point on screen; none = a free spot. */
+export async function placeShape(api: ExcalidrawImperativeAPI, name: ShapeName, at?: Drop): Promise<void> {
+  used(name)
+  const ink = penNow() === 'pen' ? api.getAppState().currentItemStrokeColor : PEN_COLORS[0]
+  const made = await newShape(name, ink)
+  const box = boxOf(made)
+  const c = at ? scenePoint(api, at) : freeSpot(api, box)
+  const [dx, dy] = [c.x - box.x - box.w / 2, c.y - box.y - box.h / 2]
+  add(
+    api,
+    made.map(e => ({ ...e, x: e.x + dx, y: e.y + dy })),
+  )
+}
+
+// An icon from the pack. at = the drop point on screen; none = a free spot.
 export function placeOnCanvas(api: ExcalidrawImperativeAPI, elements: readonly ExcalidrawElement[], at?: Drop): void {
   const live = elements.filter(e => !e.isDeleted)
   if (!live.length) return
-  const zoom = api.getAppState().zoom.value
-  const { x: cx, y: cy } = at ? scenePoint(api, at) : viewCentre(api)
-  const side = Math.max(...live.map(e => e.x + (e.width || 0))) - Math.min(...live.map(e => e.x))
-  const tall = Math.max(...live.map(e => e.y + (e.height || 0))) - Math.min(...live.map(e => e.y))
-  const big = Math.max(side, tall, 1)
-  const k = Math.max(big, MIN_PX) / big / zoom
-  const added = restoreElements(cloneAt(live, cx, cy, k), null)
-  api.updateScene({
-    elements: [...api.getSceneElementsIncludingDeleted(), ...added],
-    appState: { selectedElementIds: Object.fromEntries(added.map(e => [e.id, true] as const)) },
-    captureUpdate: CaptureUpdateAction.IMMEDIATELY,
-  })
+  const { w, h } = boxOf(live)
+  const big = Math.max(w, h, 1)
+  const k = Math.max(big, MIN_PX) / big / api.getAppState().zoom.value
+  const c = at ? scenePoint(api, at) : freeSpot(api, { x: 0, y: 0, w: w * k, h: h * k })
+  add(api, restoreElements(cloneAt(live, c.x, c.y, k), null))
 }

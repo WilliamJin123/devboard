@@ -1,18 +1,25 @@
 // What the bars show of the canvas: the tool in hand, its ink, what is selected, the zoom, undo and redo.
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { useEffect, useState } from 'react'
+import { INK } from '../../src/core/shape-elements'
 import { hand } from './hand'
 import { isMarker, type Pen, penNow } from './ink'
+import { PEN_COLORS } from './tune'
 
 const now = (api: ExcalidrawImperativeAPI) => {
   const s = api.getAppState()
   const ids = Object.keys(s.selectedElementIds)
-  const el = ids.length ? api.getSceneElements().find(e => e.id === ids[0]) : undefined
+  // the box behind a drawn shape is clear: its lines have the ink
+  const picked = ids.length ? api.getSceneElements().filter(e => s.selectedElementIds[e.id]) : []
+  const el = picked.find(e => e.opacity > 0) ?? picked[0]
+  // Claude draws in a black of its own; on the bar that is black
+  const inkOf = (e: { strokeColor: string }) =>
+    e.strokeColor.toLowerCase() === INK.toLowerCase() ? PEN_COLORS[0] : e.strokeColor
   return {
     tool: hand.held ?? s.activeTool.type,
     picked: el ? ids.length : 0,
     pen: (el ? (isMarker(el) ? 'marker' : 'pen') : penNow()) as Pen,
-    color: el ? el.strokeColor : s.currentItemStrokeColor,
+    color: el ? inkOf(el) : s.currentItemStrokeColor,
     width: el ? el.strokeWidth : s.currentItemStrokeWidth,
     opacity: el ? el.opacity : s.currentItemOpacity,
     zoom: Math.round(s.zoom.value * 100),

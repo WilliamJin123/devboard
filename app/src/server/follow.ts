@@ -1,5 +1,5 @@
 import { board } from '../core/board-store.js'
-import { drawParts, drawShape, fitShape, partsOf, type ShapeName, shapeOf, textSize } from '../core/shapes.js'
+import { drawParts, drawShape, fitShape, isSolid, partsOf, type ShapeName, shapeOf, textSize } from '../core/shapes.js'
 import { normalizeFontFamily, type ServerElement } from '../types.js'
 
 // What moves, grows or goes with an element: the label bound in it and, for a drawn shape, its lines.
@@ -61,7 +61,9 @@ export function follow(
     ...(updates.fontFamily !== undefined && { fontFamily: normalizeFontFamily(updates.fontFamily) }),
   }
   const color = updates.strokeColor
-  const paint = color === undefined ? {} : { strokeColor: color }
+  const solid = name !== null && isSolid(name)
+  const paint = color === undefined || solid ? {} : { strokeColor: color }
+  if (solid && color !== undefined && updates.backgroundColor === undefined) element.backgroundColor = color
   const also: ServerElement[] = []
 
   if (text) {

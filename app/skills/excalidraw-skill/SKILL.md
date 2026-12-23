@@ -68,16 +68,20 @@ The canvas uses a 2D coordinate grid: **(0, 0) is the origin**, **x increases ri
 
 **Say what each part is.** Give `shape` in place of `type`; it sizes itself to its label:
 
-| `shape` | For |
+| Group | `shape` |
 |---|---|
-| `service` / `servers` | one service / many copies of it |
-| `gateway` | an API gateway or load balancer (tall) |
-| `database` / `cache` / `bucket` | a database / Redis / object storage |
-| `queue` | a queue, stream or topic |
-| `cloud` | the internet, a CDN, an outside service |
-| `phone` / `tablet` / `laptop` / `browser` | a client |
-| `user` / `file` / `clock` / `lock` | a person / a document / a schedule / sign-in or a secret |
-| `zone` | a dashed area around parts that live together; draw it first and give its size |
+| Clients | `user` `users` `agent` `phone` `tablet` `laptop` `desktop` `window` `browser` `tabs` `terminal` `tv` `sensor` `camera` |
+| Compute | `service` `servers` `api` `function` `worker` `job` `model` `server` `container` `cluster` `chip` `payment` `monitor` |
+| Network | `gateway` `balancer` `cloud` `internet` `cdn` `router` `firewall` `antenna` `limiter` `webhook` `socket` |
+| Storage | `database` `replicas` `shards` `cache` `search` `vectors` `bucket` `archive` `disk` `warehouse` `notebook` `table` `entity` |
+| Messaging | `queue` `stream` `topic` `message` `event` `bell` `chat` |
+| Files | `document` `ghost` `file` `files` `folder` `code` `video` `image` `audio` `chart` `repo` |
+| Flow | `step` `start` `decision` `circle` `hexagon` `data` `stage` `report` `triangle` `retry` `clock` |
+| Security | `lock` `key` `shield` `auth` |
+| Things | `pin` `car` `cart` `parcel` `ticket` `calendar` `coin` `heart` |
+| Notes and groups | `zone` `area` `lane` `badge` `sticky` `speech` `brace` `check` `cross` `flag` |
+
+`draw shapes` (MCP: `read_diagram_guide`) says when to use each one. Pick the shape that looks like the thing: `archive` for cold storage, `tabs` for a browser with tabs, `agent` for an AI agent. A `zone`, `area` or `lane` goes first, with its width and height.
 
 - `{"shape": "bucket", "id": "s3", "x": 700, "y": 100, "text": "Photos"}`. One id is the whole shape: bind arrows to it, move, relabel or delete it by that id. To change its kind, add it again with the same id.
 - Write a store's fields beside it as plain text (`Photos`, then `- photoId (PK)` lines). Notes are plain text, not boxes.

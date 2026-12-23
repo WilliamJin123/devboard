@@ -21,7 +21,7 @@ const freePort = () =>
 /** The box, from the toolbar's Shapes menu. */
 export async function takeBox(page) {
   await page.getByRole('button', { name: 'Shapes' }).click()
-  await page.locator('.shapes').getByLabel('Box').click()
+  await page.locator('.shape-menu').getByLabel('Draw a box').click()
 }
 
 /** `copyOf`: start from a copy of a boards folder (projects/) in place of new pages. */

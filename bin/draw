@@ -8,6 +8,7 @@
 # The iPad: draw invite [minutes]        a one-time link and QR code that lets a new device in (10 minutes)
 #           draw devices [rm <id>|rm --all]  who is signed in; end one, or every device and passkey (a lost iPad)
 # Notes: draw watch [--name x] [--all] prints one line per note sent from the canvas (run it in Monitor).
+# Shapes: draw shapes prints every {"shape": ...} name and when to use it.
 # Icons: draw icon <name> <x> <y> places a library item (brand logos etc.); draw icon --list names them.
 set -euo pipefail
 DIR="$(cd "$(dirname "$(realpath "$0")")/.." && pwd -P)"
@@ -25,6 +26,9 @@ if [ -z "$board" ] && [ -n "$pin" ] && [ -s "$pin" ]; then board="$(cat "$pin")"
 if [ -z "$board" ]; then board="$cur"; [ -n "$pin" ] && { mkdir -p "$DIR/pins"; printf '%s\n' "$board" > "$pin"; }; fi
 cli() { DRAW_BOARD="$board" EXPRESS_SERVER_URL=$URL EXCALIDRAW_NO_AUTOSTART=1 exec node "$DIR/app/dist/bin.js" "$@"; }
 [ "${1:-}" = watch ] && EXPRESS_SERVER_URL=$URL exec node "$DIR/app/scripts/watch.mjs" "${@:2}"
+if [ "${1:-}" = shapes ]; then
+  exec node -e 'import(process.argv[1]).then(m => console.log(m.shapeList()))' "$DIR/app/dist/core/shapes.js"
+fi
 if [ "${1:-}" = icon ]; then
   [ "${2:-}" = --list ] && exec node "$DIR/library/icon.js" --list
   node "$DIR/library/icon.js" "${@:2}" | cli add; exit

@@ -7,7 +7,6 @@ import { type Board, BoardContext } from './board'
 import { Colors } from './Colors'
 import { Cover } from './Cover'
 import { useDevice } from './device'
-import { IconPanel } from './IconPanel'
 import { inkState } from './ink'
 import { Library } from './Library'
 import { openMedia, renderEmbeddable, validateEmbeddable } from './Media'
@@ -20,6 +19,8 @@ import { type PageNode, usePages } from './pages'
 import { SaveState } from './SaveState'
 import { Scratch } from './Scratch'
 import { SelectionDelete } from './SelectionDelete'
+import { ShapeLabel } from './ShapeLabel'
+import { ShapePanel } from './ShapePanel'
 import { SignIn } from './SignIn'
 import { Snap } from './Snap'
 import { StrokeWidth } from './StrokeWidth'
@@ -117,6 +118,7 @@ export default function App(): JSX.Element {
           {api && <StrokeWidth api={api} open={styling} close={closeStyle} />}
           <Touch api={api} />
           <Snap api={api} />
+          <ShapeLabel api={api} />
           <Colors api={api} />
           <div
             className="canvas-hold"
@@ -151,7 +153,9 @@ export default function App(): JSX.Element {
               }}
             />
             <SelectionDelete api={api} flush={scene.flush} />
-            {panel === 'icons' && <IconPanel api={api} onClose={() => setPanel(null)} />}
+            {api && (panel === 'shapes' || panel === 'icons') && (
+              <ShapePanel api={api} kind={panel} setKind={setPanel} onClose={() => setPanel(null)} />
+            )}
           </div>
           {/* a color or an undo from the bar is an edit too: autosave must hear of it */}
           <div className="bars" onPointerDownCapture={() => scene.touch(false)}>

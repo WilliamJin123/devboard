@@ -33,6 +33,15 @@
   },
   "overrides": [
     {
+      "includes": [
+        "app/src/core/shapes-systems.ts",
+        "app/src/core/shapes-general.ts",
+        "app/src/core/shape-kinds.ts",
+        "app/src/core/shape-pieces.ts"
+      ],
+      "formatter": { "lineWidth": 200 }
+    },
+    {
       "includes": ["app/frontend/src/look.css", "app/frontend/src/notebook.css"],
       "linter": {
         "rules": {

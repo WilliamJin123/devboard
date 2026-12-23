@@ -187,7 +187,7 @@ Notes:
 ## Design Guide (quick version)
 
 Look: Hello Interview's diagrams. Leave the style fields out and an element gets it: ink `#212B36`, 1px lines, no fill, Comic Shanns 20px. No coloured boxes.
-Shapes: `{"shape": "bucket", "id": "s3", "x": 0, "y": 0, "text": "Photos"}` in place of `type`. Names: `service` `servers` `gateway` `database` `cache` `bucket` `queue` `cloud` `phone` `tablet` `laptop` `browser` `user` `file` `clock` `lock` `zone`. One id is the whole shape. Raw REST: the same, with `"label": {"text": "..."}`.
+Shapes: `{"shape": "bucket", "id": "s3", "x": 0, "y": 0, "text": "Photos"}` in place of `type`. Names, 102 of them: the table in SKILL.md. One id is the whole shape. Raw REST: the same, with `"label": {"text": "..."}`.
 Arrows: bind with ids; dashed for events; 120px gaps, 200px with a label; middle `points` bend it round a shape.
 Order of work: zones → shapes → arrows → notes as plain text → screenshot and fix.
 MCP mode has the full guide behind the `read_diagram_guide` tool.

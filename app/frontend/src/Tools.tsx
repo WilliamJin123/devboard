@@ -5,7 +5,7 @@ import { Popover } from '@base-ui/react/popover'
 import type { AppState, ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { type RefObject, useEffect, useRef, useState } from 'react'
 import { restyle } from './edits'
-import { hand, type ToolType } from './hand'
+import { focusCanvas, hand, type ToolType } from './hand'
 import {
   AppWindow,
   Arrow,
@@ -17,31 +17,36 @@ import {
   Hand,
   Highlighter,
   Image,
+  LayoutGrid,
   Mic,
-  Minus,
   Pen as PenIcon,
   Plus,
   Pointer,
+  Search,
   Shapes,
+  Slash,
   Square,
   Type,
 } from './icons'
 import { followInk, inkState, penNow, takeUp } from './ink'
 import { DEVICE } from './names'
+import { ShapeTile } from './PickTile'
+import { type Drop, placeShape } from './place'
+import { atHand, type ShapeName } from './shapes'
 import { canDictate } from './speech'
 import { MARKER_COLORS, PEN_COLORS } from './tune'
 import { useCanvas } from './useCanvas'
 
-export type Panel = 'icons' | 'voice' | 'scratch' | null
+export type Panel = 'shapes' | 'icons' | 'voice' | 'scratch' | null
 
-const SHAPES = [
+const FORMS = [
   ['rectangle', Square, 'Box'],
   ['ellipse', Circle, 'Circle'],
   ['diamond', Diamond, 'Diamond'],
-  ['line', Minus, 'Line'],
+  ['line', Slash, 'Line'],
 ] as const
-type Shape = (typeof SHAPES)[number][0]
-const isShape = (t: string): t is Shape => SHAPES.some(([s]) => s === t)
+type Form = (typeof FORMS)[number][0]
+const isForm = (t: string): t is Form => FORMS.some(([s]) => s === t)
 const DRAWN = new Set<string>([
   'rectangle',
   'ellipse',
@@ -99,7 +104,6 @@ export function Tools(props: {
 }) {
   const { api } = props
   const c = useCanvas(api)
-  const [shape, setShape] = useState<Shape>('rectangle')
   const [shapesOpen, setShapesOpen] = useState(false)
   const styleButton = useRef<HTMLButtonElement>(null)
   useBackToPen(api)
@@ -126,6 +130,10 @@ export function Tools(props: {
     if (DRAWN.has(type) && penNow() === 'marker') takeUp(api, 'pen')
     api.setActiveTool({ type } as Parameters<ExcalidrawImperativeAPI['setActiveTool']>[0])
   }
+  const place = (name: ShapeName, at?: Drop) => {
+    setShapesOpen(false)
+    void placeShape(api, name, at)
+  }
   const pen = (which: 'pen' | 'marker') => {
     // again on the pen in hand: its width and opacity
     if (tool === 'freedraw' && penNow() === which) return props.setStyleOpen(!props.styleOpen)
@@ -137,7 +145,6 @@ export function Tools(props: {
     if (DRAWN.has(tool)) return api.updateScene({ appState: { currentItemStrokeColor: color } as AppState })
     takeUp(api, penNow(), color)
   }
-  const Now = SHAPES.find(([s]) => s === shape)?.[1] ?? Square
   const colors: readonly string[] = c.pen === 'marker' ? MARKER_COLORS : PEN_COLORS
   const is = (t: string) => (tool === t ? true : undefined)
 
@@ -196,33 +203,48 @@ export function Tools(props: {
       <hr />
       <Popover.Root
         open={shapesOpen}
-        onOpenChange={o => {
-          setShapesOpen(o)
-          if (o && !isShape(tool)) pick(shape) // the last shape is ready at once; the others are one tap away
-        }}
+        onOpenChange={setShapesOpen}
+        onOpenChangeComplete={o => !o && !document.activeElement?.closest('.icon-panel') && focusCanvas()}
       >
-        <Popover.Trigger className="bar-btn" aria-label="Shapes" aria-pressed={isShape(tool)} title="Shapes  R O D L">
-          <Now size={20} />
+        <Popover.Trigger className="bar-btn" aria-label="Shapes" aria-pressed={isForm(tool)} title="Shapes  R O D L">
+          <Shapes size={20} />
         </Popover.Trigger>
         <Popover.Portal>
           <Popover.Positioner className="over" sideOffset={8} collisionPadding={12}>
-            <Popover.Popup className="menu shapes" initialFocus={false} finalFocus={false} aria-label="Shapes">
-              {SHAPES.map(([s, Icon, word]) => (
-                <button
-                  key={s}
-                  type="button"
-                  className="bar-btn"
-                  aria-label={word}
-                  aria-pressed={tool === s}
-                  onClick={() => {
-                    setShape(s)
-                    pick(s)
-                    setShapesOpen(false)
-                  }}
-                >
-                  <Icon size={20} />
-                </button>
-              ))}
+            <Popover.Popup className="menu shape-menu" initialFocus={false} finalFocus={false} aria-label="Shapes">
+              <div className="shape-forms">
+                {FORMS.map(([s, Icon, word]) => (
+                  <button
+                    key={s}
+                    type="button"
+                    className="bar-btn"
+                    aria-label={`Draw a ${word.toLowerCase()}`}
+                    title={word}
+                    aria-pressed={tool === s}
+                    onClick={() => {
+                      pick(s)
+                      setShapesOpen(false)
+                    }}
+                  >
+                    <Icon size={22} />
+                  </button>
+                ))}
+              </div>
+              <div className="icon-grid">
+                {atHand().map(name => (
+                  <ShapeTile key={name} name={name} onPick={place} />
+                ))}
+              </div>
+              <button
+                type="button"
+                className="btn q wide"
+                onClick={() => {
+                  setShapesOpen(false)
+                  props.open('shapes')
+                }}
+              >
+                <Search size={18} /> All shapes
+              </button>
             </Popover.Popup>
           </Popover.Positioner>
         </Popover.Portal>
@@ -264,7 +286,7 @@ export function Tools(props: {
                 <Image size={18} /> Image
               </Menu.Item>
               <Menu.Item className="menu-row" onClick={() => props.open('icons')}>
-                <Shapes size={18} /> Icons
+                <LayoutGrid size={18} /> Icons
               </Menu.Item>
               {canDictate && (
                 <Menu.Item className="menu-row" onClick={() => props.open('voice')}>

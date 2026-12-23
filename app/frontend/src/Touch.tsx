@@ -10,7 +10,7 @@ import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { useEffect } from 'react'
 import { flushSync } from 'react-dom'
-import { hand, type ToolType } from './hand'
+import { hand, lent, type ToolType } from './hand'
 import { penNow } from './ink'
 import { DEVICE } from './names'
 import { press } from './useCanvas'
@@ -52,6 +52,20 @@ function topAt(api: ExcalidrawImperativeAPI, p: Point, pad: number): ExcalidrawE
   return undefined
 }
 
+/** What a tap on this element picks: its container for a label, and all of its group. */
+function wholeOf(api: ExcalidrawImperativeAPI, hit: ExcalidrawElement) {
+  const all = api.getSceneElements()
+  const held = hit.type === 'text' ? hit.containerId : null
+  const el: ExcalidrawElement = all.find(e => e.id === held) ?? hit
+  const group = el.groupIds.at(-1)
+  const picked = group ? all.filter(e => e.groupIds.includes(group) && !(e.type === 'text' && e.containerId)) : [el]
+  return {
+    selectedElementIds: Object.fromEntries(picked.map(e => [e.id, true] as const)),
+    selectedGroupIds: group ? { [group]: true } : {},
+    editingGroupId: null,
+  }
+}
+
 const onSelection = (api: ExcalidrawImperativeAPI, p: Point, pad: number) => {
   const ids = api.getAppState().selectedElementIds
   return api.getSceneElements().some(el => ids[el.id] && inside(el, p, pad))
@@ -87,6 +101,7 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
       back = ours = hand.held = null
       if (to !== null) set(to)
     }
+    lent.selection = () => use('selection')
     const onCanvas = (e: PointerEvent) =>
       e.target instanceof HTMLCanvasElement && e.target.classList.contains('interactive')
     const pad = () => SLOP / api.getAppState().zoom.value
@@ -194,13 +209,13 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
       // A tap: select the top shape under the finger, or clear the selection.
       const hit = topAt(api, scenePoint(api, { x: e.clientX, y: e.clientY }), 0)
       if (!hit) {
-        api.updateScene({ appState: { selectedElementIds: {} } })
+        api.updateScene({ appState: { selectedElementIds: {}, selectedGroupIds: {}, editingGroupId: null } })
         restore()
         return
       }
       use('selection')
       // After Excalidraw's own pointerup, which may clear the selection of the hand tool.
-      setTimeout(() => api.updateScene({ appState: { selectedElementIds: { [hit.id]: true } } }))
+      setTimeout(() => api.updateScene({ appState: wholeOf(api, hit) }))
     }
 
     const cancel = (e: PointerEvent) => {
@@ -221,6 +236,7 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
     }
     for (const type of ['gesturestart', 'gesturechange', 'gestureend']) window.addEventListener(type, gesture, opts)
     return () => {
+      lent.selection = null
       for (const type of ['gesturestart', 'gesturechange', 'gestureend'])
         window.removeEventListener(type, gesture, opts)
       window.removeEventListener('pointerdown', down, opts)

@@ -14,7 +14,7 @@ export async function take(page, tool) {
     return expect(tools.getByRole('button', { name: tool, exact: true })).toHaveAttribute('aria-pressed', 'true')
   }
   await tools.getByRole('button', { name: 'Shapes' }).click()
-  await page.locator('.shapes').getByLabel(tool).click()
+  await page.locator('.shape-menu').getByLabel(`Draw a ${tool.toLowerCase()}`).click()
 }
 
 // Issue #109's native frame shape: no skeleton-only `children` property.

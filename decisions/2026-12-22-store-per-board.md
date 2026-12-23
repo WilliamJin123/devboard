@@ -6,7 +6,7 @@ area: Sync
 replaces: [2026-11-02-commands-name-their-board]
 replaced_by: []
 covers: [app/src/core/board-store.ts, app/src/server/boards.ts, bin/draw]
-verified: 4dc61c1
+verified: fc5609f
 sources: [designs/2026-12-22-ipad-notebooks.md]
 ---
 ## Problem

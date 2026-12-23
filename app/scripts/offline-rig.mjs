@@ -38,6 +38,7 @@ export async function startRig(pages = ['main'], { copyOf, port: fixed, door = f
   fs.writeFileSync(path.join(root, 'current'), pages[0])
   const port = fixed ?? (await freePort())
   const doorPort = door ? await freePort() : 0
+  const doorFront = door ? await freePort() : 0 // where the browser finds the door: a proxy too
   const child = spawn(process.execPath, [path.join(app, 'dist/server.js')], {
     env: {
       ...process.env,
@@ -49,7 +50,7 @@ export async function startRig(pages = ['main'], { copyOf, port: fixed, door = f
       ...(door
         ? {
             DEVBOARD_HOST: 'localhost',
-            DEVBOARD_ORIGIN: `http://localhost:${doorPort}`,
+            DEVBOARD_ORIGIN: `http://localhost:${doorFront}`,
             DEVBOARD_DOOR_PORT: String(doorPort),
             DEVBOARD_LOCAL_NAMES: 'old.localhost',
           }
@@ -71,21 +72,33 @@ export async function startRig(pages = ['main'], { copyOf, port: fixed, door = f
   }
 
   let link = 'up'
+  let lag = 0
   const open = new Set()
-  const proxy = net.createServer(client => {
+  const pass = to => client => {
     open.add(client)
     client.on('close', () => open.delete(client)).on('error', () => {})
     if (link === 'cut') return client.destroy()
     if (link === 'stall') return
-    const mac = net.connect(port, '127.0.0.1')
+    const mac = net.connect(to, '127.0.0.1')
     open.add(mac)
     mac.on('close', () => open.delete(mac)).on('error', () => client.destroy())
-    client.pipe(mac).pipe(client)
+    if (lag) {
+      // a far network: each piece arrives `lag` ms later, in order
+      const late = (from, to) => {
+        from.on('data', d => setTimeout(() => to.destroyed || to.write(d), lag))
+        from.on('end', () => setTimeout(() => to.end(), lag))
+      }
+      late(client, mac)
+      late(mac, client)
+    } else client.pipe(mac).pipe(client)
     client.on('close', () => mac.destroy())
-    mac.on('close', () => client.destroy())
-  })
+    mac.on('close', () => setTimeout(() => client.destroy(), lag && lag + 20))
+  }
   const proxyPort = await freePort()
-  await new Promise(r => proxy.listen(proxyPort, '127.0.0.1', r))
+  const proxies = [[proxyPort, port], ...(door ? [[doorFront, doorPort]] : [])].map(([at, to]) =>
+    net.createServer(pass(to)).listen(at, '127.0.0.1'),
+  )
+  await Promise.all(proxies.map(s => new Promise(r => (s.listening ? r() : s.once('listening', r)))))
   const setLink = to => {
     link = to
     if (to === 'cut') for (const s of open) s.destroy()
@@ -143,7 +156,7 @@ export async function startRig(pages = ['main'], { copyOf, port: fixed, door = f
   }
   return {
     direct,
-    doorUrl: `http://localhost:${doorPort}`,
+    doorUrl: `http://localhost:${doorFront}`,
     url: `http://localhost:${proxyPort}`,
     root,
     projects,
@@ -153,8 +166,12 @@ export async function startRig(pages = ['main'], { copyOf, port: fixed, door = f
     cut: () => setLink('cut'),
     stall: () => setLink('stall'),
     wake: () => setLink('up'),
+    /** Each way takes this long from now on, as through the tunnel. */
+    delay: ms => {
+      lag = ms
+    },
     stop: async () => {
-      proxy.close()
+      for (const s of proxies) s.close()
       for (const s of open) s.destroy()
       const gone = new Promise(r => child.once('exit', r))
       child.kill('SIGTERM')

@@ -165,9 +165,14 @@ async function pullCopy(n: PageNode): Promise<void> {
   await writeReplica(n.id, next)
   if (pendingIn(next).length) markWaiting(n.id, true)
   const wanted = new Set(r.fileIds)
-  for (const el of next.elements)
-    if (el.type === 'image' && el.fileId && wanted.has(el.fileId) && !(await readFile(el.fileId)))
-      await fetchFile(el.fileId, n.id)
+  const images = new Set(next.elements.flatMap(el => (el.type === 'image' && el.fileId ? [el.fileId] : [])))
+  await together(
+    6,
+    [...images].filter(id => wanted.has(id)),
+    async id => {
+      if (!(await readFile(id))) await fetchFile(id, n.id)
+    },
+  )
   // the page changed, or an agent made it and no device has drawn it yet: a new picture
   if (changed.size && (copy || !n.thumb)) await thumbFromCopy(n.id, next.elements).catch(() => {})
 }
@@ -236,6 +241,15 @@ const calm = async () => {
   while (busyPen())
 }
 
+// The Mac is a long round trip away: `n` at a time, the next one as soon as one is done.
+async function together<T>(n: number, list: readonly T[], run: (item: T) => Promise<void>): Promise<void> {
+  const rest = [...list]
+  const lane = async () => {
+    for (let next = rest.shift(); next !== undefined; next = rest.shift()) await run(next)
+  }
+  await Promise.all(Array.from({ length: Math.min(n, list.length) }, lane))
+}
+
 let onScreen: () => string | null = () => null
 export const setOnScreen = (f: () => string | null) => {
   onScreen = f
@@ -288,13 +302,12 @@ export function syncDevice(): Promise<void> {
         }
         set({ kept: have, total: pages.length })
         // pictures first: small, and the strip and the library are bare without them
-        for (let i = 0; i < pages.length; i += 6)
-          await Promise.all(pages.slice(i, i + 6).map(n => syncThumb(n).catch(() => {})))
-        for (const n of old) {
+        await together(8, pages, n => syncThumb(n).catch(() => {}))
+        await together(4, old, async n => {
           await calm()
           if (n.id !== onScreen()) await pullCopy(n)
           set({ kept: ++have })
-        }
+        })
         for (const n of pages) await syncThumb(n).catch(() => {})
         // copies of pages that are gone, and have nothing unsent
         const live = new Set(pages.map(n => n.id))

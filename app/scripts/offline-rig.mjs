@@ -18,6 +18,12 @@ const freePort = () =>
     })
   })
 
+/** The box, from the toolbar's Shapes menu. */
+export async function takeBox(page) {
+  await page.getByRole('button', { name: 'Shapes' }).click()
+  await page.locator('.shapes').getByLabel('Box').click()
+}
+
 /** `copyOf`: start from a copy of a boards folder (projects/) in place of new pages. */
 export async function startRig(pages = ['main'], { copyOf, port: fixed, door = false } = {}) {
   const root = fs.mkdtempSync(path.join(tmpdir(), 'devboard-offline-'))

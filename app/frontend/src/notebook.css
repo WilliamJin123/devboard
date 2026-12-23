@@ -59,7 +59,7 @@ div.place-name { flex: 1; min-width: 210px; }
 /* ---- page turn */
 .turn { position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; visibility: hidden; background: color-mix(in srgb, var(--canvas) 82%, var(--ink)); }
 .turn[data-on] { visibility: visible; }
-.turn-sheet { position: absolute; inset: 0; will-change: transform; box-shadow: 0 0 26px rgb(20 16 40 / .16); }
+.turn-sheet { position: absolute; inset: 0; will-change: transform; box-shadow: 0 0 26px rgb(var(--shade) / .16); }
 .turn-look { position: absolute; inset: 0; overflow: hidden; filter: var(--theme-filter, none); }
 .turn-look canvas { position: absolute; inset: 0; width: 100%; height: 100%; filter: none !important; }
 .turn-look img { position: absolute; mix-blend-mode: multiply; }
@@ -147,10 +147,10 @@ div.place-name { flex: 1; min-width: 210px; }
 .lib-foot { position: sticky; bottom: -10px; display: flex; align-items: center; gap: 4px; margin: auto -10px -10px; padding: 14px 10px 10px; background: linear-gradient(transparent, var(--canvas) 14px); }
 .looks { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); padding: 3px; border-radius: var(--control); background: var(--fill); }
 .looks button { min-height: 38px; border: 0; border-radius: 9px; background: none; color: var(--ink-2); font-size: 14px; font-weight: 530; transition: background .18s, color .18s, box-shadow .18s; }
-.looks button[aria-checked="true"] { background: var(--raised); color: var(--ink); box-shadow: 0 0 0 .5px var(--hair), 0 1px 3px rgb(20 16 40 / .1); }
+.looks button[aria-checked="true"] { background: var(--raised); color: var(--ink); box-shadow: 0 0 0 .5px var(--hair), 0 1px 3px rgb(var(--shade) / .1); }
 .lib-main { min-width: 0; border-radius: inherit; overflow: auto; overscroll-behavior: contain; padding: 0 20px 26px 24px; }
 .lib-top { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 8px; margin: 0 -20px 0 -24px; padding: 14px 20px 12px 24px; background: linear-gradient(var(--paper) 84%, transparent); }
-.lib-top h2 { flex: 1; min-width: 0; min-height: 52px; display: grid; align-content: center; margin: 0; font-size: 23px; font-weight: 600; letter-spacing: -.014em; line-height: 1.2; }
+.lib-top h2 { flex: 1; min-width: 0; min-height: 52px; display: grid; align-content: center; margin: 0; font-size: 23px; font-weight: 600; letter-spacing: -.014em; line-height: 1.2; text-wrap: balance; }
 /* the path is one line; a long name in it gives way. Narrow: only the parent, as a way back (FS-5) */
 .lib-path { display: flex; min-width: 0; margin-left: -4px; font-size: 14px; font-weight: 500; letter-spacing: 0; color: var(--ink-2); }
 .lib-crumb { flex: 0 1 auto; min-width: 0; border-radius: 9px; transition: background .15s; }
@@ -206,9 +206,9 @@ div.place-name { flex: 1; min-width: 210px; }
 .book { position: relative; display: block; width: 100%; aspect-ratio: 3 / 4; perspective: 760px; }
 .book-cover, .book-pages { position: absolute; border-radius: 5px 12px 12px 5px; }
 .book-cover { inset: 0 var(--edge, 0%) 0 0; overflow: hidden; color: var(--name); text-align: left; transform-origin: 0 50%; transition: transform .34s var(--out), background-color .18s;
-  background: linear-gradient(90deg, var(--spine) 9%, transparent 9%) var(--cloth); box-shadow: 0 1px 2px rgb(20 16 40 / .07), 0 8px 18px -10px rgb(20 16 40 / .22); }
+  background: linear-gradient(90deg, var(--spine) 9%, transparent 9%) var(--cloth); box-shadow: 0 1px 2px rgb(var(--shade) / .07), 0 8px 18px -10px rgb(var(--shade) / .22); }
 /* the pages under it: a sliver on the right, wider the more there are */
-.book-pages { inset: 3px 0 3px 6px; overflow: hidden; background: var(--cut); box-shadow: inset 0 0 0 .5px rgb(20 16 40 / .12); --cut: #e3e1e9; }
+.book-pages { inset: 3px 0 3px 6px; overflow: hidden; background: var(--cut); box-shadow: inset 0 0 0 .5px rgb(var(--shade) / .12); --cut: #e3e1e9; }
 :root[data-theme="dark"] .book-pages { --cut: #5b5965; }
 .book-pages .thumb { position: absolute; inset: 0 var(--edge, 0%) 0 0; width: auto; height: 100%; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
 .book-name { display: block; max-height: 86%; overflow: hidden; padding: 12% 9% 2px 19%; font-size: 15.5px; font-weight: 450; line-height: 1.28; overflow-wrap: anywhere; }

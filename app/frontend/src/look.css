@@ -4,18 +4,18 @@
 :root {
   --canvas: #f3f3f6; --paper: #fdfdfe; --sheet: #fff; --ink: #35333d; --ink-2: #65636f; --ink-3: #74727e;
   --accent: #6a5a93; --accent-ink: #55477c; --on-accent: #fbfaff;
-  --warn: #9a5b00; --bad: #c31c15; --star: #b7791f;
+  --warn: #9a5b00; --bad: #c31c15; --on-bad: #fffafa; --star: #b7791f;
   --hair: rgb(28 27 34 / .1); --fill: rgb(28 27 34 / .055); --tint: rgb(106 90 147 / .14);
   --lift: 0 0 0 .5px rgb(28 27 34 / .1), 0 1px 2px rgb(28 27 34 / .05), 0 8px 28px -8px rgb(40 34 66 / .2);
   --paper-ink: rgb(40 38 60 / .15); --raised: #fdfdfe;
-  --bar: 16px; --panel: 22px; --control: 12px; --picture: 10px;
+  --shade: 20 16 40; --bar: 16px; --panel: 22px; --control: 12px; --picture: 10px;
   --body: "Figtree Variable", "Figtree", system-ui, -apple-system, sans-serif;
   --out: cubic-bezier(.23, 1, .32, 1); --move: cubic-bezier(.77, 0, .175, 1);
 }
 :root[data-theme="dark"] {
   --canvas: #161619; --paper: #232328; --sheet: #121212; --ink: #e2e0e8; --ink-2: #aaa8b5; --ink-3: #918f9c;
   --accent: #a99bd8; --accent-ink: #cabff0; --on-accent: #17141f;
-  --warn: #e8b05c; --bad: #ff7b70; --star: #e0a64a;
+  --warn: #e8b05c; --bad: #ff7b70; --on-bad: #2a0f0d; --star: #e0a64a;
   --hair: rgb(240 239 244 / .12); --fill: rgb(240 239 244 / .07); --tint: rgb(169 155 216 / .2);
   --lift: 0 0 0 .5px rgb(240 239 244 / .16), 0 10px 32px -10px rgb(0 0 0 / .8);
   --paper-ink: rgb(232 228 255 / .13); --raised: #3b3a43;
@@ -48,7 +48,7 @@ textarea, input { caret-color: var(--accent); }
 .field textarea:focus { box-shadow: inset 0 0 0 2px var(--accent); }
 .field textarea::placeholder, .icon-search::placeholder { color: var(--ink-3); opacity: 1; }
 .mic { position: absolute; right: 4px; bottom: 4px; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 10px; background: none; color: var(--ink-2); transition: background .15s, color .15s; }
-.mic[aria-pressed="true"] { background: var(--bad); color: #fff; }
+.mic[aria-pressed="true"] { background: var(--bad); color: var(--on-bad); }
 .pane.pane { width: 340px; max-width: calc(100vw - 24px); display: grid; gap: 10px; padding: 12px; }
 .pane-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-left: 4px; font-size: 14.5px; color: var(--ink-2); }
 .pane-note { margin: 0; padding: 0 4px; font-size: 14px; line-height: 1.4; color: var(--ink-2); animation: soft .18s var(--out); }
@@ -61,7 +61,7 @@ textarea, input { caret-color: var(--accent); }
 @keyframes soft { from { opacity: .25; filter: blur(2px); } }
 
 /* Drag a box over the page (Mark an area, Scratch area). */
-.nt-mark { position: fixed; inset: 0; z-index: 60; cursor: crosshair; touch-action: none; background: rgb(106 90 147 / .07); animation: fade .15s var(--out); }
+.nt-mark { position: fixed; inset: 0; z-index: 60; cursor: crosshair; touch-action: none; background: color-mix(in srgb, var(--accent) 7%, transparent); animation: fade .15s var(--out); }
 .nt-mark-hint { position: absolute; top: max(14px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; padding: 4px 4px 4px 18px; border-radius: var(--bar); background: var(--ink); color: var(--paper); font-size: 15px; font-weight: 500; white-space: nowrap; }
 .nt-mark-hint button { min-height: 40px; padding: 0 16px; border: 0; border-radius: var(--control); background: color-mix(in srgb, var(--paper) 18%, transparent); color: inherit; font-weight: 560; }
 .nt-box { position: fixed; border: 2px dashed var(--accent); background: var(--tint); border-radius: 8px; pointer-events: none; }
@@ -106,7 +106,7 @@ textarea, input { caret-color: var(--accent); }
 .excalidraw :is(.selected-shape-actions, .App-mobile-menu) .color-picker__button, .excalidraw .color-picker__button .color-picker__button-outline { border-radius: 50%; }
 .excalidraw :is(.selected-shape-actions, .App-mobile-menu) input[type="range"] { width: 100%; height: 28px; margin: 0; background: none !important; -webkit-appearance: none; appearance: none; }
 .excalidraw :is(.selected-shape-actions, .App-mobile-menu) input[type="range"]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 13%, transparent); }
-.excalidraw :is(.selected-shape-actions, .App-mobile-menu) input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -9px; border: 0; border-radius: 50%; background: var(--raised); box-shadow: 0 0 0 .5px var(--hair), 0 1px 5px rgb(20 16 40 / .28); }
+.excalidraw :is(.selected-shape-actions, .App-mobile-menu) input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -9px; border: 0; border-radius: 50%; background: var(--raised); box-shadow: 0 0 0 .5px var(--hair), 0 1px 5px rgb(var(--shade) / .28); }
 .sw-presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
 .sw-presets button { display: grid; place-items: center; height: 40px; border: 0; border-radius: 10px; background: var(--fill); color: var(--ink); transition: background .15s, color .15s; }
 .sw-presets button[aria-pressed="true"] { background: var(--tint); color: var(--accent-ink); box-shadow: inset 0 0 0 1.5px var(--accent); }
@@ -123,7 +123,7 @@ textarea, input { caret-color: var(--accent); }
 
 /* The bin beside a selection (SelectionDelete.tsx). */
 .sel-delete { position: fixed; z-index: 4; width: 42px; height: 42px; display: grid; place-items: center; border: 0; border-radius: var(--control); background: var(--paper); color: var(--bad); box-shadow: var(--lift); touch-action: manipulation; animation: pop .15s var(--out); }
-.sel-delete:active { background: var(--bad); color: #fff; }
+.sel-delete:active { background: var(--bad); color: var(--on-bad); }
 
 /* Icons panel (IconPanel.tsx) */
 .icon-ghost { position: fixed; z-index: 50; width: 72px; height: 72px; padding: 6px; pointer-events: none; opacity: .92; transform: translate(-50%, -50%); background: var(--paper); box-shadow: var(--lift); border-radius: var(--control); }

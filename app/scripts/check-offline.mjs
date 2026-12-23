@@ -3,7 +3,7 @@
 // Usage: node scripts/check-offline.mjs [webkit|chromium]. Needs a build (dist/).
 import assert from 'node:assert/strict'
 import { chromium, webkit } from '@playwright/test'
-import { startRig, until } from './offline-rig.mjs'
+import { startRig, takeBox, until } from './offline-rig.mjs'
 
 const name = process.argv[2] ?? 'webkit'
 const rig = await startRig(['main', 'notes/a', 'notes/b'])
@@ -70,11 +70,7 @@ const copies = () =>
         }
       }),
   )
-const state = () =>
-  page
-    .getByRole('status')
-    .filter({ hasText: /Saved|Saving|On this/ })
-    .innerText()
+const state = () => page.locator('.save-state').getAttribute('aria-label')
 const openAt = async path => {
   await page.goto('about:blank')
   await page.goto(`${rig.url}/#page=${byPath[path]}`)
@@ -82,7 +78,7 @@ const openAt = async path => {
 }
 const draw = async (x, y) => {
   const before = (await copies())[`page:${byPath[at]}`]?.length ?? 0
-  await page.getByTestId('toolbar-rectangle').click({ force: true })
+  await takeBox(page)
   await page.mouse.move(x, y)
   await page.mouse.down()
   await page.mouse.move(x + 90, y + 60, { steps: 4 })
@@ -115,7 +111,7 @@ try {
     rig.cut()
     at = 'notes/b'
     await openAt(at)
-    await until('the page says where the edits are', async () => /On this/.test(await state()))
+    await until('the page says where the edits are', async () => (await state()) === 'Offline')
     assert.equal(await page.evaluate(() => performance.getEntriesByName('devboard:scene').at(-1)?.detail.n), 1)
   })
   await step('Mac gone: draw on two pages, reload between', async () => {

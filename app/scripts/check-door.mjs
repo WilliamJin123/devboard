@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // The door: nothing passes without a session; a code and a passkey make one; it can be ended from the Mac.
-// Usage: node scripts/check-door.mjs [api|page]. `page` needs a build and runs Chromium with a virtual Face ID.
+// Usage: node scripts/check-door.mjs <api|page>. `page` needs a build and runs Chromium with a virtual Face ID.
+// One half per server: `api` guesses codes until the door stops listening.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
 import WebSocket from 'ws'
-import { startRig, until } from './offline-rig.mjs'
+import { startRig, takeBox, until } from './offline-rig.mjs'
 
 const which = process.argv[2]
 const rig = await startRig(['main', 'notes/a'], { door: true })
@@ -146,7 +147,7 @@ async function page() {
     },
   })
   const shot = n => process.env.SHOTS && tab.screenshot({ path: `${process.env.SHOTS}/door-${n}.png` })
-  const saved = () => until('Saved', async () => /Saved/.test(await tab.locator('.save-state').innerText()))
+  const saved = () => until('Saved', async () => (await tab.locator('.save-state').getAttribute('aria-label')) === 'Saved')
   try {
     await step('a new device: the link from draw invite, one tap, and the pages are there', async () => {
       const { link } = await rig.call('/api/local/invite', { method: 'POST', body: {} })
@@ -176,7 +177,7 @@ async function page() {
       )
       await tab.getByRole('button', { name: 'Use Face ID' }).waitFor()
       await shot('signed-out')
-      await tab.getByTestId('toolbar-rectangle').click({ force: true })
+      await takeBox(tab)
       await tab.mouse.move(300, 400)
       await tab.mouse.down()
       await tab.mouse.move(420, 480, { steps: 4 })
@@ -204,8 +205,7 @@ async function page() {
 }
 
 try {
-  if (which !== 'page') await api()
-  if (which !== 'api') await page()
+  await (which === 'page' ? page : api)()
 } catch (error) {
   console.error(`FAIL ${error.message}`)
   process.exitCode = 1

@@ -172,7 +172,7 @@ Run 2026-12-22 on a throwaway server, WebKit at 1180 x 820, Mac load 45 to 77: `
 - Nothing hung. Agents were not run during the freeze; they wait on the same process.
 - A page turn's motion ends at 600 ms, not 300. The page itself turns on the tap and takes the pen at once; a touch ends the motion.
 - The real address as a new device (Chromium, 12-22): invite to the first page 2 to 3 s, every page 4 to 7 s more, ready for offline 2.4 s after that. An agent's edit reaches the device in 0.3 to 0.4 s, his edit the Mac in 1.6 to 2.6 s.
-- Seen once, not explained: in 1 of 4 live runs an agent's `show` did not turn the tab. 82 of 82 worked on a rig with 300 ms round trips, 2 of 2 live after.
+- A fault these runs found: `agent.mjs` made the folder `current` names at each start. After a move or a delete that name was old, so a restart left an empty notebook with it, and an agent's `show` of that name was refused. The lines are gone.
 - The network cut: `check-offline.mjs` (WebKit and Chromium), with create, rename, delete and revive.
 
 ## Order of work

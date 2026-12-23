@@ -40,6 +40,7 @@ import {
   Trash,
   X,
 } from './icons'
+import { FIRST, useRest } from './later'
 import { NodeMenu } from './NodeMenu'
 import { DEVICE } from './names'
 import { Name, startNaming, useIsNaming } from './naming'
@@ -132,6 +133,11 @@ function Drop({
       {children}
     </div>
   )
+}
+
+function Grid({ nodes, tile, className }: { nodes: PageNode[]; tile: (n: PageNode) => ReactNode; className: string }) {
+  const rest = useRest(nodes.length)
+  return <div className={className}>{(rest ? nodes : nodes.slice(0, FIRST)).map(tile)}</div>
 }
 
 type Props = { setOpen: (o: boolean) => void; history: (p: PageNode) => void; shortcuts: () => void }
@@ -267,7 +273,7 @@ function Inside({ setOpen, history, shortcuts }: Props) {
           aria-current={!words && place.kind === 'trash' ? 'page' : undefined}
           onClick={() => go({ kind: 'trash' })}
         >
-          <Trash size={18} /> Recently deleted
+          <Trash size={18} /> Deleted
         </button>
         <div className="lib-head">
           <h3>Notebooks</h3>
@@ -307,7 +313,11 @@ function Inside({ setOpen, history, shortcuts }: Props) {
           )}
           <h2>
             {words ? (
-              'Found'
+              shown.books.length || shown.pages.length ? (
+                'Found'
+              ) : (
+                'Not found'
+              )
             ) : place.kind === 'starred' ? (
               'Starred'
             ) : place.kind === 'trash' ? (
@@ -379,7 +389,7 @@ function Inside({ setOpen, history, shortcuts }: Props) {
               </button>
               <button
                 type="button"
-                className="btn"
+                className={`btn${shown.pages.length || shown.books.length ? '' : ' q'}`} // an empty notebook asks for its first page below
                 onClick={() => {
                   void board.addPage(parent)
                   setOpen(false)
@@ -394,7 +404,7 @@ function Inside({ setOpen, history, shortcuts }: Props) {
           </Dialog.Close>
         </header>
 
-        {place.kind === 'in' && device.total > device.kept && (
+        {home && device.total > device.kept && (
           <p className="lib-note" role="status">
             {device.kept} of {device.total} pages are on this {DEVICE}
           </p>
@@ -412,10 +422,10 @@ function Inside({ setOpen, history, shortcuts }: Props) {
             )}
             {home && !!shown.books.length && <h3>Notebooks</h3>}
             {!!shown.books.length && (
-              <div className="lib-grid of-books">{shown.books.map(n => tile(n, 'library'))}</div>
+              <Grid className="lib-grid of-books" nodes={shown.books} tile={n => tile(n, 'library')} />
             )}
             {home && !!shown.books.length && !!shown.pages.length && <h3>Pages</h3>}
-            {!!shown.pages.length && <div className="lib-grid">{shown.pages.map(n => tile(n, 'library'))}</div>}
+            {!!shown.pages.length && <Grid className="lib-grid" nodes={shown.pages} tile={n => tile(n, 'library')} />}
             {!shown.books.length && !shown.pages.length && (
               <div className="lib-empty">
                 {words ? (

@@ -10,7 +10,7 @@ export function SaveState(props: { connected: boolean; signedIn: boolean; unsent
   const waits = pages ? `${pages} ${pages === 1 ? 'page' : 'pages'} to send` : actions ? 'Changes to send' : ''
   // an icon says "saved"; words come only when there is something to know
   const [state, Icon, words] = !props.connected
-    ? (['away', CloudOff, waits || 'Offline'] as const)
+    ? (['away', CloudOff, waits || (props.signedIn ? 'Offline' : 'Signed out')] as const)
     : props.failed
       ? (['failed', CloudAlert, 'Not saved to the Mac'] as const)
       : props.unsent || pages || actions

@@ -147,7 +147,8 @@ async function page() {
     },
   })
   const shot = n => process.env.SHOTS && tab.screenshot({ path: `${process.env.SHOTS}/door-${n}.png` })
-  const saved = () => until('Saved', async () => (await tab.locator('.save-state').getAttribute('aria-label')) === 'Saved')
+  const saved = () =>
+    until('Saved', async () => (await tab.locator('.save-state').getAttribute('aria-label')) === 'Saved')
   try {
     await step('a new device: the link from draw invite, one tap, and the pages are there', async () => {
       const { link } = await rig.call('/api/local/invite', { method: 'POST', body: {} })

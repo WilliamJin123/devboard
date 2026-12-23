@@ -247,6 +247,8 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
       shownRef.current = id
       setShownPage(id)
       setShown(id)
+      // a reload opens this page again; an invite link keeps its code until it is used
+      if (!location.hash.startsWith('#join=')) window.history.replaceState(null, '', `#page=${id}`)
       copyVersionRef.current = -1
     }
     setShowing('page')

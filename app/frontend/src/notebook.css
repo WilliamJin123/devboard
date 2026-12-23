@@ -159,7 +159,7 @@ div.place-name { flex: 1; min-width: 210px; }
 .lib-crumb button::after { content: ""; position: absolute; inset: -12px 0 -6px; }
 .lib-crumb span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lib-crumb svg { flex: none; color: var(--ink-3); }
-.lib-crumb .back { display: none; }
+.lib-crumb:not(:only-child) .back { display: none; }
 .lib-find { flex: 0 1 210px; min-width: 110px; display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 13px; border-radius: var(--control); background: var(--fill); color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--hair); }
 .lib-find svg { flex: none; }
 .lib-find input { width: 100%; min-width: 0; border: 0; outline: 0; background: none; font: inherit; font-size: 16px; color: var(--ink); -webkit-appearance: none; appearance: none; }
@@ -223,7 +223,7 @@ div.place-name { flex: 1; min-width: 210px; }
 /* the cover moves whole; only the content under it fades, old out before new in, so no two titles meet. The sidebar and the
    buttons hold still. A view leaves with no fade of its own: WebKit drops the cover when old and new blend. */
 :root[data-fly="now"] { & .lib-main { view-transition-name: main; } & .lib-find { view-transition-name: find; } & .lib-close { view-transition-name: close; }
-  & .lib-top > .btn { view-transition-name: first; } & .lib-top > .btn.q { view-transition-name: second; } }
+  & .lib-top > .btn { view-transition-name: first; } & .lib-top > .btn:first-of-type { view-transition-name: second; } }
 ::view-transition-group(*) { animation-duration: .38s; animation-timing-function: var(--out); } ::view-transition-group(book) { z-index: 1; }
 ::view-transition-old(*) { animation: none; opacity: 0; } ::view-transition-new(*) { animation: none; width: 100%; height: 100%; }
 ::view-transition-old(main) { animation: fade .09s reverse both; opacity: 1; } ::view-transition-new(main) { animation: fade .24s .06s both; }
@@ -245,6 +245,7 @@ div.place-name { flex: 1; min-width: 210px; }
 .past { display: grid; grid-template-columns: 252px minmax(0, 1fr); -webkit-user-select: none; user-select: none; }
 .past-day { margin: 16px 0 4px 12px; font-size: 14px; font-weight: 530; color: var(--ink-2); }
 .past-row { font-variant-numeric: tabular-nums; }
+.past-what { display: flex; align-items: center; gap: 5px; margin-bottom: 2px; font-size: 14px; font-weight: 450; letter-spacing: 0; color: var(--ink-2); }
 .past-note { margin: 10px 12px; font-size: 14.5px; line-height: 1.45; color: var(--ink-2); }
 .past-main { display: grid; grid-template-rows: auto minmax(0, 1fr); min-width: 0; min-height: 0; padding: 0 20px 20px 24px; }
 .past header { display: flex; align-items: center; gap: 8px; min-height: 78px; }
@@ -303,8 +304,7 @@ div.place-name { flex: 1; min-width: 210px; }
   .excalidraw .selected-shape-actions > .App-menu__left { top: calc(max(12px, env(safe-area-inset-top)) + 114px); }
   .turn-look img.whole { top: 140px; height: calc(100% - 220px); }
   .lib, .past { grid-template-columns: 224px minmax(0, 1fr); }
-  .lib-top .btn span { display: none; }
-  .lib-top .btn { width: 44px; padding: 0; }
+  .lib-top { flex-wrap: wrap; } .lib-cover { order: -3; } .lib-top h2 { flex: 1 1 60%; order: -2; } .lib-top .lib-close { order: -1; } .lib-find { flex: 1; }
   .lib-crumb:not(:last-child), .lib-crumb .next { display: none; } .lib-crumb:last-child { flex: 0 1 auto; } .lib-crumb .back { display: block; }
 }
 /* phone: the tools sit at the thumb, the ink on a second line; the notebooks run along the top */
@@ -323,7 +323,8 @@ div.place-name { flex: 1; min-width: 210px; }
   .lib-side > div { flex: none; display: flex; }
   .level-2 .lib-row { padding-left: 12px; }
   .lib-main { padding: 0 14px 20px; }
-  .lib-top { flex-wrap: wrap; margin: 0 -14px; padding: 14px 14px 12px; } .lib-top h2 { flex: 1 1 calc(100% - 60px); order: -2; } .lib-close { order: -1; } .lib-find { flex: 1; }
+  .lib-top { margin: 0 -14px; padding: 14px 14px 12px; }
+  .lib-top .btn span { display: none; } .lib-top .btn { width: 44px; padding: 0; }
   .lib-grid, .lib-grid.of-books { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
   .lib-row-of { grid-auto-columns: 150px; margin: 0 -14px; padding: 0 14px 0 7px; scroll-padding-left: 7px; }
   .past { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }

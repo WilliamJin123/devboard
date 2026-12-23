@@ -22,6 +22,7 @@ import { type RefObject, useEffect, useRef, useState } from 'react'
 import { placeNode, useBoard } from './board'
 import { useDevice } from './device'
 import { ChevronDown, ChevronLeft, ChevronRight, Pencil, Plus } from './icons'
+import { FIRST, useRest } from './later'
 import { NodeMenu } from './NodeMenu'
 import { Name, useIsNaming } from './naming'
 import { notebookOf, type PageNode, usePages } from './pages'
@@ -82,6 +83,8 @@ function Strip(props: { pages: PageNode[]; here: string | null; close: () => voi
   const board = useBoard()
   const { pages, here } = props
   const row = useRef<HTMLDivElement>(null)
+  const at = pages.findIndex(p => p.id === here)
+  const rest = useRest(pages.length)
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 8 } }),
@@ -101,19 +104,23 @@ function Strip(props: { pages: PageNode[]; here: string | null; close: () => voi
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={drop}>
       <SortableContext items={pages.map(p => p.id)} strategy={horizontalListSortingStrategy}>
         <div className="strip-row" ref={row}>
-          {pages.map((p, i) => (
-            <StripTile
-              key={p.id}
-              page={p}
-              n={i + 1}
-              here={p.id === here}
-              open={() => {
-                void board.openPage(p.id)
-                props.close()
-              }}
-              history={props.history}
-            />
-          ))}
+          {pages.map((p, i) =>
+            rest || Math.abs(i - at) < FIRST / 2 ? (
+              <StripTile
+                key={p.id}
+                page={p}
+                n={i + 1}
+                here={p.id === here}
+                open={() => {
+                  void board.openPage(p.id)
+                  props.close()
+                }}
+                history={props.history}
+              />
+            ) : (
+              <div key={p.id} className="strip-tile" /> // holds the place, so the strip does not jump
+            ),
+          )}
           <button
             type="button"
             className="strip-new"

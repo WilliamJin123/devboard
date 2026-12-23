@@ -2,6 +2,7 @@
 // The app with no Mac: it opens, turns pages and takes edits; everything arrives later, once.
 // Usage: node scripts/check-offline.mjs [webkit|chromium]. Needs a build (dist/).
 import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
 import { chromium, webkit } from '@playwright/test'
 import { startRig, takeBox, until } from './offline-rig.mjs'
 
@@ -70,6 +71,22 @@ const copies = () =>
         }
       }),
   )
+/** What waits to go up: the page actions, in order. */
+const actions = () =>
+  page.evaluate(
+    () =>
+      new Promise((done, fail) => {
+        const open = indexedDB.open('excalidraw-canvas', 1)
+        open.onerror = () => fail(open.error)
+        open.onsuccess = () => {
+          const tree = open.result.transaction('kv').objectStore('kv').get('tree')
+          tree.onsuccess = () => {
+            open.result.close()
+            done(tree.result.outbox.map(o => o.do))
+          }
+        }
+      }),
+  )
 const state = () => page.locator('.save-state').getAttribute('aria-label')
 const openAt = async path => {
   await page.goto('about:blank')
@@ -87,6 +104,10 @@ const draw = async (x, y) => {
     "the shape in this device's copy",
     async () => ((await copies())[`page:${byPath[at]}`]?.length ?? 0) > before,
   )
+}
+const fromMenu = async item => {
+  await page.getByRole('button', { name: /^Page menu/ }).click()
+  await page.getByRole('menuitem', { name: item, exact: true }).click()
 }
 let at = 'main'
 const step = async (what, run) => {
@@ -138,6 +159,46 @@ try {
     await draw(700, 300)
     rig.wake()
     await until('the edit on the Mac', async () => (await rig.elements('notes/a')).length === 4, 30_000)
+  })
+  await step('Mac gone: make, name and draw on a page; delete another; draw on a third; reload', async () => {
+    rig.cut()
+    await until('offline', async () => (await state()) === 'Offline')
+    await page.getByRole('button', { name: 'New page' }).first().click()
+    byPath.made = await until('a page of its own', async () => {
+      const id = await page.evaluate(() => /page=([\w-]+)/.exec(location.hash)?.[1])
+      return Object.values(byPath).includes(id) ? null : id
+    })
+    at = 'made'
+    await fromMenu('Rename')
+    await page.keyboard.type('Made away')
+    await page.keyboard.press('Enter')
+    await draw(500, 400)
+    at = 'notes/b'
+    await openAt(at)
+    await draw(300, 600)
+    await openAt('main')
+    await fromMenu('Delete')
+    await until("the delete in this device's list", async () => (await actions()).includes('delete'))
+    at = 'made'
+    await openAt(at)
+    await until('both edited pages wait', async () => /2 pages to send/.test(await state()))
+  })
+  await step('meanwhile the Mac deletes a page he drew on', async () => {
+    const op = { op: randomUUID(), id: byPath['notes/b'], do: 'delete' }
+    const { results } = await rig.call('/api/tree/ops', { method: 'POST', body: { ops: [op] } })
+    assert.ok(results[0].ok, JSON.stringify(results))
+  })
+  await step('Mac back: the new page is there once, the deleted one is gone, the drawn one is kept', async () => {
+    rig.wake()
+    const pages = async () => (await rig.nodes()).filter(n => n.kind === 'page')
+    await until('the new page, by name', async () => (await pages()).some(n => n.id === byPath.made))
+    const made = (await pages()).find(n => n.id === byPath.made)
+    await until('its name', async () => (await pages()).find(n => n.id === byPath.made)?.name === 'Made away')
+    await until('its drawing', async () => (await rig.elements(made.id)).length === 1)
+    await until(`main is gone (${await actions()})`, async () => !(await pages()).some(n => n.id === byPath.main))
+    await until('b is kept, with every shape', async () => (await rig.elements(byPath['notes/b'])).length === 4)
+    await until('Saved', async () => /Saved/.test(await state()))
+    assert.deepEqual((await pages()).map(n => n.name).sort(), ['Made away', 'a', 'b'])
   })
   assert.deepEqual(errors, [])
 } catch (error) {

@@ -9,8 +9,12 @@ import type { PageNode } from './pages'
 import { drawVersion, shapesNow } from './thumbs'
 import { say } from './toast'
 
-type Version = { sha: string; at: string; note: string }
+type Version = { sha: string; at: string; note: string; by: string[] }
 const NOW = 'now'
+const whoOf = ({ note, by }: Version): string =>
+  note.startsWith('restore the version')
+    ? 'Restored'
+    : [by.includes('tab') && 'You', by.includes('agent') && 'Claude'].filter(Boolean).join(' and ')
 
 const dayOf = (at: string): string => {
   const then = new Date(at)
@@ -86,7 +90,7 @@ function Versions({ page, close }: { page: PageNode; close: () => void }) {
           aria-current={sha === NOW ? 'true' : undefined}
           onClick={() => setSha(NOW)}
         >
-          <History size={18} /> Now
+          Now
         </button>
         {versions.map((v, i) => {
           const day = dayOf(v.at)
@@ -99,7 +103,7 @@ function Versions({ page, close }: { page: PageNode; close: () => void }) {
                 aria-current={v.sha === sha ? 'true' : undefined}
                 onClick={() => setSha(v.sha)}
               >
-                {timeOf(v.at)}
+                <span className="name">{timeOf(v.at)}</span> <i>{whoOf(v)}</i>
               </button>
             </Fragment>
           )
@@ -114,7 +118,12 @@ function Versions({ page, close }: { page: PageNode; close: () => void }) {
       </nav>
       <section className="past-main">
         <header>
-          <Dialog.Title>{page.name}</Dialog.Title>
+          <Dialog.Title>
+            <span className="past-what">
+              <History size={14} /> History
+            </span>
+            {page.name}
+          </Dialog.Title>
           {at && (
             <button type="button" className="btn" onClick={restore} disabled={busy}>
               <RotateCcw size={17} /> Restore

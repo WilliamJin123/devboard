@@ -248,12 +248,13 @@ const tests = {
         return l.length && l
       })
     )[0]
+    assert.deepEqual(first.by, ['tab'])
     await ops({ do: 'rename', id, name: "Bob's final" })
     await draw('h1', 7)
-    await draw('h2', 1)
-    await until('a later version', async () => {
+    await call('/api/elements', { method: 'POST', board: id, body: rect('h2') })
+    await until('a later version, by the agent', async () => {
       const l = await list()
-      return l.length >= 2 && l.at(-1).sha === first.sha
+      return l.at(-1).sha === first.sha && l.some(v => v.by.includes('agent'))
     })
     const then = await call(`/api/history/version?page=${id}&sha=${first.sha}`, { tab: true })
     assert.deepEqual(

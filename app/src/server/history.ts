@@ -3,7 +3,7 @@ import * as fs from 'node:fs'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import type { Express, Request, Response } from 'express'
-import { type BoardStore, board, onBoard, onSaved } from '../core/board-store.js'
+import { type Actor, actor, type BoardStore, board, onBoard, onSaved } from '../core/board-store.js'
 import { commitCanvasMutation } from '../core/canvas-persistence.js'
 import logger from '../logger.js'
 import type { ServerElement } from '../types.js'
@@ -19,6 +19,8 @@ const QUIET_MS = Number(process.env.DEVBOARD_HISTORY_QUIET_MS ?? 3 * 60_000)
 const STEADY_MS = Math.max(QUIET_MS, 20 * 60_000)
 
 const TRAILER = 'Page: '
+const BY = 'By: ' // who edited since the version before: tab, agent or both
+const editors = new Map<string, Set<Actor>>() // by page id, until a commit takes them
 
 const exec = promisify(execFile)
 const repo = (): boolean => !!PROJECTS_DIR && fs.existsSync(path.join(PROJECTS_DIR, '.git'))
@@ -52,8 +54,11 @@ export function savePaths(paths: string[], note: string): Promise<void> {
         const node =
           f.endsWith(`/${STATE_FILE}`) &&
           nodes.find(n => n.path === f.slice(0, -STATE_FILE.length - 1).normalize('NFC'))
-        return node ? [`${TRAILER}${node.id} ${node.path}`] : []
+        return node ? [node] : []
       })
+      const by = new Set(held.flatMap(n => [...(editors.get(n.id) ?? [])]))
+      const trailers = [...held.map(n => `${TRAILER}${n.id} ${n.path}`), ...[...by].map(a => BY + a)]
+      for (const n of held) editors.delete(n.id)
       await git(
         '-c',
         'user.name=Devboard',
@@ -63,7 +68,7 @@ export function savePaths(paths: string[], note: string): Promise<void> {
         '-q',
         '-m',
         note,
-        ...(held.length ? ['-m', held.join('\n')] : []),
+        ...(held.length ? ['-m', trailers.join('\n')] : []),
       )
     } catch (error) {
       logger.warn(`Could not save a version (${note}); the next one takes it:`, error)
@@ -81,6 +86,8 @@ const saveNow = (store: BoardStore): Promise<void> => {
 onSaved(store => {
   if (!store.id || !repo()) return
   const since = waiting.get(store)?.since ?? Date.now()
+  // a page just made is nobody's edit
+  if (store.elements.size) editors.set(store.id, (editors.get(store.id) ?? new Set<Actor>()).add(actor()))
   clearTimeout(waiting.get(store)?.quiet)
   const wait = Math.max(0, Math.min(QUIET_MS, since + STEADY_MS - Date.now()))
   const quiet = setTimeout(() => void saveNow(store), wait)
@@ -92,6 +99,7 @@ interface Version {
   sha: string
   at: string
   note: string
+  by: string[]
   /** The page's path when this version was made. */
   path: string
 }
@@ -113,11 +121,12 @@ async function versions(node: PageNode): Promise<Version[]> {
   const found = new Map<string, Version>()
   for (const { sha, at, note, body } of parse(named)) {
     const line = body.split('\n').find(l => l.startsWith(`${TRAILER}${node.id} `))
-    if (line) found.set(sha, { sha, at, note, path: line.slice(TRAILER.length + node.id.length + 1) })
+    const by = body.split('\n').flatMap(l => (l.startsWith(BY) ? [l.slice(BY.length)] : []))
+    if (line) found.set(sha, { sha, at, note, by, path: line.slice(TRAILER.length + node.id.length + 1) })
   }
   for (const { sha, at, note, body, file } of parse(followed))
     if (!body.includes(TRAILER) && file && /^(boards:|project)/.test(note) && !found.has(sha))
-      found.set(sha, { sha, at, note, path: file.slice(0, -STATE_FILE.length - 1) })
+      found.set(sha, { sha, at, note, by: [], path: file.slice(0, -STATE_FILE.length - 1) })
   return [...found.values()].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
 }
 

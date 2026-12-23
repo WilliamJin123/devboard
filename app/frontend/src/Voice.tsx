@@ -110,8 +110,20 @@ export function Voice(props: {
         <Popover.Positioner className="over" anchor={props.anchor} sideOffset={8} collisionPadding={12}>
           <Popover.Popup className="menu pane" initialFocus={false} aria-label="Voice text">
             <div className="field">
-              <textarea value={draft} onChange={e => setDraft(e.target.value)} placeholder="Speak. Say “new line” or “bullet” to shape it." rows={5} aria-label="What you said" />
-              <button type="button" className="mic" onClick={mic.toggle} aria-pressed={mic.listening} aria-label={mic.listening ? 'Stop listening' : 'Speak'}>
+              <textarea
+                value={draft}
+                onChange={e => setDraft(e.target.value)}
+                placeholder="Speak. Say “new line” or “bullet” to shape it."
+                rows={5}
+                aria-label="What you said"
+              />
+              <button
+                type="button"
+                className="mic"
+                onClick={mic.toggle}
+                aria-pressed={mic.listening}
+                aria-label={mic.listening ? 'Stop listening' : 'Speak'}
+              >
                 <Mic size={18} />
               </button>
             </div>

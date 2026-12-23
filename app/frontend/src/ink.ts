@@ -82,8 +82,13 @@ function tuckUnder(api: ExcalidrawImperativeAPI, id: string): void {
   if (!mark || mark.isDeleted) return
   const over = (e: ExcalidrawElement) =>
     e.x < mark.x + mark.width && e.x + e.width > mark.x && e.y < mark.y + mark.height && e.y + e.height > mark.y
-  const words = all.findIndex(e => !e.isDeleted && (e.type === 'text' || (e.type === 'freedraw' && !isMarker(e))) && over(e))
+  const words = all.findIndex(
+    e => !e.isDeleted && (e.type === 'text' || (e.type === 'freedraw' && !isMarker(e))) && over(e),
+  )
   if (words < 0 || words > all.indexOf(mark)) return
   const rest = all.filter(e => e.id !== id)
-  api.updateScene({ elements: [...rest.slice(0, words), mark, ...rest.slice(words)], captureUpdate: CaptureUpdateAction.NEVER })
+  api.updateScene({
+    elements: [...rest.slice(0, words), mark, ...rest.slice(words)],
+    captureUpdate: CaptureUpdateAction.NEVER,
+  })
 }

@@ -22,7 +22,8 @@ export const prepareSignIn = (): void => {
 
 /** A sentence for the person; null: they closed the Face ID sheet, which needs no words. */
 const words = (error: unknown): string | null => {
-  if (error instanceof WebAuthnError && error.code === 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED') return `This ${DEVICE} already has a passkey. Sign in with it.`
+  if (error instanceof WebAuthnError && error.code === 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED')
+    return `This ${DEVICE} already has a passkey. Sign in with it.`
   const { name, message } = error as Error
   if (name === 'NotAllowedError' || name === 'AbortError') return null
   if (name === 'TimeoutError' || name === 'TypeError') return 'The Mac does not answer. Try again when it is awake.'

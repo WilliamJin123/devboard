@@ -32,7 +32,14 @@ export function Bar(props: {
   return (
     <header className="bar">
       <div className="bar-group place">
-        <button type="button" className="bar-btn" onClick={props.openLibrary} aria-haspopup="dialog" aria-label="Library" title="Library">
+        <button
+          type="button"
+          className="bar-btn"
+          onClick={props.openLibrary}
+          aria-haspopup="dialog"
+          aria-label="Library"
+          title="Library"
+        >
           <Library size={20} />
         </button>
         {page && (naming || namingBook) && (
@@ -64,10 +71,24 @@ export function Bar(props: {
       </div>
       {props.children}
       <div className="bar-group acts">
-        <button type="button" className="bar-btn" aria-label="Undo" title="Undo" disabled={!can.undo} onClick={() => press('Undo')}>
+        <button
+          type="button"
+          className="bar-btn"
+          aria-label="Undo"
+          title="Undo"
+          disabled={!can.undo}
+          onClick={() => press('Undo')}
+        >
           <Undo size={20} />
         </button>
-        <button type="button" className="bar-btn redo" aria-label="Redo" title="Redo" disabled={!can.redo} onClick={() => press('Redo')}>
+        <button
+          type="button"
+          className="bar-btn redo"
+          aria-label="Redo"
+          title="Redo"
+          disabled={!can.redo}
+          onClick={() => press('Redo')}
+        >
           <Redo size={20} />
         </button>
         <hr />

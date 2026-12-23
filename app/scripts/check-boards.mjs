@@ -34,12 +34,21 @@ const start = async () => {
     stdio: 'inherit',
   })
   for (let i = 0; i < 300; i++) {
-    if (await fetch(`${base}/health`).then(r => r.ok).catch(() => false)) return
+    if (
+      await fetch(`${base}/health`)
+        .then(r => r.ok)
+        .catch(() => false)
+    )
+      return
     await new Promise(r => setTimeout(r, 100))
   }
   throw new Error('no server')
 }
-const stop = () => new Promise(done => { child.once('exit', done); child.kill('SIGTERM') })
+const stop = () =>
+  new Promise(done => {
+    child.once('exit', done)
+    child.kill('SIGTERM')
+  })
 const call = async (url, { method = 'GET', board, tab, body } = {}) => {
   const r = await fetch(base + url, {
     method,
@@ -94,10 +103,13 @@ const tests = {
       await until('greeting', () => got.length)
       return { ws, got }
     }
-    const a = await open(main.id), b = await open(queue.id)
+    const a = await open(main.id),
+      b = await open(queue.id)
     await call('/api/elements', { method: 'POST', board: 'Systems/Queue', body: rect('q2') })
     await until('the edit', () => b.got.some(m => m.type === 'element_created'))
-    await until('the page change', () => a.got.some(m => m.type === 'page_changed' && m.page === queue.id && m.by === 'agent'))
+    await until('the page change', () =>
+      a.got.some(m => m.type === 'page_changed' && m.page === queue.id && m.by === 'agent'),
+    )
     assert.ok(!a.got.some(m => m.type === 'element_created'))
     a.ws.send(JSON.stringify({ type: 'show', page: queue.id }))
     await until('current follows the tab', async () => (await call('/api/projects')).current === 'Systems/Queue')
@@ -105,7 +117,8 @@ const tests = {
     b.ws.close()
   },
   'a page action sent twice runs once, also after a restart': async () => {
-    const id = uuid(), op = uuid()
+    const id = uuid(),
+      op = uuid()
     const make = { op, do: 'create', id, kind: 'page', name: 'Ideas', parent: null }
     await call('/api/tree/ops', { method: 'POST', body: { ops: [make] } })
     await ops({ do: 'rename', id, name: 'Plans' })
@@ -116,7 +129,10 @@ const tests = {
     assert.equal(r.nodes.filter(n => n.id === id).length, 1)
   },
   'names: a taken one gets a number, real punctuation works, a path is refused': async () => {
-    const a = uuid(), b = uuid(), c = uuid(), d = uuid()
+    const a = uuid(),
+      b = uuid(),
+      c = uuid(),
+      d = uuid()
     const r = await ops(
       { do: 'create', id: a, kind: 'page', name: 'Sketch', parent: null },
       { do: 'create', id: b, kind: 'page', name: 'sketch', parent: null },
@@ -133,7 +149,10 @@ const tests = {
     const book = uuid()
     const before = await call('/api/tree')
     const queue = before.nodes.find(n => n.path === 'Systems/Queue')
-    const r = await ops({ do: 'create', id: book, kind: 'notebook', name: 'Diagrams', parent: null }, { do: 'move', id: queue.id, parent: book })
+    const r = await ops(
+      { do: 'create', id: book, kind: 'notebook', name: 'Diagrams', parent: null },
+      { do: 'move', id: queue.id, parent: book },
+    )
     assert.equal(find(r, queue.id).path, 'Diagrams/Queue')
     await call('/api/elements', { method: 'POST', board: 'Systems/Queue', body: rect('q3') }) // the former path
     assert.equal((await call('/api/elements', { board: 'Diagrams/Queue' })).count, 3)
@@ -143,7 +162,10 @@ const tests = {
   },
   'order and paper are kept': async () => {
     const [a, b] = [uuid(), uuid()]
-    let r = await ops({ do: 'create', id: a, kind: 'page', name: 'One', parent: null, paper: 'dots' }, { do: 'create', id: b, kind: 'page', name: 'Two', parent: null })
+    let r = await ops(
+      { do: 'create', id: a, kind: 'page', name: 'One', parent: null, paper: 'dots' },
+      { do: 'create', id: b, kind: 'page', name: 'Two', parent: null },
+    )
     assert.ok(find(r, a).order < find(r, b).order)
     r = await ops({ do: 'move', id: b, parent: null, order: 'Zz' }, { do: 'paper', id: b, paper: 'lines' })
     assert.ok(find(r, b).order < find(r, a).order)
@@ -151,18 +173,38 @@ const tests = {
   },
   'a notebook keeps its cover through a rename and a move': async () => {
     const [a, b, page] = [uuid(), uuid(), uuid()]
-    let r = await ops({ do: 'create', id: a, kind: 'notebook', name: 'Cloth', parent: null, cover: 'sage' }, { do: 'create', id: b, kind: 'notebook', name: 'Shelf', parent: null })
+    let r = await ops(
+      { do: 'create', id: a, kind: 'notebook', name: 'Cloth', parent: null, cover: 'sage' },
+      { do: 'create', id: b, kind: 'notebook', name: 'Shelf', parent: null },
+    )
     assert.deepEqual([find(r, a).cover, find(r, b).cover], ['sage', undefined])
-    r = await ops({ do: 'cover', id: a, cover: 'rose' }, { do: 'rename', id: a, name: 'Linen' }, { do: 'move', id: a, parent: b })
+    r = await ops(
+      { do: 'cover', id: a, cover: 'rose' },
+      { do: 'rename', id: a, name: 'Linen' },
+      { do: 'move', id: a, parent: b },
+    )
     assert.deepEqual([find(r, a).cover, find(r, a).path], ['rose', 'Shelf/Linen'])
-    r = await ops({ do: 'create', id: page, kind: 'page', name: 'No cloth', parent: null }, { do: 'cover', id: page, cover: 'rose' }, { do: 'cover', id: a, cover: 'gold' })
-    assert.deepEqual(r.results.map(x => x.ok), [true, false, false])
+    r = await ops(
+      { do: 'create', id: page, kind: 'page', name: 'No cloth', parent: null },
+      { do: 'cover', id: page, cover: 'rose' },
+      { do: 'cover', id: a, cover: 'gold' },
+    )
+    assert.deepEqual(
+      r.results.map(x => x.ok),
+      [true, false, false],
+    )
     assert.equal(find(r, a).cover, 'rose')
   },
   'an edit to a deleted page brings it back': async () => {
     const id = uuid()
     await ops({ do: 'create', id, kind: 'page', name: 'Gone', parent: null })
-    const push = v => call('/api/elements/push', { method: 'POST', board: id, tab: true, body: { elements: [rect('g1', { version: v, versionNonce: 5 })] } })
+    const push = v =>
+      call('/api/elements/push', {
+        method: 'POST',
+        board: id,
+        tab: true,
+        body: { elements: [rect('g1', { version: v, versionNonce: 5 })] },
+      })
     await push(1)
     const gone = await ops({ do: 'delete', id })
     assert.equal(find(gone, id), undefined)
@@ -176,7 +218,13 @@ const tests = {
   'the losing edit is kept': async () => {
     const id = uuid()
     await ops({ do: 'create', id, kind: 'page', name: 'Clash', parent: null })
-    const push = (v, x) => call('/api/elements/push', { method: 'POST', board: id, tab: true, body: { elements: [rect('c1', { x, version: v, versionNonce: 5 })] } })
+    const push = (v, x) =>
+      call('/api/elements/push', {
+        method: 'POST',
+        board: id,
+        tab: true,
+        body: { elements: [rect('c1', { x, version: v, versionNonce: 5 })] },
+      })
     await push(4, 1)
     const r = await push(3, 2)
     assert.equal(r.rejected.length, 1)
@@ -185,20 +233,40 @@ const tests = {
   'history: versions survive a rename, and a restore wins': async () => {
     const id = uuid()
     await ops({ do: 'create', id, kind: 'page', name: 'Draft', parent: null })
-    const draw = (el, v) => call('/api/elements/push', { method: 'POST', board: id, tab: true, body: { elements: [rect(el, { version: v, versionNonce: 5 })] } })
+    const draw = (el, v) =>
+      call('/api/elements/push', {
+        method: 'POST',
+        board: id,
+        tab: true,
+        body: { elements: [rect(el, { version: v, versionNonce: 5 })] },
+      })
     const list = async () => (await call(`/api/history?page=${id}`, { tab: true })).versions
     await draw('h1', 1)
-    const first = (await until('a first version', async () => { const l = await list(); return l.length && l }))[0]
+    const first = (
+      await until('a first version', async () => {
+        const l = await list()
+        return l.length && l
+      })
+    )[0]
     await ops({ do: 'rename', id, name: "Bob's final" })
     await draw('h1', 7)
     await draw('h2', 1)
-    await until('a later version', async () => { const l = await list(); return l.length >= 2 && l.at(-1).sha === first.sha })
+    await until('a later version', async () => {
+      const l = await list()
+      return l.length >= 2 && l.at(-1).sha === first.sha
+    })
     const then = await call(`/api/history/version?page=${id}&sha=${first.sha}`, { tab: true })
-    assert.deepEqual(then.elements.map(e => [e.id, e.version]), [['h1', 1]])
+    assert.deepEqual(
+      then.elements.map(e => [e.id, e.version]),
+      [['h1', 1]],
+    )
     const r = await call('/api/history/restore', { method: 'POST', tab: true, body: { page: id, sha: first.sha } })
     assert.equal(r.success, true)
     const now = await call('/api/elements', { board: id })
-    assert.deepEqual(now.elements.map(e => [e.id, e.version]), [['h1', 8]])
+    assert.deepEqual(
+      now.elements.map(e => [e.id, e.version]),
+      [['h1', 8]],
+    )
     assert.equal((await call('/api/history?page=x', {})).status, 403)
   },
   'a broken page fails alone': async () => {

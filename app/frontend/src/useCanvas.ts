@@ -37,7 +37,8 @@ export function useCanvas(api: ExcalidrawImperativeAPI | null): Canvas | null {
   return state
 }
 
-const button = (what: 'Undo' | 'Redo') => document.querySelector<HTMLButtonElement>(`.excalidraw button[aria-label="${what}"]`)
+const button = (what: 'Undo' | 'Redo') =>
+  document.querySelector<HTMLButtonElement>(`.excalidraw button[aria-label="${what}"]`)
 /** Excalidraw keeps its undo steps to itself; its own (hidden) buttons do the work and know when they can. */
 export const press = (what: 'Undo' | 'Redo'): void => button(what)?.click()
 export function useUndo(): { undo: boolean; redo: boolean } {

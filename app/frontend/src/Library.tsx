@@ -2,6 +2,7 @@
 // notebooks as books, then loose pages; in a notebook, what it holds. Hold a tile and drop it on a notebook to move it; the menu does the same. Works with no Mac: every
 // action lands in pages.ts at once.
 import { Dialog } from '@base-ui/react/dialog'
+import { Menu } from '@base-ui/react/menu'
 import {
   DndContext,
   type DragEndEvent,
@@ -21,7 +22,24 @@ import { fetchJson } from './api'
 import { Book, BookIcon } from './Book'
 import { moveNode, newNotebook, useBoard } from './board'
 import { useDevice } from './device'
-import { ChevronDown, ChevronLeft, ChevronRight, File, Keyboard, Library as Books, NewPage, Notebook, NotebookPlus, Pencil, Plus, RotateCcw, Search, Star, Trash, X } from './icons'
+import {
+  Library as Books,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  File,
+  Keyboard,
+  NewPage,
+  Notebook,
+  NotebookPlus,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Search,
+  Star,
+  Trash,
+  X,
+} from './icons'
 import { NodeMenu } from './NodeMenu'
 import { DEVICE } from './names'
 import { Name, startNaming, useIsNaming } from './naming'
@@ -55,35 +73,57 @@ const draggedId = (d: Dragged): string => d?.data.current?.node ?? ''
 const canDrop = (t: Tree, d: Dragged, to: string | null): boolean => {
   const n = t.byId.get(draggedId(d))
   if (!n || n.parent === to) return false
-  for (let at = to ? t.byId.get(to) : undefined; at; at = at.parent ? t.byId.get(at.parent) : undefined) if (at.id === n.id) return false
+  for (let at = to ? t.byId.get(to) : undefined; at; at = at.parent ? t.byId.get(at.parent) : undefined)
+    if (at.id === n.id) return false
   return true
 }
 // a page the Mac has not seen yet is the newest there is
 const RECENT = 12
 const lastEdit = (n: PageNode) => n.rev || Number.MAX_SAFE_INTEGER
 
-const cover = (id: string | null | undefined) => (id ? document.querySelector<HTMLElement>(`.tile[data-node="${id}"] .book`) : null)
-/** Change the view with one cover in motion between its tile and the title. With nothing to fly, just change it. */
+const cover = (id: string | null | undefined) =>
+  id ? document.querySelector<HTMLElement>(`.tile[data-node="${id}"] .book`) : null
+const titleCover = () => document.querySelector<HTMLElement>('.lib-cover')
+/**
+ * Change the view with one cover in motion: from its tile to the title when a book opens, back to its tile when he
+ * leaves it. With nothing to fly, just change it. Exactly one element holds the name at a time, or nothing moves.
+ */
 function fly(from: string | undefined, to: string | null, change: () => void): void {
-  const out = cover(to)
-  if ((!out && !from) || !document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return change()
+  const opens = cover(to)
+  const start = opens ?? (from ? titleCover() : null)
   const root = document.documentElement
-  if (out) out.style.viewTransitionName = 'book'
-  let home: HTMLElement | null = null
-  root.dataset.fly = '1'
+  if (!start || !document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    delete root.dataset.fly
+    change()
+    return
+  }
+  start.style.viewTransitionName = 'book'
+  let end: HTMLElement | null = null
+  root.dataset.fly = 'now'
   const t = document.startViewTransition(() => {
     flushSync(change)
-    home = cover(from)
-    if (home) home.style.viewTransitionName = 'book'
+    start.style.viewTransitionName = ''
+    end = opens ? titleCover() : cover(from)
+    if (end) end.style.viewTransitionName = 'book'
   })
   void t.finished.finally(() => {
-    if (home) home.style.viewTransitionName = ''
-    delete root.dataset.fly
+    if (end) end.style.viewTransitionName = ''
+    root.dataset.fly = 'done' // stays until the next plain change: without it the tiles would replay their entry
   })
 }
 
 /** A place a tile can be dropped on. */
-function Drop({ id, to, className, children }: { id: string; to: string | null; className: string; children: ReactNode }) {
+function Drop({
+  id,
+  to,
+  className,
+  children,
+}: {
+  id: string
+  to: string | null
+  className: string
+  children: ReactNode
+}) {
   const t = usePages()
   const d = useDroppable({ id, data: { to } })
   const over = d.isOver && canDrop(t, d.active, to)
@@ -138,7 +178,10 @@ function Inside({ setOpen, history, shortcuts }: Props) {
   const recent = useMemo(
     () =>
       home && shown.books.length
-        ? t.nodes.filter(n => n.kind === 'page').sort((a, b) => lastEdit(b) - lastEdit(a)).slice(0, RECENT)
+        ? t.nodes
+            .filter(n => n.kind === 'page')
+            .sort((a, b) => lastEdit(b) - lastEdit(a))
+            .slice(0, RECENT)
         : [],
     [t, home, shown],
   )
@@ -171,10 +214,21 @@ function Inside({ setOpen, history, shortcuts }: Props) {
   }
   const up: PageNode[] = []
   for (let n = book; n; n = n.parent ? t.byId.get(n.parent) : undefined) up.unshift(n)
+  // a long way down: the first and the last step show, the rest wait under "…"
+  const between = up.length > 2 ? up.slice(0, -2) : []
   const lift = lifted ? t.byId.get(lifted) : undefined
 
   const tile = (n: PageNode, on: 'recent' | 'library') => (
-    <Tile key={n.id} t={t} n={n} on={on} here={n.id === board.page} where={scattered || on === 'recent'} open={openTile(n)} history={history} />
+    <Tile
+      key={n.id}
+      t={t}
+      n={n}
+      on={on}
+      here={n.id === board.page}
+      where={scattered || on === 'recent'}
+      open={openTile(n)}
+      history={history}
+    />
   )
 
   return (
@@ -190,19 +244,39 @@ function Inside({ setOpen, history, shortcuts }: Props) {
     >
       <nav className="lib-side" aria-label="Notebooks">
         <Drop id="side>top" to={null} className="lib-drop">
-          <button type="button" className="lib-row" aria-current={!words && place.kind === 'in' && !place.id ? 'page' : undefined} onClick={() => go(TOP)}>
+          <button
+            type="button"
+            className="lib-row"
+            aria-current={!words && place.kind === 'in' && !place.id ? 'page' : undefined}
+            onClick={() => go(TOP)}
+          >
             <Books size={18} /> Library
           </button>
         </Drop>
-        <button type="button" className="lib-row" aria-current={!words && place.kind === 'starred' ? 'page' : undefined} onClick={() => go({ kind: 'starred' })}>
+        <button
+          type="button"
+          className="lib-row"
+          aria-current={!words && place.kind === 'starred' ? 'page' : undefined}
+          onClick={() => go({ kind: 'starred' })}
+        >
           <Star size={18} /> Starred
         </button>
-        <button type="button" className="lib-row" aria-current={!words && place.kind === 'trash' ? 'page' : undefined} onClick={() => go({ kind: 'trash' })}>
+        <button
+          type="button"
+          className="lib-row"
+          aria-current={!words && place.kind === 'trash' ? 'page' : undefined}
+          onClick={() => go({ kind: 'trash' })}
+        >
           <Trash size={18} /> Recently deleted
         </button>
         <div className="lib-head">
           <h3>Notebooks</h3>
-          <button type="button" className="kebab" aria-label="New notebook" onClick={() => startNaming('side', newNotebook(null))}>
+          <button
+            type="button"
+            className="kebab"
+            aria-label="New notebook"
+            onClick={() => startNaming('side', newNotebook(null))}
+          >
             <NotebookPlus size={18} />
           </button>
         </div>
@@ -248,10 +322,31 @@ function Inside({ setOpen, history, shortcuts }: Props) {
                       <ChevronLeft size={14} className="back" /> <span>Library</span>
                     </button>
                   </Drop>
-                  {up.slice(0, -1).map(n => (
+                  {between.length > 0 && (
+                    <span className="lib-crumb more">
+                      <Menu.Root modal={false}>
+                        <Menu.Trigger aria-label="Notebooks in between">
+                          <ChevronRight size={14} className="next" /> …
+                        </Menu.Trigger>
+                        <Menu.Portal>
+                          <Menu.Positioner className="over" sideOffset={6} align="start" collisionPadding={10}>
+                            <Menu.Popup className="menu">
+                              {between.map(n => (
+                                <Menu.Item key={n.id} className="menu-row" onClick={() => go({ kind: 'in', id: n.id })}>
+                                  <BookIcon node={n} /> <span className="name">{n.name}</span>
+                                </Menu.Item>
+                              ))}
+                            </Menu.Popup>
+                          </Menu.Positioner>
+                        </Menu.Portal>
+                      </Menu.Root>
+                    </span>
+                  )}
+                  {up.slice(between.length, -1).map(n => (
                     <Drop key={n.id} id={`up>${n.id}`} to={n.id} className="lib-crumb">
                       <button type="button" title={n.name} onClick={() => go({ kind: 'in', id: n.id })}>
-                        <ChevronLeft size={14} className="back" /> <ChevronRight size={14} className="next" /> <span>{n.name}</span>
+                        <ChevronLeft size={14} className="back" /> <ChevronRight size={14} className="next" />{' '}
+                        <span>{n.name}</span>
                       </button>
                     </Drop>
                   ))}
@@ -299,7 +394,7 @@ function Inside({ setOpen, history, shortcuts }: Props) {
           </Dialog.Close>
         </header>
 
-        {device.total > device.kept && (
+        {place.kind === 'in' && device.total > device.kept && (
           <p className="lib-note" role="status">
             {device.kept} of {device.total} pages are on this {DEVICE}
           </p>
@@ -316,7 +411,9 @@ function Inside({ setOpen, history, shortcuts }: Props) {
               </>
             )}
             {home && !!shown.books.length && <h3>Notebooks</h3>}
-            {!!shown.books.length && <div className="lib-grid of-books">{shown.books.map(n => tile(n, 'library'))}</div>}
+            {!!shown.books.length && (
+              <div className="lib-grid of-books">{shown.books.map(n => tile(n, 'library'))}</div>
+            )}
             {home && !!shown.books.length && !!shown.pages.length && <h3>Pages</h3>}
             {!!shown.pages.length && <div className="lib-grid">{shown.pages.map(n => tile(n, 'library'))}</div>}
             {!shown.books.length && !shown.pages.length && (
@@ -358,11 +455,19 @@ function Inside({ setOpen, history, shortcuts }: Props) {
 }
 
 /** Two levels; a deeper notebook opens on the right, and its shown parent keeps the tint (FS-3, FS-42). */
-function Shelves(props: { t: Tree; parent: string | null; place: Place; go: (p: Place) => void; level: number; searching: boolean }) {
+function Shelves(props: {
+  t: Tree
+  parent: string | null
+  place: Place
+  go: (p: Place) => void
+  level: number
+  searching: boolean
+}) {
   const { t, place } = props
   const open = place.kind === 'in' && !props.searching ? place.id : null
   const under = (n: PageNode): boolean => {
-    for (let at = open ? t.byId.get(open) : undefined; at; at = at.parent ? t.byId.get(at.parent) : undefined) if (at.id === n.id) return true
+    for (let at = open ? t.byId.get(open) : undefined; at; at = at.parent ? t.byId.get(at.parent) : undefined)
+      if (at.id === n.id) return true
     return false
   }
   return childrenOf(t.nodes, props.parent)
@@ -372,7 +477,13 @@ function Shelves(props: { t: Tree; parent: string | null; place: Place; go: (p: 
       return (
         <div key={n.id}>
           <Drop id={`side>${n.id}`} to={n.id} className={`lib-drop${props.level === 2 ? ' level-2' : ''}`}>
-            <button type="button" className="lib-row" title={n.name} aria-current={on ? 'page' : undefined} onClick={() => props.go({ kind: 'in', id: n.id })}>
+            <button
+              type="button"
+              className="lib-row"
+              title={n.name}
+              aria-current={on ? 'page' : undefined}
+              onClick={() => props.go({ kind: 'in', id: n.id })}
+            >
               <BookIcon node={n} /> <Name node={n} place="side" />
               <i>{inside(t, n).length}</i>
             </button>
@@ -383,7 +494,15 @@ function Shelves(props: { t: Tree; parent: string | null; place: Place; go: (p: 
     })
 }
 
-function Tile(props: { t: Tree; n: PageNode; on: 'recent' | 'library'; here: boolean; where: boolean; open: () => void; history: (p: PageNode) => void }) {
+function Tile(props: {
+  t: Tree
+  n: PageNode
+  on: 'recent' | 'library'
+  here: boolean
+  where: boolean
+  open: () => void
+  history: (p: PageNode) => void
+}) {
   const { t, n, on } = props
   const { touched, waiting } = useDevice()
   const drag = useDraggable({ id: `${on}>${n.id}`, data: { node: n.id } })
@@ -452,7 +571,8 @@ function Tile(props: { t: Tree; n: PageNode; on: 'recent' | 'library'; here: boo
           trigger={
             <button type="button" className="tile-foot" aria-label={`Menu for ${n.name}`}>
               <b>
-                <span className="name">{book ? (pages.length ? pagesWord(pages.length) : 'Empty') : n.name}</span> <ChevronDown size={14} />
+                <span className="name">{book ? (pages.length ? pagesWord(pages.length) : 'Empty') : n.name}</span>{' '}
+                <ChevronDown size={14} />
               </b>
               {about}
             </button>
@@ -475,7 +595,8 @@ function Deleted() {
     )
   }, [waiting])
   if (items === null) return <div className="lib-empty">Asking the Mac for deleted pages…</div>
-  if (items === 'away') return <div className="lib-empty">Deleted pages are on the Mac. They show here when it answers.</div>
+  if (items === 'away')
+    return <div className="lib-empty">Deleted pages are on the Mac. They show here when it answers.</div>
   if (!items.length) return <div className="lib-empty">Pages you delete go here. Nothing has been deleted.</div>
   return (
     <ul className="gone">

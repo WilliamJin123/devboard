@@ -3,12 +3,7 @@ import { useDevice } from './device'
 import { Check, CloudAlert, CloudOff, CloudUpload } from './icons'
 import { usePages } from './pages'
 
-export function SaveState(props: {
-  connected: boolean
-  signedIn: boolean
-  unsent: number
-  failed: boolean
-}) {
+export function SaveState(props: { connected: boolean; signedIn: boolean; unsent: number; failed: boolean }) {
   const device = useDevice()
   const actions = usePages().waiting
   const pages = device.waiting.size
@@ -24,7 +19,11 @@ export function SaveState(props: {
           ? (['saving', CloudUpload, ''] as const) // the library counts them
           : (['saved', Check, ''] as const)
   return (
-    <span className={`save-state ${state}`} role="status" aria-label={words || (state === 'saved' ? 'Saved' : 'Syncing')}>
+    <span
+      className={`save-state ${state}`}
+      role="status"
+      aria-label={words || (state === 'saved' ? 'Saved' : 'Syncing')}
+    >
       <Icon size={13} strokeWidth={2.4} key={state} />
       {words && <span key={words}>{words}</span>}
     </span>

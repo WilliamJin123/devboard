@@ -19,7 +19,7 @@ import {
 } from './device'
 import { type ExportImageOptions, exportForServer } from './export'
 import { dayName } from './names'
-import { act, flush, loadPages, noteRev, notebookOf, orderAfter, pullPages, tree } from './pages'
+import { act, flush, loadPages, notebookOf, noteRev, orderAfter, pullPages, tree } from './pages'
 import {
   asFileMap,
   fetchFile,
@@ -311,7 +311,13 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
     revRef.current = r.rev
     // Nothing changed on the Mac and the text is already sized here: the scene on screen stays as it is.
     const live = new Set(a.getSceneElements().map(el => el.id))
-    if (same && !r.changed.length && measuredRef.current.has(id) && held.size === r.ids.length && r.ids.every(x => live.has(x))) {
+    if (
+      same &&
+      !r.changed.length &&
+      measuredRef.current.has(id) &&
+      held.size === r.ids.length &&
+      r.ids.every(x => live.has(x))
+    ) {
       ready()
       saveCopy(true)
       if (a.getSceneElementsIncludingDeleted().some(isPending)) void push()
@@ -532,7 +538,8 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
     const down = (event?: CloseEvent) => {
       if (socketRef.current !== socket) return
       setConnected(false)
-      if (shownRef.current) statusRef.current = 'loading' // the pen stays live; pushes wait for the next load
+      if (shownRef.current)
+        statusRef.current = 'loading' // the pen stays live; pushes wait for the next load
       else setShowing(wantRef.current ? 'absent' : 'opening')
       if (event?.code === 1000) return
       void probeGate()
@@ -673,7 +680,7 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
       syncSoon()
     }
   }
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once at mount; the handlers read the latest state through refs
+  // runs once at mount; the handlers read the latest state through refs
   useEffect(() => {
     setOnScreen(() => shownRef.current)
     setPen(() => penRef.current)
@@ -718,7 +725,8 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
       await Promise.all([loadPages(), loadDevice()])
       const asked = /^#page=([0-9a-f-]{36})$/.exec(window.location.hash)?.[1]
       const last = asked ?? lastPage()
-      const first = last && (tree().byId.has(last) || !tree().known) ? last : tree().nodes.find(n => n.kind === 'page')?.id
+      const first =
+        last && (tree().byId.has(last) || !tree().known) ? last : tree().nodes.find(n => n.kind === 'page')?.id
       if (first) await openPage(first)
       connect()
     })()

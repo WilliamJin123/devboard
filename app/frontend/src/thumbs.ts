@@ -7,6 +7,7 @@ import { keepThumb } from './device'
 import { areaFrame } from './export'
 import { withoutScratch } from './Scratch'
 import { fetchFile, readFile, readReplica } from './store'
+import { prepareServerScene } from './utils/scene'
 
 async function draw(
   all: readonly ExcalidrawElement[],
@@ -45,7 +46,8 @@ type Shapes = readonly ExcalidrawElement[]
 export const shapesNow = async (page: string): Promise<Shapes> => (await readReplica(page))?.elements ?? []
 /** A version, large, in the frame that holds it and today's page both: from one to the next only the drawing changes. */
 export async function drawVersion(page: string, then: Shapes, now: Shapes): Promise<Blob | null> {
-  const [live, today] = [then.filter(e => !e.isDeleted), now.filter(e => !e.isDeleted)]
+  // the Mac's file may still hold an agent's shorthand: labels not yet text elements, styles left out
+  const [live, today] = [prepareServerScene(then.filter(e => !e.isDeleted)), now.filter(e => !e.isDeleted)]
   if (!live.length) return null
   const [x1, y1, x2, y2] = getCommonBounds([...live, ...today])
   const files = await filesIn(live)
@@ -58,7 +60,9 @@ export async function drawVersion(page: string, then: Shapes, now: Shapes): Prom
   return draw(live, files, 2400, {}, areaFrame({ x: x1 - 24, y: y1 - 24, w: x2 - x1 + 48, h: y2 - y1 + 48 }))
 }
 async function filesIn(elements: readonly ExcalidrawElement[]): Promise<BinaryFiles> {
-  const ids = [...new Set(elements.flatMap(el => (el.type === 'image' && !el.isDeleted && el.fileId ? [el.fileId] : [])))]
+  const ids = [
+    ...new Set(elements.flatMap(el => (el.type === 'image' && !el.isDeleted && el.fileId ? [el.fileId] : []))),
+  ]
   const files = (await Promise.all(ids.map(readFile))).filter((f): f is BinaryFileData => !!f)
   return Object.fromEntries(files.map(f => [f.id, f]))
 }

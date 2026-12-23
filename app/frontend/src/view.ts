@@ -44,7 +44,11 @@ export function rememberView(page: string, api: ExcalidrawImperativeAPI): void {
     /* private mode */
   }
 }
-const viewAt = (x: number, y: number, z: number): View => ({ scrollX: x, scrollY: y, zoom: { value: z as AppState['zoom']['value'] } })
+const viewAt = (x: number, y: number, z: number): View => ({
+  scrollX: x,
+  scrollY: y,
+  zoom: { value: z as AppState['zoom']['value'] },
+})
 /** All of the shapes, in the part of the screen the bars leave free. */
 export function fitView(elements: readonly ExcalidrawElement[], api: ExcalidrawImperativeAPI): View {
   const { width, height } = api.getAppState()
@@ -52,7 +56,10 @@ export function fitView(elements: readonly ExcalidrawElement[], api: ExcalidrawI
   if (!live.length) return viewAt(0, 0, 1)
   const [top, bottom, side] = [width >= ONE_ROW ? 84 : 140, 80, 40]
   const [x1, y1, x2, y2] = getCommonBounds(live)
-  const z = Math.max(0.1, Math.min(1, (width - 2 * side) / Math.max(1, x2 - x1), (height - top - bottom) / Math.max(1, y2 - y1)))
+  const z = Math.max(
+    0.1,
+    Math.min(1, (width - 2 * side) / Math.max(1, x2 - x1), (height - top - bottom) / Math.max(1, y2 - y1)),
+  )
   return viewAt(width / 2 / z - (x1 + x2) / 2, (top + height - bottom) / 2 / z - (y1 + y2) / 2, z)
 }
 export function viewFor(page: string, elements: readonly ExcalidrawElement[], api: ExcalidrawImperativeAPI): View {

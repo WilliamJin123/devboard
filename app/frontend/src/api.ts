@@ -22,7 +22,10 @@ export const onGate = (g: Gate) => {
 }
 
 const SLOW_MS = 10_000 // a request with no answer fails; its edit waits on this device and goes again
-async function send(url: string, init: RequestInit & { headers?: Headers; timeoutMs?: number } = {}): Promise<Response> {
+async function send(
+  url: string,
+  init: RequestInit & { headers?: Headers; timeoutMs?: number } = {},
+): Promise<Response> {
   const { timeoutMs = SLOW_MS, headers, ...rest } = init
   const r = await fetch(url, { ...rest, headers: ours(headers), signal: AbortSignal.timeout(timeoutMs) })
   if (r.status === 401) gate(false)

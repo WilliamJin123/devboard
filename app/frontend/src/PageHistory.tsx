@@ -5,7 +5,6 @@ import { Dialog } from '@base-ui/react/dialog'
 import { Fragment, useEffect, useState } from 'react'
 import { fetchJson, postJson } from './api'
 import { History, RotateCcw, X } from './icons'
-import { ago } from './Library'
 import type { PageNode } from './pages'
 import { drawVersion, shapesNow } from './thumbs'
 import { say } from './toast'
@@ -19,7 +18,12 @@ const dayOf = (at: string): string => {
   if (days === 0) return 'Today'
   if (days === 1) return 'Yesterday'
   const old = then.getFullYear() !== new Date().getFullYear()
-  return then.toLocaleDateString(undefined, { weekday: days < 7 ? 'long' : undefined, day: 'numeric', month: 'short', ...(old && { year: 'numeric' }) })
+  return then.toLocaleDateString(undefined, {
+    weekday: days < 7 ? 'long' : undefined,
+    day: 'numeric',
+    month: 'short',
+    ...(old && { year: 'numeric' }),
+  })
 }
 const timeOf = (at: string) => new Date(at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
 
@@ -53,7 +57,7 @@ function Versions({ page, close }: { page: PageNode; close: () => void }) {
     setBusy(true)
     try {
       await postJson('/api/history/restore', { page: page.id, sha: at.sha })
-      say(`“${page.name}” is back to ${ago(Date.parse(at.at))}`)
+      say(`“${page.name}” is back to ${dayOf(at.at) === 'Today' ? '' : `${dayOf(at.at)}, `}${timeOf(at.at)}`)
       close()
     } catch (e) {
       say(`Not restored: ${e instanceof Error ? e.message : e}`)
@@ -76,7 +80,12 @@ function Versions({ page, close }: { page: PageNode; close: () => void }) {
           step(e.key === 'ArrowDown' ? 1 : -1)
         }}
       >
-        <button type="button" className="lib-row" aria-current={sha === NOW ? 'true' : undefined} onClick={() => setSha(NOW)}>
+        <button
+          type="button"
+          className="lib-row"
+          aria-current={sha === NOW ? 'true' : undefined}
+          onClick={() => setSha(NOW)}
+        >
           <History size={18} /> Now
         </button>
         {versions.map((v, i) => {
@@ -84,15 +93,24 @@ function Versions({ page, close }: { page: PageNode; close: () => void }) {
           return (
             <Fragment key={v.sha}>
               {(i === 0 || dayOf(versions[i - 1]?.at ?? '') !== day) && <h3 className="past-day">{day}</h3>}
-              <button type="button" className="lib-row past-row" aria-current={v.sha === sha ? 'true' : undefined} onClick={() => setSha(v.sha)}>
+              <button
+                type="button"
+                className="lib-row past-row"
+                aria-current={v.sha === sha ? 'true' : undefined}
+                onClick={() => setSha(v.sha)}
+              >
                 {timeOf(v.at)}
               </button>
             </Fragment>
           )
         })}
         {list === null && <p className="past-note">Asking the Mac…</p>}
-        {list === 'away' && <p className="past-note">The Mac keeps the earlier versions. They show here when it answers.</p>}
-        {Array.isArray(list) && !list.length && <p className="past-note">A version is kept a few minutes after you stop drawing.</p>}
+        {list === 'away' && (
+          <p className="past-note">The Mac keeps the earlier versions. They show here when it answers.</p>
+        )}
+        {Array.isArray(list) && !list.length && (
+          <p className="past-note">A version is kept a few minutes after you stop drawing.</p>
+        )}
       </nav>
       <section className="past-main">
         <header>
@@ -119,7 +137,10 @@ function Picture({ page, sha }: { page: PageNode; sha: string }) {
     let live = true
     const get = async () => {
       const now = await shapesNow(page.id)
-      const then = sha === NOW ? now : (await fetchJson<{ elements: typeof now }>(`/api/history/version?page=${page.id}&sha=${sha}`)).elements
+      const then =
+        sha === NOW
+          ? now
+          : (await fetchJson<{ elements: typeof now }>(`/api/history/version?page=${page.id}&sha=${sha}`)).elements
       return drawVersion(page.id, then, now)
     }
     void get().then(
@@ -136,7 +157,11 @@ function Picture({ page, sha }: { page: PageNode; sha: string }) {
   const late = shown?.sha !== sha
   return (
     <div className={`past-look paper ${page.paper}`} data-late={late || undefined} aria-busy={late}>
-      {url ? <img key={shown?.sha} src={url} alt="The page at that time" draggable={false} /> : shown && !late && <span>{shown.failed ? 'This version did not load.' : 'The page was empty.'}</span>}
+      {url ? (
+        <img key={shown?.sha} src={url} alt="The page at that time" draggable={false} />
+      ) : (
+        shown && !late && <span>{shown.failed ? 'This version did not load.' : 'The page was empty.'}</span>
+      )}
     </div>
   )
 }

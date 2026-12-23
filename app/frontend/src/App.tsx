@@ -26,13 +26,12 @@ import { Toasts } from './Toasts'
 import { type Panel, Tools } from './Tools'
 import { Touch } from './Touch'
 import { Turn, type TurnHandle } from './Turn'
+import { useTheme } from './theme'
 import { say } from './toast'
 import { press } from './useCanvas'
 import { useScene } from './useScene'
 import { Voice } from './Voice'
 import { Zoom } from './Zoom'
-
-import { useTheme } from './theme'
 
 export default function App(): JSX.Element {
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null)
@@ -102,7 +101,13 @@ export default function App(): JSX.Element {
       <div className="app">
         <div className="canvas-container">
           <PaperSheet api={api} paper={paper} />
-          {api && <Turn api={api} handle={turner} shown={scene.showing === 'page' ? scene.shown : scene.showing === 'absent' ? scene.page : null} />}
+          {api && (
+            <Turn
+              api={api}
+              handle={turner}
+              shown={scene.showing === 'page' ? scene.shown : scene.showing === 'absent' ? scene.page : null}
+            />
+          )}
           {api && <StrokeWidth api={api} open={styling} close={closeStyle} />}
           <Touch api={api} />
           <Snap api={api} />
@@ -141,26 +146,30 @@ export default function App(): JSX.Element {
           </div>
           {/* a color or an undo from the bar is an edit too: autosave must hear of it */}
           <div className="bars" onPointerDownCapture={() => scene.touch(false)}>
-          <Bar
-            api={api}
-            page={page}
-            book={book}
-            openLibrary={() => setLibrary(true)}
-            history={setPast}
-            clear={clear}
-            fresh={fresh}
-            state={
-              <SaveState
-                connected={scene.connected}
-                signedIn={scene.signedIn}
-                unsent={scene.unsent}
-                failed={scene.sceneStatus === 'failed'}
-              />
-            }
-            claude={<Notify api={api} flush={scene.flush} />}
-          >
-            {api ? <Tools api={api} open={setPanel} styleOpen={styling} setStyleOpen={setStyling} plus={plus} /> : <span />}
-          </Bar>
+            <Bar
+              api={api}
+              page={page}
+              book={book}
+              openLibrary={() => setLibrary(true)}
+              history={setPast}
+              clear={clear}
+              fresh={fresh}
+              state={
+                <SaveState
+                  connected={scene.connected}
+                  signedIn={scene.signedIn}
+                  unsent={scene.unsent}
+                  failed={scene.sceneStatus === 'failed'}
+                />
+              }
+              claude={<Notify api={api} flush={scene.flush} />}
+            >
+              {api ? (
+                <Tools api={api} open={setPanel} styleOpen={styling} setStyleOpen={setStyling} plus={plus} />
+              ) : (
+                <span />
+              )}
+            </Bar>
           </div>
           {api && <Zoom api={api} />}
           <Voice api={api} flush={scene.flush} open={panel === 'voice'} close={() => setPanel(null)} anchor={plus} />
@@ -169,7 +178,12 @@ export default function App(): JSX.Element {
           <Cover page={scene.page} showing={scene.signedIn ? scene.showing : 'page'} />
           {!scene.signedIn && <SignIn done={signedInNow} first={!tree.known} />}
         </div>
-        <Library open={library} setOpen={setLibrary} history={setPast} shortcuts={() => api?.updateScene({ appState: { openDialog: { name: 'help' } } as never })} />
+        <Library
+          open={library}
+          setOpen={setLibrary}
+          history={setPast}
+          shortcuts={() => api?.updateScene({ appState: { openDialog: { name: 'help' } } as never })}
+        />
         <PageHistory page={past} close={() => setPast(null)} />
         <Toasts />
       </div>

@@ -38,7 +38,14 @@ async function stroke(page, from, to, during) {
   await fire(page, 'pointerdown', 1, 'pen', from[0], from[1])
   for (let i = 1; i <= 20; i++) {
     if (i === 10 && during) await during()
-    await fire(page, 'pointermove', 1, 'pen', from[0] + ((to[0] - from[0]) * i) / 20, from[1] + ((to[1] - from[1]) * i) / 20)
+    await fire(
+      page,
+      'pointermove',
+      1,
+      'pen',
+      from[0] + ((to[0] - from[0]) * i) / 20,
+      from[1] + ((to[1] - from[1]) * i) / 20,
+    )
   }
   await fire(page, 'pointerup', 1, 'pen', to[0], to[1])
 }

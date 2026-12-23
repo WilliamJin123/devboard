@@ -48,9 +48,7 @@ export function Colors({ api }: { api: ExcalidrawImperativeAPI | null }) {
       const s = api.getAppState()
       const id = Object.keys(s.selectedElementIds)[0]
       const next = read(s, id ? api.getSceneElements().find(e => e.id === id) : undefined)
-      setNow(prev =>
-        prev.stroke === next.stroke && prev.background === next.background ? prev : next,
-      )
+      setNow(prev => (prev.stroke === next.stroke && prev.background === next.background ? prev : next))
     }
     sync()
     return api.onChange(sync)

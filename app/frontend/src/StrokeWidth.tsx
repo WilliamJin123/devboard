@@ -14,7 +14,10 @@ const MIN = 0.25,
 
 export function StrokeWidth({ api, open, close }: { api: ExcalidrawImperativeAPI; open: boolean; close: () => void }) {
   const c = useCanvas(api)
-  const slot = useSlots(':is(.selected-shape-actions, .App-mobile-menu) fieldset:has(input[name="stroke-width"])', 'sw-slot')[0]
+  const slot = useSlots(
+    ':is(.selected-shape-actions, .App-mobile-menu) fieldset:has(input[name="stroke-width"])',
+    'sw-slot',
+  )[0]
   const picked = !!c?.picked
   const styled = picked || !['selection', 'lasso', 'hand', 'eraser', 'laser'].includes(c?.tool ?? 'hand')
 
@@ -56,13 +59,28 @@ export function StrokeWidth({ api, open, close }: { api: ExcalidrawImperativeAPI
     <div className="sw-row">
       <div className="sw-presets">
         {presets.map((w, i) => (
-          <button key={w} type="button" aria-pressed={c.width === w} onClick={() => apply(w)} title={`${WORDS[i]} (${w})`} aria-label={WORDS[i]}>
+          <button
+            key={w}
+            type="button"
+            aria-pressed={c.width === w}
+            onClick={() => apply(w)}
+            title={`${WORDS[i]} (${w})`}
+            aria-label={WORDS[i]}
+          >
             <span className="sw-line" style={{ height: Math.max(1, w * 1.5) }} />
           </button>
         ))}
       </div>
       <div className="sw-custom">
-        <input type="range" min={MIN} max={MAX} step={0.25} value={c.width} onChange={e => apply(Number(e.target.value))} aria-label="Stroke width" />
+        <input
+          type="range"
+          min={MIN}
+          max={MAX}
+          step={0.25}
+          value={c.width}
+          onChange={e => apply(Number(e.target.value))}
+          aria-label="Stroke width"
+        />
         <span className="sw-val">{c.width}</span>
       </div>
     </div>,

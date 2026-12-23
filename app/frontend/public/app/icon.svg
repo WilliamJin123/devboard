@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#6a5a93"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><title>Devboard</title><rect width="512" height="512" rx="112" fill="#6a5a93"/>
   <path d="M150 118 q0 -22 22 -22 H300 L372 168 V394 q0 22 -22 22 H172 q-22 0 -22 -22 Z" fill="#fdfcff"/>
   <path d="M300 96 V146 q0 22 22 22 H372 Z" fill="#cfc6e4"/>
   <path d="M192 318 c22 -62 48 -74 62 -42 s26 40 44 8 26 -34 38 -20" fill="none" stroke="#1e1a2b" stroke-width="19" stroke-linecap="round" stroke-linejoin="round"/></svg>

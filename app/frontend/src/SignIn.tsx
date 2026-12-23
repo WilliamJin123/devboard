@@ -42,15 +42,33 @@ export function SignIn({ done, first }: { done: () => void; first: boolean }) {
     >
       <div>
         <h2>{joining ? `Set up this ${DEVICE}` : 'Sign in to sync'}</h2>
-        <p>{joining ? 'You do this once. After that it is Face ID, about once a year.' : first ? 'Your pages are on the Mac.' : `Your edits stay on this ${DEVICE} until then.`}</p>
+        <p>
+          {joining
+            ? 'You do this once. After that it is Face ID, about once a year.'
+            : first
+              ? 'Your pages are on the Mac.'
+              : `Your edits stay on this ${DEVICE} until then.`}
+        </p>
       </div>
       {joining && !codeInLink() && (
         <label>
           Code from <code>draw invite</code> on the Mac
-          <input value={code} onChange={e => setCode(e.target.value)} autoComplete="one-time-code" autoCapitalize="characters" autoCorrect="off" spellCheck={false} enterKeyHint="go" />
+          <input
+            value={code}
+            onChange={e => setCode(e.target.value)}
+            autoComplete="one-time-code"
+            autoCapitalize="characters"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="go"
+          />
         </label>
       )}
-      {why && <p className="why" role="alert">{why}</p>}
+      {why && (
+        <p className="why" role="alert">
+          {why}
+        </p>
+      )}
       <div className="sign-in-row">
         <button type="submit" className="btn" disabled={busy || (joining && code.replace(/\W/g, '').length < 11)}>
           <ScanFace size={19} /> {busy ? 'Waiting…' : joining ? 'Set up Face ID' : 'Use Face ID'}

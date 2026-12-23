@@ -57,6 +57,10 @@ export const turnMachine = setup({
       always: { guard: 'bothDone', target: 'clearing' },
     },
     returning: { meta: { motion: 'spring back' }, entry: 'back', on: { SETTLED: 'rest', TOUCHED: 'rest' } },
-    clearing: { meta: { motion: 'fade 110 ms: the sheets sharpen into the page' }, entry: 'fade', on: { SETTLED: 'rest', TOUCHED: 'rest' } },
+    clearing: {
+      meta: { motion: 'fade 110 ms: the sheets sharpen into the page' },
+      entry: 'fade',
+      on: { SETTLED: 'rest', TOUCHED: 'rest' },
+    },
   },
 })

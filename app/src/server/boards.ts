@@ -53,7 +53,7 @@ interface Meta {
 export const PAGE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 // A name is one folder name: letters and digits of any script, emoji, and everyday punctuation.
 const NAME =
-  /^[\p{L}\p{N}\p{Extended_Pictographic}][\p{L}\p{M}\p{N}\p{Extended_Pictographic}\u200d\ufe0f _\-'’&(),.+!?#@=]{0,47}$/u
+  /^[\p{L}\p{N}\p{Extended_Pictographic}][\u200d\ufe0f\p{L}\p{M}\p{N}\p{Extended_Pictographic} _\-'’&(),.+!?#@=]{0,47}$/u
 export const pageName = (v: unknown): string | null => {
   const name = String(v ?? '')
     .normalize('NFC')

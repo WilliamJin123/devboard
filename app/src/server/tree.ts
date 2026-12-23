@@ -64,7 +64,7 @@ export type Op = { op: string; id: string } & (
 export type OpResult = { op: string; ok: true } | { op: string; ok: false; error: string }
 
 class Refused extends Error {}
-const refuse = (why: string): never => {
+function refuse(why: string): never {
   throw new Refused(why)
 }
 
@@ -169,7 +169,7 @@ function run(op: Op): void {
   }
   if (!node) {
     if (op.do === 'delete') return // gone already
-    return refuse('that page is gone')
+    refuse('that page is gone')
   }
   switch (op.do) {
     case 'rename': {

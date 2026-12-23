@@ -25,7 +25,15 @@ export type PageNode = {
   thumb: number
 }
 type Action =
-  | { do: 'create'; kind: PageNode['kind']; name: string; parent: string | null; order: string; paper?: Paper; cover?: Cover }
+  | {
+      do: 'create'
+      kind: PageNode['kind']
+      name: string
+      parent: string | null
+      order: string
+      paper?: Paper
+      cover?: Cover
+    }
   | { do: 'rename'; name: string }
   | { do: 'move'; parent: string | null; order: string }
   | { do: 'star'; on: boolean }
@@ -120,7 +128,8 @@ export const usePages = (): Tree => useSyncExternalStore(subscribe, tree)
 export const inside = (t: Tree, n: PageNode): PageNode[] =>
   childrenOf(t.nodes, n.id).flatMap(c => (c.kind === 'page' ? [c] : inside(t, c)))
 /** The notebook's cloth: its own choice, or one its id always gives. */
-export const coverOf = (n: PageNode): Cover => n.cover ?? COVERS[Number.parseInt(n.id.slice(0, 4), 16) % COVERS.length] ?? 'plum'
+export const coverOf = (n: PageNode): Cover =>
+  n.cover ?? COVERS[Number.parseInt(n.id.slice(0, 4), 16) % COVERS.length] ?? 'plum'
 
 /** The pages beside this one, in order: its notebook. */
 export const notebookOf = (t: Tree, id: string | null): PageNode[] => {

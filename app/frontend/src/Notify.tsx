@@ -122,10 +122,21 @@ export function Notify({ api, flush }: { api: ExcalidrawImperativeAPI | null; fl
   // The marked box follows the canvas when it pans or zooms (onChange re-renders).
   const shown = api && area && !marking ? toScreen(api, area) : null
 
-  const looksAt = area ? 'The marked area' : picked ? `${picked} selected ${picked === 1 ? 'shape' : 'shapes'}` : 'The whole page'
+  const looksAt = area
+    ? 'The marked area'
+    : picked
+      ? `${picked} selected ${picked === 1 ? 'shape' : 'shapes'}`
+      : 'The whole page'
   const row = (watch: string, name: string, about: string) => (
     // biome-ignore lint/a11y/useSemanticElements: a styled row; an <input type=radio> would be a restyle
-    <button key={watch || 'all'} type="button" role="radio" aria-checked={to === watch} className="menu-row pick" onClick={() => setTo(watch)}>
+    <button
+      key={watch || 'all'}
+      type="button"
+      role="radio"
+      aria-checked={to === watch}
+      className="menu-row pick"
+      onClick={() => setTo(watch)}
+    >
       <span>
         {name}
         <small>{about}</small>
@@ -168,9 +179,21 @@ export function Notify({ api, flush }: { api: ExcalidrawImperativeAPI | null; fl
           <Popover.Positioner className="over" align="end" sideOffset={8} collisionPadding={12}>
             <Popover.Popup className="menu pane" initialFocus={false} aria-label="Send to Claude">
               <div className="field">
-                <textarea value={text} onChange={e => setText(e.target.value)} placeholder="Ask Claude about this page" rows={3} aria-label="Message to Claude" />
+                <textarea
+                  value={text}
+                  onChange={e => setText(e.target.value)}
+                  placeholder="Ask Claude about this page"
+                  rows={3}
+                  aria-label="Message to Claude"
+                />
                 {canDictate && (
-                  <button type="button" className="mic" onClick={mic.toggle} aria-pressed={mic.listening} aria-label={mic.listening ? 'Stop listening' : 'Speak'}>
+                  <button
+                    type="button"
+                    className="mic"
+                    onClick={mic.toggle}
+                    aria-pressed={mic.listening}
+                    aria-label={mic.listening ? 'Stop listening' : 'Speak'}
+                  >
                     <Mic size={18} />
                   </button>
                 )}
@@ -195,8 +218,14 @@ export function Notify({ api, flush }: { api: ExcalidrawImperativeAPI | null; fl
                 )}
               </div>
               <div className="picks" role="radiogroup" aria-label="Send to">
-                {row('', 'All sessions', listening ? `${listening} listening` : 'None is listening. The note waits for one.')}
-                {sessions.filter(x => x.listening).map(x => row(x.watch, x.name, [x.folder, x.status === 'busy' && 'busy'].filter(Boolean).join(', ')))}
+                {row(
+                  '',
+                  'All sessions',
+                  listening ? `${listening} listening` : 'None is listening. The note waits for one.',
+                )}
+                {sessions
+                  .filter(x => x.listening)
+                  .map(x => row(x.watch, x.name, [x.folder, x.status === 'busy' && 'busy'].filter(Boolean).join(', ')))}
                 {others.map(w => row(w, `@${w}`, 'watcher'))}
               </div>
               {canEnter && (

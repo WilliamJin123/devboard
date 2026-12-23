@@ -15,8 +15,16 @@ import {
 import { isMainModule } from './core/entry.js'
 import { removePidFile, writePidFile } from './core/pidfile.js'
 import logger from './logger.js'
-import { admitAtDoor, admitLocal, DOOR_HOST, DOOR_PORT, makeDoor, makeLocalFront, whenSignedOut } from './server/door.js'
 import { closeStores, currentNode, findNode, PROJECTS_DIR, storeOf } from './server/boards.js'
+import {
+  admitAtDoor,
+  admitLocal,
+  DOOR_HOST,
+  DOOR_PORT,
+  makeDoor,
+  makeLocalFront,
+  whenSignedOut,
+} from './server/door.js'
 import { mountElements } from './server/elements.js'
 import { mountExport } from './server/export.js'
 import { mountFiles } from './server/files.js'
@@ -52,12 +60,18 @@ app.use(express.static(path.join(__dirname, '../dist/frontend')))
 app.use('/assets/fonts', express.static(path.join(__dirname, '../node_modules/@excalidraw/excalidraw/dist/prod/fonts')))
 
 const forGood = { immutable: true, maxAge: '365d', index: false }
-app.use('/fonts', express.static(path.join(__dirname, '../node_modules/@excalidraw/excalidraw/dist/prod/fonts'), forGood))
+app.use(
+  '/fonts',
+  express.static(path.join(__dirname, '../node_modules/@excalidraw/excalidraw/dist/prod/fonts'), forGood),
+)
 // The icon pack (library/), for the Icons panel and `#addLibrary=`
 app.get('/lib/:pack([a-z0-9-]+).excalidrawlib', (req: Request, res: Response) => {
-  res.set('Cache-Control', 'no-cache').type('json').sendFile(path.join(__dirname, '../../library', `${req.params.pack}.excalidrawlib`), err => {
-    if (err && !res.headersSent) res.status(404).end()
-  })
+  res
+    .set('Cache-Control', 'no-cache')
+    .type('json')
+    .sendFile(path.join(__dirname, '../../library', `${req.params.pack}.excalidrawlib`), err => {
+      if (err && !res.headersSent) res.status(404).end()
+    })
 })
 
 attachWebSockets(server, admitLocal)
@@ -82,11 +96,15 @@ app.use('/api', (req: Request, res: Response, next: NextFunction) => {
     /* a plain name with a % in it */
   }
   const by = isTab(req) ? 'tab' : 'agent'
-  const found = name ? (findNode(name) ?? (by === 'tab' && PUSH.test(`${req.method} ${req.path}`) ? reviveFromTrash(name) : null)) : currentNode()
+  const found = name
+    ? (findNode(name) ?? (by === 'tab' && PUSH.test(`${req.method} ${req.path}`) ? reviveFromTrash(name) : null))
+    : currentNode()
   if (found?.kind !== 'page') {
     res.status(404).json({
       success: false,
-      error: found ? `"${name}" is a notebook; name a page in it` : `no board "${name}". Make it: draw project open "${name}"`,
+      error: found
+        ? `"${name}" is a notebook; name a page in it`
+        : `no board "${name}". Make it: draw project open "${name}"`,
       code: 'no_board',
     })
     return

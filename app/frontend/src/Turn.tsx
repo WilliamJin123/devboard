@@ -10,8 +10,8 @@ import { createActor } from 'xstate'
 import { useBoard } from './board'
 import { thumbOf } from './device'
 import { Plus } from './icons'
-import { notebookOf, tree } from './pages'
 import { paperVars } from './Paper'
+import { notebookOf, tree } from './pages'
 import { withoutScratch } from './Scratch'
 import { readReplica } from './store'
 import { EDGE_PX, FLICK, TURN_MS } from './tune'
@@ -63,6 +63,7 @@ export function Turn(props: {
   const speed = useRef(0) // px per ms, at release
   const playing = useRef<{ stop: () => void } | null>(null)
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: one actor for the life of the canvas; it reads the rest through refs
   const [actor, move] = useMemo(() => {
     const width = () => box.current?.clientWidth ?? 1
     let dir: Dir = 1
@@ -95,7 +96,8 @@ export function Turn(props: {
     }
     const sheetFor = (el: HTMLDivElement | null, page: string | null, view: ReturnType<typeof viewFor>) => {
       if (!el) return
-      const paper = (page && tree().byId.get(page)?.paper) || tree().byId.get(latest.current.shown ?? '')?.paper || 'plain'
+      const paper =
+        (page && tree().byId.get(page)?.paper) || tree().byId.get(latest.current.shown ?? '')?.paper || 'plain'
       el.className = `turn-sheet paper ${paper}`
       for (const [k, v] of Object.entries(paperVars(view))) el.style.setProperty(k, v)
     }
@@ -182,7 +184,6 @@ export function Turn(props: {
       }),
     )
     return [actor, put] as const
-    // biome-ignore lint/correctness/useExhaustiveDependencies: one actor for the life of the canvas; it reads the rest through refs
   }, [api])
 
   useEffect(() => {
@@ -247,7 +248,9 @@ export function Turn(props: {
       const flick = -dir * v
       // a new page takes a longer pull: a slip must not make one
       const isNew = actor.getSnapshot().context.coming.kind === 'new'
-      const commit = u.type === 'pointerup' && (isNew ? far > w * 0.25 && flick > -FLICK : flick > FLICK || (far > w / 2 && flick > -FLICK))
+      const commit =
+        u.type === 'pointerup' &&
+        (isNew ? far > w * 0.25 && flick > -FLICK : flick > FLICK || (far > w / 2 && flick > -FLICK))
       actor.send({ type: 'LET_GO', commit })
     }
     const stop = () => {
@@ -285,7 +288,11 @@ export function Turn(props: {
     }
     const key = (e: KeyboardEvent) => {
       if (!e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return
-      if (e.target instanceof HTMLElement && e.target.closest('input, textarea, [contenteditable="true"], [role="dialog"]')) return
+      if (
+        e.target instanceof HTMLElement &&
+        e.target.closest('input, textarea, [contenteditable="true"], [role="dialog"]')
+      )
+        return
       e.preventDefault()
       e.stopImmediatePropagation()
       turn(e.key === 'ArrowRight' ? 1 : -1)

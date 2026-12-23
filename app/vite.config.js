@@ -29,8 +29,14 @@ const whiteExport = () => {
     transform(code, id) {
       if (!id.includes('@excalidraw/excalidraw')) return null
       const out = code
-        .replace(/viewBackgroundColor:(\w+)\?(\w+):null/g, 'viewBackgroundColor:$1?($2==="transparent"?"#ffffff":$2):null')
-        .replace(/(setAttribute\("height",`\$\{\w+\}`\),\w+\.setAttribute\("fill",)(\w+)\)/g, '$1$2==="transparent"?"#ffffff":$2)')
+        .replace(
+          /viewBackgroundColor:(\w+)\?(\w+):null/g,
+          'viewBackgroundColor:$1?($2==="transparent"?"#ffffff":$2):null',
+        )
+        .replace(
+          /(setAttribute\("height",`\$\{\w+\}`\),\w+\.setAttribute\("fill",)(\w+)\)/g,
+          '$1$2==="transparent"?"#ffffff":$2)',
+        )
       if (out === code) return null
       done = true
       return { code: out, map: null }
@@ -51,7 +57,11 @@ const ownFonts = () => ({
     for (const family of readdirSync(FONTS))
       if (family !== 'Xiaolai')
         for (const file of readdirSync(join(FONTS, family)))
-          this.emitFile({ type: 'asset', fileName: `fonts/${family}/${file}`, source: readFileSync(join(FONTS, family, file)) })
+          this.emitFile({
+            type: 'asset',
+            fileName: `fonts/${family}/${file}`,
+            source: readFileSync(join(FONTS, family, file)),
+          })
   },
 })
 

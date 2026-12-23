@@ -22,7 +22,12 @@ const freePort = () =>
 export async function startRig(pages = ['main'], { copyOf, port: fixed, door = false } = {}) {
   const root = fs.mkdtempSync(path.join(tmpdir(), 'devboard-offline-'))
   const projects = path.join(root, 'projects')
-  if (copyOf) fs.cpSync(copyOf, projects, { recursive: true, preserveTimestamps: true, filter: f => !/^\.git$|lock/.test(path.basename(f)) })
+  if (copyOf)
+    fs.cpSync(copyOf, projects, {
+      recursive: true,
+      preserveTimestamps: true,
+      filter: f => !/^\.git$|lock/.test(path.basename(f)),
+    })
   fs.mkdirSync(path.join(projects, pages[0]), { recursive: true })
   fs.writeFileSync(path.join(root, 'current'), pages[0])
   const port = fixed ?? (await freePort())
@@ -35,12 +40,25 @@ export async function startRig(pages = ['main'], { copyOf, port: fixed, door = f
       LOG_LEVEL: 'error',
       EXCALIDRAW_PROJECTS_DIR: projects,
       EXCALIDRAW_CURRENT_FILE: path.join(root, 'current'),
-      ...(door ? { DEVBOARD_HOST: 'localhost', DEVBOARD_ORIGIN: `http://localhost:${doorPort}`, DEVBOARD_DOOR_PORT: String(doorPort) } : {}),
+      ...(door
+        ? {
+            DEVBOARD_HOST: 'localhost',
+            DEVBOARD_ORIGIN: `http://localhost:${doorPort}`,
+            DEVBOARD_DOOR_PORT: String(doorPort),
+          }
+        : {}),
     },
     stdio: 'inherit',
   })
   const direct = `http://127.0.0.1:${port}`
-  for (let i = 0; !(await fetch(`${direct}/health`).then(r => r.ok, () => false)); i++) {
+  for (
+    let i = 0;
+    !(await fetch(`${direct}/health`).then(
+      r => r.ok,
+      () => false,
+    ));
+    i++
+  ) {
     if (i > 300 || child.exitCode !== null) throw new Error('rig: the server did not start')
     await wait(100)
   }
@@ -65,7 +83,11 @@ export async function startRig(pages = ['main'], { copyOf, port: fixed, door = f
     link = to
     if (to === 'cut') for (const s of open) s.destroy()
     // stalled: live sockets stay open and go quiet
-    if (to === 'stall') for (const s of open) (s.unpipe(), s.pause())
+    if (to === 'stall')
+      for (const s of open) {
+        s.unpipe()
+        s.pause()
+      }
     if (to === 'up') for (const s of open) s.destroy() // what a woken Mac's peers see
   }
 
@@ -87,9 +109,25 @@ export async function startRig(pages = ['main'], { copyOf, port: fixed, door = f
     const [book, name] = p.includes('/') ? p.split('/') : [null, p]
     if (book && !books.has(book)) {
       books.set(book, uuid())
-      ops.push({ op: uuid(), id: books.get(book), do: 'create', kind: 'notebook', name: book, parent: null, order: `a${5 + books.size}` })
+      ops.push({
+        op: uuid(),
+        id: books.get(book),
+        do: 'create',
+        kind: 'notebook',
+        name: book,
+        parent: null,
+        order: `a${5 + books.size}`,
+      })
     }
-    ops.push({ op: uuid(), id: uuid(), do: 'create', kind: 'page', name, parent: books.get(book) ?? null, order: `a${1 + i}` })
+    ops.push({
+      op: uuid(),
+      id: uuid(),
+      do: 'create',
+      kind: 'page',
+      name,
+      parent: books.get(book) ?? null,
+      order: `a${1 + i}`,
+    })
   })
   if (ops.length) {
     const made = await call('/api/tree/ops', { method: 'POST', body: { ops } })

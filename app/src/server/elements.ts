@@ -21,7 +21,7 @@ import { boardName, PROJECTS_DIR, treeFile } from './boards.js'
 import { asStored, dependents, follow, freshNonce } from './follow.js'
 import { fail, mutationErrorStatus } from './reply.js'
 import { scratchBlock, scratchKept, visibleTo } from './scratch.js'
-import { broadcast, viewers } from './ws.js'
+import { broadcast } from './ws.js'
 
 function normalizeLineBreakMarkup(text: string): string {
   return text.replace(/<\s*b\s*r\s*\/?\s*>/gi, '\n').replace(/\n{3,}/g, '\n\n')

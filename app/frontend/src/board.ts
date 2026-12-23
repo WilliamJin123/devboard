@@ -2,7 +2,19 @@
 import { createContext, useContext } from 'react'
 import { keepThumb, markWaiting, syncDevice, thumbOf } from './device'
 import { freeName } from './names'
-import { act, COVERS, type Cover, childrenOf, coverOf, notebookOf, orderAfter, type PageNode, type Paper, tree, undoDelete } from './pages'
+import {
+  act,
+  COVERS,
+  type Cover,
+  childrenOf,
+  coverOf,
+  notebookOf,
+  orderAfter,
+  type PageNode,
+  type Paper,
+  tree,
+  undoDelete,
+} from './pages'
 import { readReplica, writeReplica } from './store'
 import { say } from './toast'
 
@@ -48,14 +60,22 @@ export function removeNode(board: Board, n: PageNode): void {
 export function moveNode(n: PageNode, parent: string | null): void {
   if (n.parent === parent || (parent && holds(n.id, parent))) return
   const from = { parent: n.parent, order: n.order }
-  act(n.id, { do: 'move', parent, order: orderAfter(childrenOf(tree().nodes, parent), childrenOf(tree().nodes, parent).at(-1)) })
+  act(n.id, {
+    do: 'move',
+    parent,
+    order: orderAfter(childrenOf(tree().nodes, parent), childrenOf(tree().nodes, parent).at(-1)),
+  })
   const to = parent ? tree().byId.get(parent)?.name : 'your library'
   say(`Moved to ${to}`, { Undo: () => act(n.id, { do: 'move', ...from }) })
 }
 
 /** Put a page after another in the same notebook (null: first). */
 export const placeNode = (n: PageNode, after: PageNode | null): void =>
-  act(n.id, { do: 'move', parent: n.parent, order: orderAfter(childrenOf(tree().nodes, n.parent), after ?? undefined, n.id) })
+  act(n.id, {
+    do: 'move',
+    parent: n.parent,
+    order: orderAfter(childrenOf(tree().nodes, n.parent), after ?? undefined, n.id),
+  })
 
 export async function duplicatePage(n: PageNode): Promise<string | null> {
   const copy = await readReplica(n.id)
@@ -69,7 +89,14 @@ export async function duplicatePage(n: PageNode): Promise<string | null> {
   const thumb = await thumbOf(n.id)
   if (thumb) await keepThumb(id, thumb.blob)
   markWaiting(id, copy.elements.length > 0)
-  act(id, { do: 'create', kind: 'page', name: `${n.name.slice(0, 42)} copy`, parent: n.parent, order: orderAfter(beside, n), paper: n.paper })
+  act(id, {
+    do: 'create',
+    kind: 'page',
+    name: `${n.name.slice(0, 42)} copy`,
+    parent: n.parent,
+    order: orderAfter(beside, n),
+    paper: n.paper,
+  })
   void syncDevice()
   return id
 }
@@ -77,7 +104,10 @@ export async function duplicatePage(n: PageNode): Promise<string | null> {
 export function newNotebook(parent: string | null): string {
   const id = crypto.randomUUID()
   const beside = childrenOf(tree().nodes, parent)
-  const name = freeName('Notebook', beside.map(n => n.name))
+  const name = freeName(
+    'Notebook',
+    beside.map(n => n.name),
+  )
   // the cloth its neighbours use least, so two side by side never look the same
   const worn = beside.filter(n => n.kind === 'notebook').map(coverOf)
   const uses = (c: Cover) => worn.filter(w => w === c).length

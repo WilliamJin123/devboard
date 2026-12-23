@@ -12,7 +12,13 @@ const libraryItems = Object.keys(SHAPES).map(name => ({
   status: 'published',
   created: 1,
   name: name[0].toUpperCase() + name.slice(1),
-  elements: drawShape(name, { id: name, type: 'rectangle', x: 0, y: 0 }).map((e, i) => ({ ...e, seed: i + 1, version: 1, versionNonce: i + 1, isDeleted: false })),
+  elements: drawShape(name, { id: name, type: 'rectangle', x: 0, y: 0 }).map((e, i) => ({
+    ...e,
+    seed: i + 1,
+    version: 1,
+    versionNonce: i + 1,
+    isDeleted: false,
+  })),
 }))
 fs.writeFileSync(out, JSON.stringify({ type: 'excalidrawlib', version: 2, source: 'devboard', libraryItems }))
 console.log(`${libraryItems.length} shapes -> ${out}`)

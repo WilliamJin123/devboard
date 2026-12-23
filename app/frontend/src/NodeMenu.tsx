@@ -3,10 +3,23 @@ import { Menu } from '@base-ui/react/menu'
 import type { ReactElement } from 'react'
 import { BookIcon, CoverPicks } from './Book'
 import { duplicatePage, moveNode, newNotebook, removeNode, setCover, setPaper, useBoard } from './board'
-import { ChevronRight, Copy, Eraser, History, ImageDown, Library, NotebookMove, NotebookPlus, Pencil, Search, Star, Trash } from './icons'
+import {
+  ChevronRight,
+  Copy,
+  Eraser,
+  History,
+  ImageDown,
+  Library,
+  NotebookMove,
+  NotebookPlus,
+  Pencil,
+  Search,
+  Star,
+  Trash,
+} from './icons'
 import { startNaming } from './naming'
-import { act, childrenOf, coverOf, type PageNode, usePages } from './pages'
 import { PaperPicks } from './Paper'
+import { act, childrenOf, coverOf, type PageNode, usePages } from './pages'
 
 const inLibrary = (place: string) => place === 'library' || place === 'recent'
 
@@ -29,7 +42,13 @@ export function NodeMenu(props: {
       <Menu.Trigger render={props.trigger} />
       <Menu.Portal>
         {/* beside a book, so its cover shows each colour as it is picked */}
-        <Menu.Positioner className="over" side={page ? 'bottom' : 'right'} sideOffset={6} align={page ? (props.align ?? 'end') : 'end'} collisionPadding={10}>
+        <Menu.Positioner
+          className="over"
+          side={page ? 'bottom' : 'right'}
+          sideOffset={6}
+          align={page ? (props.align ?? 'end') : 'end'}
+          collisionPadding={10}
+        >
           {/* a tile under the menu must not hear its taps */}
           <Menu.Popup className="menu" onClick={e => e.stopPropagation()} finalFocus={false}>
             {page ? (

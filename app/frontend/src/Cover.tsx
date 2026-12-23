@@ -9,7 +9,13 @@ export function Cover({ page, showing }: { page: string | null; showing: Showing
   return (
     <div className={`cover ${showing === 'page' ? '' : 'on'}`} role="status" aria-hidden={showing === 'page'}>
       <div className="cover-card">
-        {away && node ? <Thumb page={node} /> : <svg className="cover-pen" viewBox="0 0 72 32" aria-hidden="true"><path d="M4 24c8-14 16-18 22-10s10 12 18 2 14-10 24-6" pathLength={100} /></svg>}
+        {away && node ? (
+          <Thumb page={node} />
+        ) : (
+          <svg className="cover-pen" viewBox="0 0 72 32" aria-hidden="true">
+            <path d="M4 24c8-14 16-18 22-10s10 12 18 2 14-10 24-6" pathLength={100} />
+          </svg>
+        )}
         <span>
           {away ? (
             <>

@@ -11,7 +11,12 @@ import {
   useSensor,
   useSensors,
 } from '@dnd-kit/core'
-import { horizontalListSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable'
+import {
+  horizontalListSortingStrategy,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+} from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { type RefObject, useEffect, useRef, useState } from 'react'
 import { placeNode, useBoard } from './board'
@@ -128,7 +133,13 @@ function Strip(props: { pages: PageNode[]; here: string | null; close: () => voi
   )
 }
 
-function StripTile(props: { page: PageNode; n: number; here: boolean; open: () => void; history: (p: PageNode) => void }) {
+function StripTile(props: {
+  page: PageNode
+  n: number
+  here: boolean
+  open: () => void
+  history: (p: PageNode) => void
+}) {
   const { page } = props
   const { touched } = useDevice()
   const s = useSortable({ id: page.id })
@@ -140,7 +151,13 @@ function StripTile(props: { page: PageNode; n: number; here: boolean; open: () =
       aria-current={props.here ? 'page' : undefined}
       style={{ transform: CSS.Translate.toString(s.transform), transition: s.transition }}
     >
-      <button type="button" className="strip-open" onClick={props.open} aria-label={`Page ${props.n}: ${page.name}`} {...s.listeners}>
+      <button
+        type="button"
+        className="strip-open"
+        onClick={props.open}
+        aria-label={`Page ${props.n}: ${page.name}`}
+        {...s.listeners}
+      >
         <Thumb page={page} />
       </button>
       {naming ? (

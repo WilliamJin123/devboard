@@ -41,7 +41,17 @@ const SHAPES = [
 ] as const
 type Shape = (typeof SHAPES)[number][0]
 const isShape = (t: string): t is Shape => SHAPES.some(([s]) => s === t)
-const DRAWN = new Set<string>(['rectangle', 'ellipse', 'diamond', 'line', 'arrow', 'text', 'frame', 'embeddable', 'image'])
+const DRAWN = new Set<string>([
+  'rectangle',
+  'ellipse',
+  'diamond',
+  'line',
+  'arrow',
+  'text',
+  'frame',
+  'embeddable',
+  'image',
+])
 const COLOR_WORDS: Record<string, string> = {
   '#1e1e1e': 'Black',
   '#e03131': 'Red',
@@ -72,7 +82,8 @@ function useBackToPen(api: ExcalidrawImperativeAPI) {
       if (!owed || s.newElement || s.multiElement || s.editingTextElement || s.selectedElementsAreBeingDragged) return
       owed = false
       setTimeout(() => {
-        if (api.getAppState().activeTool.type === 'selection' && !api.getAppState().editingTextElement) takeUp(api, 'pen')
+        if (api.getAppState().activeTool.type === 'selection' && !api.getAppState().editingTextElement)
+          takeUp(api, 'pen')
       }, 0)
     })
   }, [api])
@@ -131,16 +142,44 @@ export function Tools(props: {
 
   return (
     <div className="bar-group tools" role="toolbar" aria-label="Tools">
-      <button type="button" className="bar-btn" aria-label="Select" aria-pressed={!!is('selection')} title="Select  V" onClick={() => pick('selection')}>
+      <button
+        type="button"
+        className="bar-btn"
+        aria-label="Select"
+        aria-pressed={!!is('selection')}
+        title="Select  V"
+        onClick={() => pick('selection')}
+      >
         <Pointer size={20} />
       </button>
-      <button type="button" className="bar-btn" aria-label="Pen" aria-pressed={!!is('freedraw') && penNow() === 'pen'} title="Pen  P" onClick={() => pen('pen')}>
+      <button
+        type="button"
+        className="bar-btn"
+        aria-label="Pen"
+        aria-pressed={!!is('freedraw') && penNow() === 'pen'}
+        title="Pen  P"
+        onClick={() => pen('pen')}
+      >
         <PenIcon size={20} />
       </button>
-      <button type="button" className="bar-btn" aria-label="Highlighter" aria-pressed={!!is('freedraw') && penNow() === 'marker'} title="Highlighter" onClick={() => pen('marker')}>
+      <button
+        type="button"
+        className="bar-btn"
+        aria-label="Highlighter"
+        aria-pressed={!!is('freedraw') && penNow() === 'marker'}
+        title="Highlighter"
+        onClick={() => pen('marker')}
+      >
         <Highlighter size={20} />
       </button>
-      <button type="button" className="bar-btn" aria-label="Eraser" aria-pressed={!!is('eraser')} title="Eraser  E" onClick={() => pick('eraser')}>
+      <button
+        type="button"
+        className="bar-btn"
+        aria-label="Eraser"
+        aria-pressed={!!is('eraser')}
+        title="Eraser  E"
+        onClick={() => pick('eraser')}
+      >
         <Eraser size={20} />
       </button>
       <hr />
@@ -177,14 +216,34 @@ export function Tools(props: {
           </Popover.Positioner>
         </Popover.Portal>
       </Popover.Root>
-      <button type="button" className="bar-btn" aria-label="Arrow" aria-pressed={!!is('arrow')} title="Arrow  A" onClick={() => pick('arrow')}>
+      <button
+        type="button"
+        className="bar-btn"
+        aria-label="Arrow"
+        aria-pressed={!!is('arrow')}
+        title="Arrow  A"
+        onClick={() => pick('arrow')}
+      >
         <Arrow size={20} />
       </button>
-      <button type="button" className="bar-btn" aria-label="Text" aria-pressed={!!is('text')} title="Text  T" onClick={() => pick('text')}>
+      <button
+        type="button"
+        className="bar-btn"
+        aria-label="Text"
+        aria-pressed={!!is('text')}
+        title="Text  T"
+        onClick={() => pick('text')}
+      >
         <Type size={20} />
       </button>
       <Menu.Root modal={false}>
-        <Menu.Trigger ref={props.plus} className="bar-btn" aria-label="Add" aria-pressed={['image', 'frame', 'embeddable'].includes(tool)} title="Add">
+        <Menu.Trigger
+          ref={props.plus}
+          className="bar-btn"
+          aria-label="Add"
+          aria-pressed={['image', 'frame', 'embeddable'].includes(tool)}
+          title="Add"
+        >
           <Plus size={21} />
         </Menu.Trigger>
         <Menu.Portal>
@@ -250,7 +309,12 @@ export function Tools(props: {
         }}
       >
         <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
-          <path d="M4 17c3-9 6.500-9.500 9-4s6 4.500 9-4" stroke={c.color} strokeOpacity={c.opacity / 100} strokeWidth={Math.min(9, 1.4 + c.width * 1.1)} />
+          <path
+            d="M4 17c3-9 6.500-9.500 9-4s6 4.500 9-4"
+            stroke={c.color}
+            strokeOpacity={c.opacity / 100}
+            strokeWidth={Math.min(9, 1.4 + c.width * 1.1)}
+          />
         </svg>
       </button>
     </div>

@@ -85,12 +85,17 @@ export type Pushed = {
 export async function pushElements(page: string, sent: readonly ExcalidrawElement[], known?: Set<string>) {
   const used = new Set(sent.flatMap(el => (el.type === 'image' && !el.isDeleted && el.fileId ? [el.fileId] : [])))
   if (used.size) {
-    const there = known ?? new Set((await fetchJson<{ ids: string[] }>('/api/files?only=ids', { headers: on(page) })).ids)
+    const there =
+      known ?? new Set((await fetchJson<{ ids: string[] }>('/api/files?only=ids', { headers: on(page) })).ids)
     for (const id of used) {
       if (there.has(id)) continue
       const f = await readFile(id)
       if (!f) continue
-      const up = await post('/api/files', { files: [{ id, dataURL: f.dataURL, mimeType: f.mimeType, created: f.created }] }, on(page))
+      const up = await post(
+        '/api/files',
+        { files: [{ id, dataURL: f.dataURL, mimeType: f.mimeType, created: f.created }] },
+        on(page),
+      )
       if (!up.ok) throw new Error(`Image upload failed: HTTP ${up.status}`)
       there.add(id)
     }
@@ -158,7 +163,8 @@ async function pullCopy(n: PageNode): Promise<void> {
   for (const el of next.elements)
     if (el.type === 'image' && el.fileId && wanted.has(el.fileId) && !(await readFile(el.fileId)))
       await fetchFile(el.fileId, n.id)
-  if (changed.size && copy) await thumbFromCopy(n.id, next.elements).catch(() => {}) // the page changed: so does its picture
+  // the page changed, or an agent made it and no device has drawn it yet: a new picture
+  if (changed.size && (copy || !n.thumb)) await thumbFromCopy(n.id, next.elements).catch(() => {})
 }
 
 // Thumbnails: kept as {v, blob}; v is the Mac's file time, or 0 for one drawn here that has yet to go up.
@@ -210,7 +216,18 @@ async function adoptOldCopies(): Promise<void> {
         const id = crypto.randomUUID()
         await writeReplica(id, { ...copy, acked: {} })
         markWaiting(id, true)
-        act(id, { do: 'create', kind: 'page', name: path.split('/').pop() ?? 'Recovered', parent: null, order: orderAfter(tree().nodes.filter(n => !n.parent), tree().nodes.filter(n => !n.parent).at(-1)) })
+        act(id, {
+          do: 'create',
+          kind: 'page',
+          name: path.split('/').pop() ?? 'Recovered',
+          parent: null,
+          order: orderAfter(
+            tree().nodes.filter(n => !n.parent),
+            tree()
+              .nodes.filter(n => !n.parent)
+              .at(-1),
+          ),
+        })
       }
     }
     await forget(key)
@@ -267,7 +284,9 @@ export function syncDevice(): Promise<void> {
           await pushCopy(page)
           await calm()
         }
-        const pages = tree().nodes.filter(n => n.kind === 'page').sort((a, b) => b.rev - a.rev)
+        const pages = tree()
+          .nodes.filter(n => n.kind === 'page')
+          .sort((a, b) => b.rev - a.rev)
         let have = 0
         const old: PageNode[] = []
         for (const n of pages) {
@@ -277,7 +296,8 @@ export function syncDevice(): Promise<void> {
         }
         set({ kept: have, total: pages.length })
         // pictures first: small, and the strip and the library are bare without them
-        for (let i = 0; i < pages.length; i += 6) await Promise.all(pages.slice(i, i + 6).map(n => syncThumb(n).catch(() => {})))
+        for (let i = 0; i < pages.length; i += 6)
+          await Promise.all(pages.slice(i, i + 6).map(n => syncThumb(n).catch(() => {})))
         for (const n of old) {
           await calm()
           if (n.id !== onScreen()) await pullCopy(n)

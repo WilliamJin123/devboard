@@ -22,13 +22,17 @@ const TAP_MS = 300,
   PALM_MS = 500 // after the Pencil lifts or hovers, a new touch is still the writing hand
 const DRAWS = new Set<ToolType>(['freedraw', 'rectangle', 'diamond', 'ellipse', 'arrow', 'line', 'eraser', 'frame'])
 
-
 // Scene bounds of an element; a line, arrow or stroke spans its points.
 function bounds(el: ExcalidrawElement) {
   if ('points' in el && el.points.length) {
     const xs = el.points.map(p => p[0]),
       ys = el.points.map(p => p[1])
-    return { x1: el.x + Math.min(...xs), y1: el.y + Math.min(...ys), x2: el.x + Math.max(...xs), y2: el.y + Math.max(...ys) }
+    return {
+      x1: el.x + Math.min(...xs),
+      y1: el.y + Math.min(...ys),
+      x2: el.x + Math.max(...xs),
+      y2: el.y + Math.max(...ys),
+    }
   }
   return { x1: el.x, y1: el.y, x2: el.x + el.width, y2: el.y + el.height }
 }
@@ -96,7 +100,13 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
         palms.add(id)
         letGo = true
         document.dispatchEvent(
-          new PointerEvent('pointerup', { pointerId: id, pointerType: 'touch', clientX: f.x, clientY: f.y, bubbles: true }),
+          new PointerEvent('pointerup', {
+            pointerId: id,
+            pointerType: 'touch',
+            clientX: f.x,
+            clientY: f.y,
+            bubbles: true,
+          }),
         )
         letGo = false
       }
@@ -211,7 +221,8 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
     }
     for (const type of ['gesturestart', 'gesturechange', 'gestureend']) window.addEventListener(type, gesture, opts)
     return () => {
-      for (const type of ['gesturestart', 'gesturechange', 'gestureend']) window.removeEventListener(type, gesture, opts)
+      for (const type of ['gesturestart', 'gesturechange', 'gestureend'])
+        window.removeEventListener(type, gesture, opts)
       window.removeEventListener('pointerdown', down, opts)
       window.removeEventListener('pointermove', move, opts)
       window.removeEventListener('pointerup', up, opts)

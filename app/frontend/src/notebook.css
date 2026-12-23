@@ -148,13 +148,13 @@ div.place-name { flex: 1; min-width: 210px; }
 .looks { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); padding: 3px; border-radius: var(--control); background: var(--fill); }
 .looks button { min-height: 38px; border: 0; border-radius: 9px; background: none; color: var(--ink-2); font-size: 14px; font-weight: 530; transition: background .18s, color .18s, box-shadow .18s; }
 .looks button[aria-checked="true"] { background: var(--raised); color: var(--ink); box-shadow: 0 0 0 .5px var(--hair), 0 1px 3px rgb(20 16 40 / .1); }
-.lib-main { min-width: 0; overflow: auto; overscroll-behavior: contain; padding: 0 20px 26px 24px; }
+.lib-main { min-width: 0; border-radius: inherit; overflow: auto; overscroll-behavior: contain; padding: 0 20px 26px 24px; }
 .lib-top { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 8px; margin: 0 -20px 0 -24px; padding: 14px 20px 12px 24px; background: linear-gradient(var(--paper) 84%, transparent); }
 .lib-top h2 { flex: 1; min-width: 0; min-height: 52px; display: grid; align-content: center; margin: 0; font-size: 23px; font-weight: 600; letter-spacing: -.014em; line-height: 1.2; }
 /* the path is one line; a long name in it gives way. Narrow: only the parent, as a way back (FS-5) */
 .lib-path { display: flex; min-width: 0; margin-left: -4px; font-size: 14px; font-weight: 500; letter-spacing: 0; color: var(--ink-2); }
 .lib-crumb { flex: 0 1 auto; min-width: 0; border-radius: 9px; transition: background .15s; }
-.lib-crumb:first-child { flex: none; }
+.lib-crumb:first-child, .lib-crumb.more { flex: none; }
 .lib-crumb button { position: relative; display: flex; align-items: center; gap: 2px; max-width: 100%; padding: 4px; border: 0; background: none; color: inherit; font: inherit; }
 .lib-crumb button::after { content: ""; position: absolute; inset: -12px 0 -6px; }
 .lib-crumb span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -205,25 +205,28 @@ div.place-name { flex: 1; min-width: 210px; }
 .cloth.sand { --h: 82; --c: .016; } .cloth.slate { --h: 262; --c: .014; }
 .book { position: relative; display: block; width: 100%; aspect-ratio: 3 / 4; perspective: 760px; }
 .book-cover, .book-pages { position: absolute; border-radius: 5px 12px 12px 5px; }
-.book-cover { inset: 0 var(--edge, 0px) 0 0; overflow: hidden; color: var(--name); text-align: left; transform-origin: 0 50%; transition: transform .34s var(--out), background-color .18s;
+.book-cover { inset: 0 var(--edge, 0%) 0 0; overflow: hidden; color: var(--name); text-align: left; transform-origin: 0 50%; transition: transform .34s var(--out), background-color .18s;
   background: linear-gradient(90deg, var(--spine) 9%, transparent 9%) var(--cloth); box-shadow: 0 1px 2px rgb(20 16 40 / .07), 0 8px 18px -10px rgb(20 16 40 / .22); }
 /* the pages under it: a sliver on the right, wider the more there are */
 .book-pages { inset: 3px 0 3px 6px; overflow: hidden; background: var(--cut); box-shadow: inset 0 0 0 .5px rgb(20 16 40 / .12); --cut: #e3e1e9; }
 :root[data-theme="dark"] .book-pages { --cut: #5b5965; }
-.book-pages .thumb { position: absolute; inset: 0 var(--edge, 0px) 0 0; width: auto; height: 100%; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
+.book-pages .thumb { position: absolute; inset: 0 var(--edge, 0%) 0 0; width: auto; height: 100%; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
 .book-name { display: block; max-height: 86%; overflow: hidden; padding: 12% 9% 2px 19%; font-size: 15.5px; font-weight: 450; line-height: 1.28; overflow-wrap: anywhere; }
 .tile-open:active .book-cover { transform: rotateY(-16deg); }
 .over-me .book-cover { transform: rotateY(-38deg); }
 .book-icon { fill: var(--cloth); }
 .tile-home { display: flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%; }
 .tile-home svg { flex: none; } .tile-home > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lib-cover { flex: none; width: 39px; margin-right: 8px; view-transition-name: book; }
+.lib-cover { flex: none; width: 39px; margin-right: 8px; }
 .lib-cover .book-cover { border-radius: 2px 5px 5px 2px; } .lib-cover .book-pages { inset: 1px 0 1px 3px; border-radius: 2px 5px 5px 2px; }
 :root[data-fly] .lib-shelves { animation: none; }
-/* the cover moves whole, never through a fade; the old view clears before the new one shows, so no two titles meet */
-::view-transition-group(book) { animation-duration: .38s; animation-timing-function: var(--out); }
-::view-transition-old(book) { display: none; } ::view-transition-new(book) { animation: none; width: 100%; height: 100%; }
-::view-transition-old(root) { animation-duration: .09s; } ::view-transition-new(root) { animation-duration: .24s; animation-delay: .06s; animation-fill-mode: both; }
+/* the cover moves whole; only the content under it fades, old out before new in, so no two titles meet. The sidebar and the
+   buttons hold still. A view leaves with no fade of its own: WebKit drops the cover when old and new blend. */
+:root[data-fly="now"] { & .lib-main { view-transition-name: main; } & .lib-find { view-transition-name: find; } & .lib-close { view-transition-name: close; }
+  & .lib-top > .btn { view-transition-name: first; } & .lib-top > .btn.q { view-transition-name: second; } }
+::view-transition-group(*) { animation-duration: .38s; animation-timing-function: var(--out); } ::view-transition-group(book) { z-index: 1; }
+::view-transition-old(*) { animation: none; opacity: 0; } ::view-transition-new(*) { animation: none; width: 100%; height: 100%; }
+::view-transition-old(main) { animation: fade .09s reverse both; opacity: 1; } ::view-transition-new(main) { animation: fade .24s .06s both; }
 :is(.lib-row, .lib-row[aria-current], .menu-row, .tile-foot, .lib-ghost) .book-icon { color: color-mix(in oklch, var(--name) 72%, var(--cloth)); fill: var(--cloth); }
 .covers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; padding: 0 0 6px; }
 .covers button { display: grid; place-items: center; min-height: 56px; border: 0; border-radius: 11px; background: none; }

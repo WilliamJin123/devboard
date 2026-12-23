@@ -19,24 +19,50 @@ const step = async (what, run) => {
 const raw = (base, target, { method = 'GET', headers = {}, body } = {}) =>
   new Promise((done, fail) => {
     const u = new URL(base)
-    const req = http.request({ host: '127.0.0.1', port: u.port, path: target, method, headers: { host: u.host, ...headers } }, res => {
-      let text = ''
-      res.on('data', d => (text += d)).on('end', () => done({ status: res.statusCode, text, headers: res.headers }))
-    })
+    const req = http.request(
+      { host: '127.0.0.1', port: u.port, path: target, method, headers: { host: u.host, ...headers } },
+      res => {
+        let text = ''
+        res.on('data', d => (text += d)).on('end', () => done({ status: res.statusCode, text, headers: res.headers }))
+      },
+    )
     req.on('error', fail).end(body)
   })
 const socket = (base, headers = {}) =>
   new Promise(done => {
-    const ws = new WebSocket(base.replace('http', 'ws').replace('localhost', '127.0.0.1'), { headers: { host: new URL(base).host, ...headers } })
-    ws.on('open', () => (ws.close(), done('open'))).on('error', e => done(e.message))
+    const ws = new WebSocket(base.replace('http', 'ws').replace('localhost', '127.0.0.1'), {
+      headers: { host: new URL(base).host, ...headers },
+    })
+    ws.on('open', () => {
+      ws.close()
+      done('open')
+    }).on('error', e => done(e.message))
   })
 const json = { 'content-type': 'application/json', origin: door }
 
 async function api() {
   await step('signed out: every read, write and socket is refused', async () => {
-    for (const p of ['/api/tree', '/API/tree', '//api/tree', '/%61pi/tree', '/api/elements', '/api/files/x', '/api/history?page=x', '/api/notify', '/media/x.mp4', '/health', '/api/local/devices', '/api/nothing', '/api/auth/../tree', '/%zz']) {
+    for (const p of [
+      '/api/tree',
+      '/API/tree',
+      '//api/tree',
+      '/%61pi/tree',
+      '/api/elements',
+      '/api/files/x',
+      '/api/history?page=x',
+      '/api/notify',
+      '/media/x.mp4',
+      '/health',
+      '/api/local/devices',
+      '/api/nothing',
+      '/api/auth/../tree',
+      '/%zz',
+    ]) {
       const r = await raw(door, p)
-      assert.ok(r.status === 401 || (r.status === 404 && !p.startsWith('/api')) || r.status === 400, `${p}: ${r.status}`)
+      assert.ok(
+        r.status === 401 || (r.status === 404 && !p.startsWith('/api')) || r.status === 400,
+        `${p}: ${r.status}`,
+      )
       assert.ok(!r.text.includes('nodes'), p)
     }
     for (const p of ['/api/tree/ops', '/api/elements', '/api/elements/push', '/api/local/invite'])
@@ -45,13 +71,34 @@ async function api() {
     assert.match(await socket(door, { origin: door }), /401/)
   })
   await step('the app itself opens for anyone; it holds no page', async () => {
-    assert.equal((await raw(door, '/')).status, fs.existsSync(new URL('../dist/frontend/index.html', import.meta.url)) ? 200 : 404)
+    assert.equal(
+      (await raw(door, '/')).status,
+      fs.existsSync(new URL('../dist/frontend/index.html', import.meta.url)) ? 200 : 404,
+    )
     assert.deepEqual(JSON.parse((await raw(door, '/api/auth/me')).text), { success: true, in: false, joined: false })
   })
   await step('wrong host, wrong origin, made-up cookie', async () => {
     assert.equal((await raw(door, '/', { headers: { host: 'evil.example' } })).status, 421)
-    assert.equal((await raw(door, '/api/auth/in/options', { method: 'POST', headers: { ...json, origin: 'https://evil.example' }, body: '{}' })).status, 403)
-    assert.equal((await raw(door, '/api/auth/in/options', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status, 403)
+    assert.equal(
+      (
+        await raw(door, '/api/auth/in/options', {
+          method: 'POST',
+          headers: { ...json, origin: 'https://evil.example' },
+          body: '{}',
+        })
+      ).status,
+      403,
+    )
+    assert.equal(
+      (
+        await raw(door, '/api/auth/in/options', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: '{}',
+        })
+      ).status,
+      403,
+    )
     assert.equal((await raw(door, '/api/tree', { headers: { cookie: '__Host-devboard=AAAA' } })).status, 401)
   })
   await step('this Mac: local names only, no other website, no sign-in', async () => {
@@ -64,7 +111,8 @@ async function api() {
     assert.equal(await socket(rig.direct), 'open')
   })
   await step('a code: wrong, too old, or guessed fast is refused', async () => {
-    const tryCode = code => raw(door, '/api/auth/join/options', { method: 'POST', headers: json, body: JSON.stringify({ code }) })
+    const tryCode = code =>
+      raw(door, '/api/auth/join/options', { method: 'POST', headers: json, body: JSON.stringify({ code }) })
     assert.equal((await tryCode('AAAABBBCCCC')).status, 401)
     const made = await rig.call('/api/local/invite', { method: 'POST', body: { minutes: 5 } })
     assert.match(made.code, /^\w{4}-\w{3}-\w{4}$/)
@@ -88,7 +136,14 @@ async function page() {
   const cdp = await ctx.newCDPSession(tab)
   await cdp.send('WebAuthn.enable')
   await cdp.send('WebAuthn.addVirtualAuthenticator', {
-    options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
+    options: {
+      protocol: 'ctap2',
+      transport: 'internal',
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+      automaticPresenceSimulation: true,
+    },
   })
   const shot = n => process.env.SHOTS && tab.screenshot({ path: `${process.env.SHOTS}/door-${n}.png` })
   const saved = () => until('Saved', async () => /Saved/.test(await tab.locator('.save-state').innerText()))
@@ -115,7 +170,10 @@ async function page() {
     await step('signed out from the Mac: the page stays, a card asks, drawing goes on', async () => {
       const { devices } = await rig.call('/api/local/devices')
       assert.equal(devices.length, 1)
-      assert.equal((await rig.call('/api/local/devices/rm', { method: 'POST', body: { id: devices[0].id } })).status, 200)
+      assert.equal(
+        (await rig.call('/api/local/devices/rm', { method: 'POST', body: { id: devices[0].id } })).status,
+        200,
+      )
       await tab.getByRole('button', { name: 'Use Face ID' }).waitFor()
       await shot('signed-out')
       await tab.getByTestId('toolbar-rectangle').click({ force: true })

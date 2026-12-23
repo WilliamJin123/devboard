@@ -3,7 +3,7 @@
 // Design: designs/2026-12-22-ipad-notebooks.md (3).
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import { useSyncExternalStore } from 'react'
-import { fetchJson, getBlob, on, post, postBinary, postJson } from './api'
+import { fetchJson, getBlob, on, post, postBinary, postJson, type Reply } from './api'
 import { act, flush, orderAfter, type PageNode, pullPages, setUnsentIn, tree, unsentDeleted } from './pages'
 import {
   dropReplica,
@@ -82,7 +82,11 @@ export type Pushed = {
   error?: string
 }
 /** Send elements of a page, their images first, so no element points at a missing file. */
-export async function pushElements(page: string, sent: readonly ExcalidrawElement[], known?: Set<string>) {
+export async function pushElements(
+  page: string,
+  sent: readonly ExcalidrawElement[],
+  known?: Set<string>,
+): Promise<Reply<Pushed>> {
   const used = new Set(sent.flatMap(el => (el.type === 'image' && !el.isDeleted && el.fileId ? [el.fileId] : [])))
   if (used.size) {
     const there =
@@ -96,6 +100,7 @@ export async function pushElements(page: string, sent: readonly ExcalidrawElemen
         { files: [{ id, dataURL: f.dataURL, mimeType: f.mimeType, created: f.created }] },
         on(page),
       )
+      if (up.status === 404) return { ok: false, status: 404, data: { applied: [], rejected: [] } } // no such page
       if (!up.ok) throw new Error(`Image upload failed: HTTP ${up.status}`)
       there.add(id)
     }
@@ -199,36 +204,23 @@ async function syncThumb(n: PageNode): Promise<void> {
   }
 }
 
-// Before 12-22 a copy was kept by path (`replica:<path>`). Move each to its page id; one whose page the Mac
-// does not know and that holds unsent edits becomes a page, so nothing drawn is lost.
+// Before 12-22 a copy was kept by path (`replica:<path>`). Its unsent edits go to the Mac by that name, which
+// the Mac still knows after a move; a page the Mac never had is made here. A copy goes only once its edits are safe.
 async function adoptOldCopies(): Promise<void> {
   for (const key of await keptKeys('replica:')) {
     const path = key.slice('replica:'.length)
     const old = await kept<Omit<Replica, 'rev'>>(key)
-    const node = tree().nodes.find(n => n.kind === 'page' && n.path === path)
-    if (old) {
-      const copy: Replica = { ...old, rev: 0 }
-      const unsent = pendingIn(copy).length > 0
-      if (node && !(await readReplica(node.id))) {
-        await writeReplica(node.id, copy)
-        if (unsent) markWaiting(node.id, true)
-      } else if (!node && unsent) {
+    const unsent = old ? pendingIn({ ...old, rev: 0 }) : []
+    if (old && unsent.length) {
+      const sent = await pushElements(encodeURIComponent(path), unsent, new Set())
+      if (sent.status === 404) {
         const id = crypto.randomUUID()
-        await writeReplica(id, { ...copy, acked: {} })
+        await writeReplica(id, { ...old, acked: {}, rev: 0 })
         markWaiting(id, true)
-        act(id, {
-          do: 'create',
-          kind: 'page',
-          name: path.split('/').pop() ?? 'Recovered',
-          parent: null,
-          order: orderAfter(
-            tree().nodes.filter(n => !n.parent),
-            tree()
-              .nodes.filter(n => !n.parent)
-              .at(-1),
-          ),
-        })
-      }
+        const top = tree().nodes.filter(n => !n.parent)
+        const name = path.split('/').pop() ?? 'Recovered'
+        act(id, { do: 'create', kind: 'page', name, parent: null, order: orderAfter(top, top.at(-1)) })
+      } else if (!sent.ok) throw new Error(sent.data.error ?? `HTTP ${sent.status}`)
     }
     await forget(key)
   }

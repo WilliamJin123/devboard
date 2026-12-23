@@ -20,7 +20,7 @@ covers:
   - app/frontend/src/Toasts.tsx f4a6c3e7f1fd034fc5ec59497a32df7ab14314d2
   - app/frontend/src/Cover.tsx e0b0f05b4fe4ae6e879978d686519851f45e954f
   - app/frontend/src/Colors.tsx 67bd0034bfc7b076fd2418f49dfa4b4359ce9b30
-  - app/frontend/src/App.tsx c80f83807354f04e4dc6d9b53a5af5e0c554477c
+  - app/frontend/src/App.tsx a0e99bbee80b4b2f9292b2ca0e02f5409b5e9173
 ---
 
 ## Precedent
@@ -39,6 +39,7 @@ Shots: `~/Pictures/ui-proof/devboard/ipad-notebooks/<set>-<state>-<look>-<width>
 | Deleted, a search with no hit | `his-trash-*`, `worst-find-*` |
 | History, an older version | `his-history-*` |
 | First sign-in, signed out | `door-join.png`, `door-signed-out.png` |
+| The old address, all sent: it offers the new one | `door-moved.png` |
 
 ## Worst case
 

@@ -6,9 +6,13 @@ import { DEVICE } from './names'
 type SignInOptions = Parameters<typeof startAuthentication>[0]['optionsJSON']
 type JoinOptions = Parameters<typeof startRegistration>[0]['optionsJSON']
 
-/** Is this device let in? null: the Mac does not answer. */
-export const whoAmI = (): Promise<{ in: boolean; joined: boolean } | null> =>
-  fetchJson<{ in: boolean; joined: boolean }>('/api/auth/me').catch(() => null)
+/** Is this device let in? `moved`: this is the old address. null: the Mac does not answer. */
+type Me = { in: boolean; joined: boolean; moved?: true }
+export const whoAmI = (): Promise<Me | null> => fetchJson<Me>('/api/auth/me').catch(() => null)
+
+/** From the old address, already behind its own login: open the new one with an invite, so only Face ID is left. */
+export const goToNewAddress = (): Promise<void> =>
+  postJson<{ link: string }>('/api/local/invite', {}).then(({ link }) => window.location.assign(link))
 
 // Safari opens Face ID only right after a tap, so what it needs is fetched before the tap.
 let ready: { options: Promise<SignInOptions>; at: number } | null = null

@@ -179,9 +179,10 @@ export function findNode(ref: unknown, nodes = tree()): PageNode | null {
   const p = boardPath(v)
   if (!p) return null
   const hit = nodes.find(n => n.path.toLowerCase() === p.toLowerCase())
-  if (hit) return hit
+  if (hit?.kind === 'page') return hit
+  // moved since: the page that had this name, also when a notebook has the name now
   const id = readJson<Record<string, string>>(treeFile('aliases.json'))?.[p]
-  return nodes.find(n => n.id === id) ?? null
+  return nodes.find(n => n.id === id) ?? hit ?? null
 }
 
 // Open stores, by page id. A page loads on its first request and stays while it is in use.

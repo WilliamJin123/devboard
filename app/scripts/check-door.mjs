@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // The door: nothing passes without a session; a code and a passkey make one; it can be ended from the Mac.
-// Usage: node scripts/check-door.mjs <api|page>. `page` needs a build and runs Chromium with a virtual Face ID.
-// One half per server: `api` guesses codes until the door stops listening.
+// Usage: node scripts/check-door.mjs <api|page|move>. `page` and `move` need a build and run Chromium with a
+// virtual Face ID. One server each: `api` guesses codes until the door stops listening.
 import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
@@ -10,7 +11,7 @@ import WebSocket from 'ws'
 import { startRig, takeBox, until } from './offline-rig.mjs'
 
 const which = process.argv[2]
-const rig = await startRig(['main', 'notes/a'], { door: true })
+const rig = await startRig(which === 'move' ? ['main', 'notes/a', 'Strata'] : ['main', 'notes/a'], { door: true })
 const door = rig.doorUrl
 const step = async (what, run) => {
   await run()
@@ -104,6 +105,8 @@ async function api() {
   })
   await step('this Mac: local names only, no other website, no sign-in', async () => {
     assert.equal((await raw(rig.direct, '/api/tree')).status, 200)
+    const me = async host => JSON.parse((await raw(rig.direct, '/api/auth/me', { headers: { host } })).text).moved
+    assert.deepEqual([await me('localhost'), await me('old.localhost')], [undefined, true])
     assert.equal((await raw(rig.direct, '/api/tree', { headers: { host: 'evil.example' } })).status, 403)
     const other = await raw(rig.direct, '/api/tree', { headers: { origin: 'https://evil.example' } })
     assert.equal(other.status, 403)
@@ -128,7 +131,7 @@ async function api() {
   })
 }
 
-async function page() {
+async function openTab() {
   const { chromium } = await import('@playwright/test')
   const browser = await chromium.launch()
   const ctx = await browser.newContext({ viewport: { width: 1180, height: 820 } })
@@ -149,6 +152,11 @@ async function page() {
   const shot = n => process.env.SHOTS && tab.screenshot({ path: `${process.env.SHOTS}/door-${n}.png` })
   const saved = () =>
     until('Saved', async () => (await tab.locator('.save-state').getAttribute('aria-label')) === 'Saved')
+  return { browser, ctx, tab, shot, saved }
+}
+
+async function page() {
+  const { browser, ctx, tab, shot, saved } = await openTab()
   try {
     await step('a new device: the link from draw invite, one tap, and the pages are there', async () => {
       const { link } = await rig.call('/api/local/invite', { method: 'POST', body: {} })
@@ -205,8 +213,88 @@ async function page() {
   }
 }
 
+// The old address: what waited there in the old format (a copy per path) goes up once, then one tap moves on.
+async function move() {
+  const { browser, tab, shot, saved } = await openTab()
+  const old = rig.direct.replace('127.0.0.1', 'old.localhost')
+  const box = id => ({ id, type: 'rectangle', x: 0, y: 0, width: 80, height: 60, version: 2, versionNonce: 7 })
+  const image = { ...box('pic'), type: 'image', fileId: 'pix', status: 'saved', scale: [1, 1] }
+  const pixel =
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='
+  const oldCopies = {
+    'replica:main': { elements: [box('m')], acked: {} },
+    'replica:Strata': { elements: [box('s')], acked: {} },
+    'replica:Old sketch': { elements: [box('o'), image], acked: { o: '2:7' } },
+    'replica:notes/a': { elements: [box('a')], acked: { a: '2:7' } },
+    'file:pix': { id: 'pix', dataURL: pixel, mimeType: 'image/png', created: 1 },
+  }
+  const kv = (put = {}) =>
+    tab.evaluate(
+      put =>
+        new Promise((done, fail) => {
+          const open = indexedDB.open('excalidraw-canvas', 1)
+          open.onupgradeneeded = () => open.result.createObjectStore('kv')
+          open.onerror = () => fail(open.error)
+          open.onsuccess = () => {
+            const st = open.result.transaction('kv', 'readwrite').objectStore('kv')
+            for (const [k, v] of Object.entries(put)) st.put(v, k)
+            const keys = st.getAllKeys()
+            keys.onsuccess = () => {
+              open.result.close()
+              done(keys.result)
+            }
+          }
+        }),
+      put,
+    )
+  try {
+    const strata = (await rig.nodes()).find(n => n.path === 'Strata').id
+    await step('the page "Strata" moved into a notebook "Strata"; its old name still finds the page', async () => {
+      const id = randomUUID()
+      const ops = [
+        { do: 'create', id, kind: 'notebook', name: 'x', parent: null, order: 'z1' },
+        { do: 'move', id: strata, parent: id },
+        { do: 'rename', id, name: 'Strata' },
+      ].map(o => ({ op: randomUUID(), ...o }))
+      const { results } = await rig.call('/api/tree/ops', { method: 'POST', body: { ops } })
+      assert.ok(results.every(r => r.ok))
+      assert.equal((await rig.call('/api/elements', { board: 'Strata' })).status, 200)
+    })
+    await step('old copies with unsent edits arrive once, each on its own page', async () => {
+      await tab.goto(`${old}/app.webmanifest`)
+      await kv(oldCopies)
+      await tab.goto(old)
+      await saved()
+      await until('the old copies are gone', async () => !(await kv()).some(k => String(k).startsWith('replica:')))
+      const pages = (await rig.nodes()).filter(n => n.kind === 'page')
+      const made = pages.filter(n => n.name === 'Old sketch')
+      assert.deepEqual([pages.length, made.length], [4, 1])
+      await until('the new page is on the Mac', async () => (await rig.elements(made[0].id)).length === 2)
+      const ids = async p => (await rig.elements(p)).map(e => e.id)
+      assert.deepEqual([await ids('main'), await ids(strata), await ids('notes/a')], [['m'], ['s'], []])
+      assert.equal((await rig.call('/api/files?only=ids', { board: made[0].id })).ids.length, 1)
+    })
+    await step('then it offers the new address: one tap and Face ID', async () => {
+      await tab.locator('.toast').getByText('Devboard has a new address').waitFor()
+      await tab.waitForTimeout(700)
+      await shot('moved')
+      await tab.locator('.toast').getByRole('button', { name: 'Open' }).click()
+      await tab.waitForURL(u => u.origin === door)
+      await tab.getByRole('button', { name: 'Set up Face ID' }).click()
+      await saved()
+      assert.equal((await rig.call('/api/local/devices')).devices.length, 1)
+      assert.equal(await tab.locator('.toast').count(), 0)
+    })
+  } catch (error) {
+    await shot('fail')
+    throw error
+  } finally {
+    await browser.close()
+  }
+}
+
 try {
-  await (which === 'page' ? page : api)()
+  await { api, page, move }[which]()
 } catch (error) {
   console.error(`FAIL ${error.message}`)
   process.exitCode = 1

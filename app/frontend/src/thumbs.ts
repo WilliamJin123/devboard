@@ -7,6 +7,7 @@ import { keepThumb } from './device'
 import { areaFrame } from './export'
 import { withoutScratch } from './Scratch'
 import { fetchFile, readFile, readReplica } from './store'
+import { fontsFor } from './utils/fonts'
 import { prepareServerScene } from './utils/scene'
 
 async function draw(
@@ -18,6 +19,7 @@ async function draw(
 ): Promise<Blob | null> {
   const elements = all.filter(el => !el.isDeleted)
   if (!elements.length) return null
+  await fontsFor(elements)
   return exportToBlob({
     elements,
     files,

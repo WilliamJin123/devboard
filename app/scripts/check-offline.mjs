@@ -93,6 +93,9 @@ const openAt = async path => {
   await page.goto(`${rig.url}/#page=${byPath[path]}`)
   await page.locator('.excalidraw canvas').first().waitFor()
 }
+/** What the page drew first after a load: { n: shapes, fonts: were their fonts there }. */
+const firstDraw = async () =>
+  (await page.waitForFunction(() => performance.getEntriesByName('devboard:scene')[0]?.detail)).jsonValue()
 const draw = async (x, y) => {
   const before = (await copies())[`page:${byPath[at]}`]?.length ?? 0
   await takeBox(page)
@@ -128,6 +131,16 @@ try {
     )
     await until('Saved', async () => /Saved/.test(await state()))
   })
+  await step('text is in its own font from the first picture of a page this device kept', async () => {
+    const words = { id: 'words', type: 'text', x: 200, y: 0, text: 'By hand', fontFamily: 5 }
+    await rig.call('/api/elements', { method: 'POST', board: 'main', body: words })
+    await until('the text on this device', async () => (await copies())[`page:${byPath.main}`].includes('words'))
+    await openAt('main')
+    const first = await firstDraw()
+    assert.deepEqual([first.n, first.fonts], [2, true])
+    await rig.call('/api/elements/words', { method: 'DELETE', board: 'main' })
+    await until('the text gone', async () => !(await copies())[`page:${byPath.main}`].includes('words'))
+  })
   await step('an agent leaves an empty text: the page still opens', async () => {
     const blank = { id: 'no-words', type: 'text', x: 200, y: 0, text: '' }
     await rig.call('/api/elements', { method: 'POST', board: 'main', body: blank })
@@ -141,7 +154,7 @@ try {
     at = 'notes/b'
     await openAt(at)
     await until('the page says where the edits are', async () => (await state()) === 'Offline')
-    assert.equal(await page.evaluate(() => performance.getEntriesByName('devboard:scene').at(-1)?.detail.n), 1)
+    assert.equal((await firstDraw()).n, 1)
   })
   await step('Mac gone: draw on two pages, reload between', async () => {
     await draw(500, 400)

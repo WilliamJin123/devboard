@@ -2,20 +2,20 @@
 title: Notebooks on the iPad: library, page turn, strip, history, sign-in (WA-1867)
 covers:
   - app/frontend/src/look.css 37d701014bfd27b0e4dcee4fc67da2286580eb14
-  - app/frontend/src/notebook.css d41312a535a9fd88f0ed79343d3ae86fec7f7f4a
+  - app/frontend/src/notebook.css 8fb26e402c0bb21b7ae8a4a4de3a0de60c361c67
   - app/frontend/src/motion.ts f3c79103e9a3a6deb1110aae4237722733145c79
   - app/frontend/src/later.ts 8686519c6e243f992f4cfe6b601d05e37684f5f5
-  - app/frontend/src/Library.tsx 624bc4a32b050c494c7520adf9dac5bcf6a873ee
+  - app/frontend/src/Library.tsx d4f2dd4c218e2b7fa2b13ee1f5f1561d226d1c62
   - app/frontend/src/Turn.tsx ddd994443ad9c53dae806a0c257f1f691d69ee3c
   - app/frontend/src/turn-machine.ts 86df6e42d8f1c49048e1ee3ba4aa7071e75ba148
   - app/frontend/src/Pager.tsx 6347d656d1a84c45764e7a4d87848363b9da4ddd
   - app/frontend/src/Thumb.tsx dc3a74efb869728ad99cf82551f06a5526cff814
   - app/frontend/src/Book.tsx 9a0d6e11c89122582a0c5a466a18b0bf914224be
-  - app/frontend/src/NodeMenu.tsx 093ad8ce13dd1bb7bb924f3d77897db9fe97f8be
-  - app/frontend/src/PageHistory.tsx d653663be001a080b77df866bb400b0adda7479b
+  - app/frontend/src/NodeMenu.tsx b27629afd531adc06f01b8ae008a9f5bf2fe7685
+  - app/frontend/src/PageHistory.tsx 2eccc4fe2e12b43a3bd216af0c96a5e5117ab7ce
   - app/frontend/src/SignIn.tsx 4e25df23e9e5d5916cb894af966343cb06144870
   - app/frontend/src/SaveState.tsx 8db90d47b5b47343de4e8da0cb4f2c15524fe4f0
-  - app/frontend/src/Bar.tsx 98eb691f5c96abadf261911f2e9b862828e370c7
+  - app/frontend/src/Bar.tsx 84fa5e61f9f33eb8fd5b430a1f86de3d04d21c54
   - app/frontend/src/Tools.tsx e9f97223f880d42841773264f53a65137eec3f87
   - app/frontend/src/Toasts.tsx f4a6c3e7f1fd034fc5ec59497a32df7ab14314d2
   - app/frontend/src/Cover.tsx e0b0f05b4fe4ae6e879978d686519851f45e954f
@@ -34,6 +34,7 @@ Shots: `~/Pictures/ui-proof/devboard/ipad-notebooks/<set>-<state>-<look>-<width>
 | State | Shot |
 |---|---|
 | A page, its menu | `his-page-*`, `his-menu-*` |
+| Naming a page or its notebook: one field alone in the bar | `his-naming-*` |
 | Page strip | `his-strip-*` |
 | Library, a notebook, an empty notebook | `his-library-*`, `his-book-*`, `worst-empty-*` |
 | Deleted, a search with no hit | `his-trash-*`, `worst-find-*` |

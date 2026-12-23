@@ -57,7 +57,8 @@ export function removeNode(board: Board, n: PageNode): void {
   })
 }
 
-export function moveNode(n: PageNode, parent: string | null): void {
+/** `fresh`: the notebook was made for this move and has no name of its own yet. */
+export function moveNode(n: PageNode, parent: string | null, fresh = false): void {
   if (n.parent === parent || (parent && holds(n.id, parent))) return
   const from = { parent: n.parent, order: n.order }
   act(n.id, {
@@ -65,7 +66,7 @@ export function moveNode(n: PageNode, parent: string | null): void {
     parent,
     order: orderAfter(childrenOf(tree().nodes, parent), childrenOf(tree().nodes, parent).at(-1)),
   })
-  const to = parent ? tree().byId.get(parent)?.name : 'your library'
+  const to = fresh ? 'a new notebook' : parent ? tree().byId.get(parent)?.name : 'your library'
   say(`Moved to ${to}`, { Undo: () => act(n.id, { do: 'move', ...from }) })
 }
 

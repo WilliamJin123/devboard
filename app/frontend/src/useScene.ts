@@ -33,7 +33,7 @@ import {
   writeReplica,
 } from './store'
 import { thumbFromCanvas } from './thumbs'
-import { canvasFontsLoaded, preloadCanvasFonts } from './utils/fonts'
+import { canvasFontsLoaded, fontsFor, haveFonts, preloadCanvasFonts } from './utils/fonts'
 import type { ServerElement } from './utils/scene'
 import { assertScenePreserved, cleanElementForExcalidraw, prepareServerScene } from './utils/scene'
 import { rememberView, viewFor } from './view'
@@ -107,6 +107,7 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
   const wantRef = useRef<string | null>(null) // the page asked for
   const shownRef = useRef<string | null>(null) // the page whose shapes are on the canvas
   const revRef = useRef(0) // the Mac's number for what is on screen
+  const lateFontsRef = useRef(false)
   const ackedRef = useRef<Map<string, string>>(new Map()) // per element: the version the Mac confirmed
   const measuredRef = useRef<Set<string>>(new Set()) // pages sized with this device's fonts
   const statusRef = useRef<SceneStatus>('loading')
@@ -252,12 +253,27 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
       copyVersionRef.current = -1
     }
     setShowing('page')
-    // turn timing: scripts/switch-bench.mjs
-    performance.mark('devboard:scene', { detail: { board: id, n: prepared.length } })
+    // for scripts/switch-bench.mjs and check-offline.mjs
+    performance.mark('devboard:scene', { detail: { board: id, n: prepared.length, fonts: haveFonts(prepared) } })
   }
   const ready = (): void => {
     statusRef.current = 'ready'
     setSceneStatus('ready')
+    if (lateFontsRef.current) repaintText()
+  }
+  // Text drawn before its font was there stays in the fallback font: size it again and draw it again.
+  const repaintText = (): void => {
+    const a = apiRef.current,
+      id = shownRef.current
+    lateFontsRef.current = statusRef.current !== 'ready' // not now: when the page is level with the Mac
+    if (!a || !id || lateFontsRef.current) return
+    const current = a.getSceneElements()
+    if (!current.some(el => el.type === 'text')) return
+    try {
+      show(id, prepareServerScene(current, { refreshDimensions: true }), generationRef.current)
+    } catch (error) {
+      console.warn('Could not re-measure text after fonts loaded:', error)
+    }
   }
 
   // The Mac's whole scene of the page. Merge per element with what this device has not sent yet: the newer
@@ -385,7 +401,7 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
     const copy = await readReplica(id)
     if (!a || generation !== generationRef.current) return
     if (copy) {
-      await loadFiles(copy.elements, id)
+      await Promise.all([loadFiles(copy.elements, id), fontsFor(copy.elements)])
       if (generation !== generationRef.current) return
       ackedRef.current = new Map(Object.entries(copy.acked))
       revRef.current = copy.rev
@@ -732,6 +748,7 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
         last && (tree().byId.has(last) || !tree().known) ? last : tree().nodes.find(n => n.kind === 'page')?.id
       if (first) await openPage(first)
       connect()
+      void preloadCanvasFonts() // the other pages' fonts
     })()
   }, [api])
 
@@ -745,18 +762,7 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
     let timer: ReturnType<typeof setTimeout> | undefined
     const remeasure = (): void => {
       clearTimeout(timer)
-      timer = setTimeout(() => {
-        const a = apiRef.current,
-          id = shownRef.current
-        if (!a || !id || statusRef.current !== 'ready') return
-        const current = a.getSceneElements()
-        if (!current.some(el => el.type === 'text')) return
-        try {
-          show(id, prepareServerScene(current, { refreshDimensions: true }), generationRef.current)
-        } catch (error) {
-          console.warn('Could not re-measure text after fonts loaded:', error)
-        }
-      }, 50)
+      timer = setTimeout(repaintText, 50)
     }
     fontSet.addEventListener('loadingdone', remeasure)
     return () => {

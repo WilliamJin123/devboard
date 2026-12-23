@@ -169,7 +169,10 @@ function Picture({ page, sha }: { page: PageNode; sha: string }) {
       {url ? (
         <img key={shown?.sha} src={url} alt="The page at that time" draggable={false} />
       ) : (
-        shown && !late && <span>{shown.failed ? 'This version did not load.' : 'The page was empty.'}</span>
+        shown &&
+        !late && (
+          <span>{shown.failed ? 'This version did not load.' : `The page ${sha === NOW ? 'is' : 'was'} empty.`}</span>
+        )
       )}
     </div>
   )

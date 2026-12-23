@@ -10,35 +10,43 @@ const LATIN = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)).
 // fallback font: text clips, and auto-sized boxes come out too small. The
 // exporter loads the fonts its elements use through Excalidraw's own loader,
 // so a tiny off-screen export of every family loads them up front.
-let preload: Promise<void> | null = null
-let loaded = false
-// true once the preload finished, not timed out: text measured now gets the real font
-export const canvasFontsLoaded = (): boolean => loaded
+const ALL = Object.values(FONT_FAMILY)
+const nameOf = new Map(Object.entries(FONT_FAMILY).map(([name, family]) => [family, name]))
+const asked = new Map<number, Promise<unknown>>()
+const usable = new Set<number>()
 
-export const preloadCanvasFonts = (timeoutMs = 4000): Promise<void> => {
-  preload ??= Promise.race([
-    exportToCanvas({
-      elements: convertToExcalidrawElements(
-        Object.values(FONT_FAMILY).map((fontFamily, i) => ({
-          type: 'text' as const,
-          x: 0,
-          y: i * 40,
-          text: LATIN,
-          fontFamily,
-        })),
-      ),
-      appState: {},
-      files: null,
-    })
-      // WebKit: the export can resolve before canvas text may use the face; measures then fall back to serif
-      .then(() => Promise.all(Object.keys(FONT_FAMILY).map(name => document.fonts?.load(`20px "${name}"`, LATIN))))
+const load = (families: readonly number[]): Promise<unknown> => {
+  const fresh = families.filter(f => !asked.has(f))
+  if (fresh.length) {
+    const sample = fresh.map((fontFamily, i) => ({ type: 'text' as const, x: 0, y: i * 40, text: LATIN, fontFamily }))
+    const coming = exportToCanvas({ elements: convertToExcalidrawElements(sample), appState: {}, files: null })
+      // WebKit: the export can resolve before canvas text may use the face; the text is then drawn in Times
+      .then(() => Promise.all(fresh.map(f => document.fonts?.load(`20px "${nameOf.get(f)}"`, LATIN))))
       .then(() => {
-        loaded = true
-      }),
-    // An unreachable CDN must not hold the scene back
-    new Promise<void>(resolve => setTimeout(resolve, timeoutMs)),
-  ]).catch(error => {
-    console.warn('Could not preload canvas fonts:', error)
-  })
-  return preload
+        for (const f of fresh) usable.add(f)
+      })
+      .catch((error: unknown) => {
+        console.warn('Could not load canvas fonts:', error)
+        for (const f of fresh) asked.delete(f)
+      })
+    for (const f of fresh) asked.set(f, coming)
+  }
+  return Promise.all(families.map(f => asked.get(f)))
+}
+// An unreachable server must not hold the scene back
+const within = (ms: number, work: Promise<unknown>): Promise<void> =>
+  Promise.race([work.then(() => {}), new Promise<void>(resolve => setTimeout(resolve, ms))])
+
+// true once every family is there, not timed out: text measured now gets the real font
+export const canvasFontsLoaded = (): boolean => ALL.every(f => usable.has(f))
+export const preloadCanvasFonts = (timeoutMs = 4000): Promise<void> => within(timeoutMs, load(ALL))
+const familiesIn = (elements: readonly { type: string }[]): number[] => [
+  ...new Set(elements.flatMap(el => ('fontFamily' in el ? [el.fontFamily as number] : []))),
+]
+export const haveFonts = (elements: readonly { type: string }[]): boolean =>
+  familiesIn(elements).every(f => usable.has(f) || !nameOf.has(f))
+/** Only what these elements use: a page kept on this device opens as soon as its own fonts can draw. */
+export const fontsFor = async (elements: readonly { type: string }[], timeoutMs = 2500): Promise<void> => {
+  const missing = familiesIn(elements).filter(f => nameOf.has(f) && !usable.has(f))
+  if (missing.length) await within(timeoutMs, load(missing))
 }

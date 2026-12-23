@@ -412,13 +412,12 @@ function Inside({ setOpen, history, shortcuts }: Props) {
           <Dialog.Close className="lib-close" aria-label="Close">
             <X size={20} />
           </Dialog.Close>
+          {home && device.total > device.kept && (
+            <p className="lib-note" role="status">
+              {device.kept} of {device.total} pages are on this {DEVICE}
+            </p>
+          )}
         </header>
-
-        {home && device.total > device.kept && (
-          <p className="lib-note" role="status">
-            {device.kept} of {device.total} pages are on this {DEVICE}
-          </p>
-        )}
 
         {place.kind === 'trash' && !words ? (
           <Deleted />

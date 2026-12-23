@@ -123,7 +123,7 @@ function Places({ node, place }: { node: PageNode; place: string }) {
   // made and moved at once; then its name is open for edit where the person looks
   const intoNew = () => {
     const id = newNotebook(null)
-    moveNode(node, id)
+    moveNode(node, id, true)
     const at = inLibrary(place) ? 'side' : board.page === node.id ? 'book' : null
     if (at) setTimeout(() => startNaming(at, id), 0)
   }

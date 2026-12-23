@@ -25,7 +25,7 @@ export function Bar(props: {
   const namingBook = useIsNaming('book', book?.id)
   const where = (
     <span className="place-book">
-      {book && namingBook ? <Name node={book} place="book" /> : <span>{book?.name ?? 'Library'}</span>}
+      <span>{book?.name ?? 'Library'}</span>
       {props.state}
     </span>
   )
@@ -44,8 +44,7 @@ export function Bar(props: {
         </button>
         {page && (naming || namingBook) && (
           <div className="place-name">
-            {where}
-            <Name node={page} place="header" />
+            {book && namingBook ? <Name node={book} place="book" /> : <Name node={page} place="header" />}
           </div>
         )}
         {page && !naming && !namingBook && (

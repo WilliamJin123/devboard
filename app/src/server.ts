@@ -55,7 +55,16 @@ app.use(compression())
 app.use(express.json({ limit: '10mb' }))
 
 // The page
-app.use(express.static(path.join(__dirname, '../dist/frontend')))
+app.use(
+  express.static(path.join(__dirname, '../dist/frontend'), {
+    // a file with a hash in its name never changes; the page and the worker are asked for each time
+    setHeaders: (res, file) => {
+      if (/[/\\]assets[/\\].*-[\w-]{8}\.\w+$/.test(file))
+        res.set('Cache-Control', 'public, max-age=31536000, immutable')
+      else if (/(index\.html|sw\.js)$/.test(file)) res.set('Cache-Control', 'no-cache')
+    },
+  }),
+)
 // Serve Excalidraw fonts so the font subsetting worker can fetch them for export
 app.use('/assets/fonts', express.static(path.join(__dirname, '../node_modules/@excalidraw/excalidraw/dist/prod/fonts')))
 

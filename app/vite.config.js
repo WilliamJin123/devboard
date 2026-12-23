@@ -82,6 +82,30 @@ const launchScreens = () => ({
     ),
 })
 
+// Code only a Mermaid drawing or another language needs: 180 small files. A new device is ready for offline in
+// seconds without them; they are kept on first use.
+const late = new Set()
+const RARE = /mermaid|\/locales\//
+const findLate = () => ({
+  name: 'find-late',
+  apply: 'build',
+  generateBundle(_options, bundle) {
+    const chunks = Object.values(bundle).filter(c => c.type === 'chunk')
+    const rare = c => !c.isEntry && c.moduleIds.some(id => RARE.test(id))
+    const needed = new Set()
+    const reach = name => {
+      const c = bundle[name]
+      if (c?.type !== 'chunk' || needed.has(name) || rare(c)) return
+      needed.add(name)
+      for (const next of [...c.imports, ...c.dynamicImports]) reach(next)
+    }
+    for (const c of chunks) if (c.isEntry) reach(c.fileName)
+    // what a needed chunk imports at once is needed too, whatever is in it
+    for (const name of needed) for (const next of bundle[name].imports) needed.add(next)
+    for (const c of chunks) if (!needed.has(c.fileName)) late.add(c.fileName)
+  },
+})
+
 // Local patch: the app opens from this device, always; the network is for what is new. Fonts cache on first
 // use (the CJK sets are too big to precache). /api, /media and the WebSocket never pass the worker.
 // A new build waits (frontend/src/update.ts swaps it in unseen).
@@ -96,9 +120,15 @@ const offlineShell = () =>
       maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
       navigateFallback: 'index.html',
       navigateFallbackDenylist: [/^\/(api|media|health|lib|fonts|assets|app)(\/|$)/],
+      manifestTransforms: [files => ({ manifest: files.filter(f => !late.has(f.url)), warnings: [] })],
       cleanupOutdatedCaches: true,
       clientsClaim: true, // the first visit already keeps what it loads
       runtimeCaching: [
+        {
+          urlPattern: ({ url }) => /^\/assets\/.*\.js$/.test(url.pathname),
+          handler: 'CacheFirst',
+          options: { cacheName: 'late', expiration: { maxEntries: 300 } },
+        },
         {
           urlPattern: ({ url }) => url.pathname.endsWith('.woff2'),
           handler: 'CacheFirst',
@@ -118,7 +148,7 @@ const MAC = process.env.DEVBOARD_SERVER ?? 'http://127.0.0.1:3000'
 
 export default defineConfig({
   root: 'frontend',
-  plugins: [react(), markerPen(), whiteExport(), ownFonts(), launchScreens(), offlineShell()],
+  plugins: [react(), markerPen(), whiteExport(), ownFonts(), launchScreens(), findLate(), offlineShell()],
   build: {
     outDir: '../dist/frontend',
     emptyOutDir: true,

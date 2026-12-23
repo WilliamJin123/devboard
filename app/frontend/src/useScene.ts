@@ -34,7 +34,6 @@ import {
 } from './store'
 import { thumbFromCanvas } from './thumbs'
 import { canvasFontsLoaded, preloadCanvasFonts } from './utils/fonts'
-import { importMermaid } from './utils/mermaidConverter'
 import type { ServerElement } from './utils/scene'
 import { assertScenePreserved, cleanElementForExcalidraw, prepareServerScene } from './utils/scene'
 import { rememberView, viewFor } from './view'
@@ -642,6 +641,7 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
           if (!data.mermaidDiagram) break
           if (!canSync()) throw new Error('Scene is not fully loaded; Mermaid import is paused')
           const generation = generationRef.current
+          const { importMermaid } = await import('./utils/mermaidConverter') // big, and rarely needed
           const made = await importMermaid(
             a,
             data.mermaidDiagram,

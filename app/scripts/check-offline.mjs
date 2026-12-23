@@ -170,8 +170,12 @@ try {
     })
     at = 'made'
     await fromMenu('Rename')
+    await page.locator('.name input:focus').waitFor()
     await page.keyboard.type('Made away')
     await page.keyboard.press('Enter')
+    await until('its name in the header', async () =>
+      /Made away/.test(await page.getByRole('button', { name: /^Page menu/ }).innerText()),
+    )
     await draw(500, 400)
     at = 'notes/b'
     await openAt(at)

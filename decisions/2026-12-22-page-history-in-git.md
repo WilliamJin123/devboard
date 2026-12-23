@@ -6,7 +6,7 @@ area: Data
 replaces: []
 replaced_by: []
 covers: [app/src/server/history.ts]
-verified: VERIFIED
+verified: ed83af3
 sources: [designs/2026-12-22-ipad-notebooks.md]
 ---
 ## Problem

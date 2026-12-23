@@ -72,4 +72,13 @@ The mechanisms the cards name, explained step by step.
 
 Every choice as problem → card: [TIMELINE.md](TIMELINE.md).
 
+### Sync
+
+- 2026-11-02 [Board pins: every command names its board; closed boards refused](decisions/2026-11-02-commands-name-their-board.md) → 2026-12-22 [A store per board: the server writes any page, open or not](decisions/2026-12-22-store-per-board.md) (current)
+- 2026-11-02 [Board switch: draw the local replica, then pull only changed elements](decisions/2026-11-02-switch-replica-then-delta.md) → 2026-12-22 [Every page on the device; page actions wait in an outbox](decisions/2026-12-22-library-on-the-device.md) (current)
+
+### Trust
+
+- 2026-10-22 [Remote access: Cloudflare tunnel behind Cloudflare Access](decisions/2026-10-22-tunnel-behind-access.md) → 2026-12-22 [Own door: passkeys on a second port, a session for a year](decisions/2026-12-22-passkey-door.md) (current)
+
 <!-- /timeline -->

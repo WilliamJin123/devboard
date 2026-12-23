@@ -61,7 +61,7 @@ app.use(
     setHeaders: (res, file) => {
       if (/[/\\]assets[/\\].*-[\w-]{8}\.\w+$/.test(file))
         res.set('Cache-Control', 'public, max-age=31536000, immutable')
-      else if (/(index\.html|sw\.js)$/.test(file)) res.set('Cache-Control', 'no-cache')
+      else if (/(index\.html|sw\.js)$/.test(file)) res.set('Cache-Control', 'no-store') // Cloudflare keeps the rest
     },
   }),
 )

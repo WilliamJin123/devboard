@@ -335,7 +335,10 @@ export function makeLocalFront(app: Express): Express {
     const b = read()
     const before = b.sessions.length + b.passkeys.length
     if (req.body?.all === true) Object.assign(b, { sessions: [], passkeys: [], invites: [] })
-    else b.sessions = b.sessions.filter(s => s.id !== req.body?.id)
+    else {
+      b.sessions = b.sessions.filter(s => s.id !== req.body?.id)
+      b.passkeys = b.passkeys.filter(k => k.id.slice(0, 8) !== req.body?.id)
+    }
     if (req.body?.all !== true && b.sessions.length + b.passkeys.length === before)
       return fail(res, 404, 'no such device')
     save()

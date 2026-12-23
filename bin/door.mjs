@@ -27,7 +27,8 @@ try {
     const { devices, passkeys } = await call('/api/local/devices')
     for (const d of devices)
       console.log(`${d.id}  ${d.device.padEnd(10)} last seen ${day(d.seen)}, in since ${day(d.since)}`)
-    console.log(devices.length ? `${passkeys.length} passkey(s)` : 'no device is signed in; draw invite lets one in')
+    for (const k of passkeys) console.log(`${k.id}  passkey    made ${day(k.added)}`)
+    if (!devices.length) console.log('no device is signed in; draw invite lets one in')
   } else {
     console.error('usage: draw invite [minutes] | draw devices [rm <id> | rm --all]')
     process.exit(2)

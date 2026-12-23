@@ -19,7 +19,7 @@ Out of scope: a native app (adds builds and updates for Pencil squeeze only); ot
 | Cost ceiling | $0. Cloudflare Free (tunnel, DNS), GitHub Free private repo | measured | the account's plan |
 | Durability | No confirmed edit lost. An unsent edit is lost only if the iPad itself is lost | guessed | design goal |
 | Recovery | Device: 0 s (opens from its own copy). Mac disk loss: last nightly push, up to 24 h of boards | measured | `agent.mjs backup`, 03:30 |
-| Growth | Today 17 boards, 17 MB JSON, 5 MB images, 16 MB video. In 12 months about 150 pages, 150 MB. First to break: the first sync of a new device | guessed | `du`, 12-22 |
+| Growth | Today 17 boards, 17 MB JSON, 5 MB images, 16 MB video. In 12 months about 150 pages, 150 MB. First to break: the first sync of a new device: 20 pages take 4 to 7 s through the tunnel | guessed; the sync is measured | `du`; two live runs, 12-22 |
 | Writers | One server process writes `projects/`. Clients write only through it. `git commit` writes `.git` | measured | `agent.mjs`, `lsof` |
 | Readers | The nightly backup (reads all boards), `draw project` (lists folders) | measured | `agent.mjs`, `bin/draw` |
 | Blast radius | Mac asleep: agents and sync wait; drawing does not. Tunnel down: the same. One broken board file: that board only | measured | "Stall test" below, `check-boards.mjs` |
@@ -171,6 +171,8 @@ Run 2026-12-22 on a throwaway server, WebKit at 1180 x 820, Mac load 45 to 77: `
 - After `CONT`, every edit was on the Mac in 1.9 s, once. No page doubled, no error in the page.
 - Nothing hung. Agents were not run during the freeze; they wait on the same process.
 - A page turn's motion ends at 600 ms, not 300. The page itself turns on the tap and takes the pen at once; a touch ends the motion.
+- The real address as a new device (Chromium, 12-22): invite to the first page 2 to 3 s, every page 4 to 7 s more, ready for offline 2.4 s after that. An agent's edit reaches the device in 0.3 to 0.4 s, his edit the Mac in 1.6 to 2.6 s.
+- Seen once, not explained: in 1 of 4 live runs an agent's `show` did not turn the tab. 82 of 82 worked on a rig with 300 ms round trips, 2 of 2 live after.
 - The network cut: `check-offline.mjs` (WebKit and Chromium), with create, rename, delete and revive.
 
 ## Order of work

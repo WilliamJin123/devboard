@@ -128,6 +128,14 @@ try {
     )
     await until('Saved', async () => /Saved/.test(await state()))
   })
+  await step('an agent leaves an empty text: the page still opens', async () => {
+    const blank = { id: 'no-words', type: 'text', x: 200, y: 0, text: '' }
+    await rig.call('/api/elements', { method: 'POST', board: 'main', body: blank })
+    await openAt('main')
+    await until('Saved', async () => /Saved/.test(await state()))
+    assert.equal(await page.getByText('did not load').count(), 0)
+    await rig.call('/api/elements/no-words', { method: 'DELETE', board: 'main' })
+  })
   await step('Mac gone: reload opens the app, and another page', async () => {
     rig.cut()
     at = 'notes/b'

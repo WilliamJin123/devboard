@@ -330,6 +330,10 @@ const isFrame = (
 ): element is Partial<Extract<ExcalidrawElement, { type: 'frame' | 'magicframe' }>> =>
   element.type === 'frame' || element.type === 'magicframe'
 
+// Nothing to see: a text with no words, a line with no length. Excalidraw drops these on load.
+const isBlank = (el: Partial<ExcalidrawElement> & { text?: string; points?: readonly unknown[] }): boolean =>
+  el.type === 'text' ? !el.text : (el.type === 'line' || el.type === 'arrow') && (el.points?.length ?? 0) < 2
+
 // A successful restore may still silently discard an unsupported or tiny
 // element. Never allow that partial scene to become a full-sync baseline.
 export const assertScenePreserved = (
@@ -342,6 +346,7 @@ export const assertScenePreserved = (
   for (const element of expected) {
     if (element.isDeleted) continue
     const restored = actualById.get(element.id)
+    if (!restored && isBlank(element)) continue
     if (!restored || restored.type !== element.type) {
       throw new Error(`Scene restore lost element ${element.id} (${element.type})`)
     }

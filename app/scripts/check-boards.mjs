@@ -270,6 +270,15 @@ const tests = {
     )
     assert.equal((await call('/api/history?page=x', {})).status, 403)
   },
+  'an empty text or a line with no points does not stop the picture of its page': async () => {
+    await call('/api/projects/open', { method: 'POST', body: { name: 'Blank' } })
+    const add = body => call('/api/elements', { method: 'POST', board: 'Blank', body })
+    await add(rect('seen'))
+    await add({ id: 'no-words', type: 'text', x: 200, y: 0, text: '' })
+    await add({ id: 'no-points', type: 'line', x: 300, y: 0, points: [] })
+    const shot = await call('/api/export/image', { method: 'POST', board: 'Blank', body: { format: 'svg' } })
+    assert.equal(shot.status, 200, shot.error)
+  },
   'a broken page fails alone': async () => {
     fs.mkdirSync(path.join(projects, 'Broken'))
     fs.writeFileSync(path.join(projects, 'Broken/canvas-state-v1.json'), '{')

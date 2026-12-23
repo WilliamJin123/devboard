@@ -45,7 +45,7 @@ export function SignIn({ done, first }: { done: () => void; first: boolean }) {
         <h2>{joining ? `Set up this ${DEVICE}` : 'Sign in to sync'}</h2>
         <p>
           {joining
-            ? 'You do this once. After that it is Face ID, about once a year.'
+            ? 'You do this once. After that it is Face ID or Touch ID, about once a year.'
             : first
               ? 'Your pages are on the Mac.'
               : `Your edits stay on this ${DEVICE} until then.`}
@@ -53,7 +53,9 @@ export function SignIn({ done, first }: { done: () => void; first: boolean }) {
       </div>
       {joining && !codeInLink() && (
         <label>
-          Code from <code>draw invite</code> on the Mac
+          <span>
+            Code from <code>draw invite</code> on the Mac
+          </span>
           <input
             value={code}
             onChange={e => setCode(e.target.value)}
@@ -72,7 +74,7 @@ export function SignIn({ done, first }: { done: () => void; first: boolean }) {
       )}
       <div className="sign-in-row">
         <button type="submit" className="btn" disabled={busy || (joining && code.replace(/\W/g, '').length < 11)}>
-          <ScanFace size={19} /> {busy ? 'Waiting…' : joining ? 'Set up Face ID' : 'Use Face ID'}
+          <ScanFace size={19} /> {busy ? 'Waiting…' : joining ? 'Make a passkey' : 'Use passkey'}
         </button>
         <button
           type="button"

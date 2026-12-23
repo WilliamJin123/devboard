@@ -7,8 +7,9 @@
 #         (agent.mjs canvas reads it at start; the page dropdown and `draw project` switch in place).
 #         ./library/wren.excalidrawlib (brand logos + catalog sets, built by library/brands.js + merge.py) is
 #         served at /lib/; import it once per browser with /#addLibrary=<that url>.
-# tunnel  draw.wrenautomation.com → canvas, Cloudflare tunnel "wren-canvas", token in tunnel.token.
-#         A Cloudflare Access app lets in the owner by emailed code; the tunnel route requires its Access JWT (originRequest.access), so nothing else gets through.
+# tunnel  Cloudflare tunnel "wren-canvas", token in tunnel.token. devboard.williamjin.dev → 127.0.0.1:3102, the
+#         passkey door (`draw invite` lets a device in). draw.wrenautomation.com → 3100, behind Cloudflare Access
+#         (originRequest.access asks for its JWT): the old address, until the iPad has moved.
 # backup  nightly 03:30: agent.mjs backup commits ./projects and pushes it (own private repo, devboard-boards).
 # License: our code PolyForm Strict 1.0.0 (LICENSE.md); app/ is the MIT fork (app/LICENSE keeps upstream's notice).
 # Repo layout: app/ = the mcp_excalidraw fork (history kept; upstream remote = yctimlin), bin/draw (linked to

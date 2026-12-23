@@ -13,7 +13,7 @@ covers:
   - app/frontend/src/Book.tsx 9a0d6e11c89122582a0c5a466a18b0bf914224be
   - app/frontend/src/NodeMenu.tsx 093ad8ce13dd1bb7bb924f3d77897db9fe97f8be
   - app/frontend/src/PageHistory.tsx d653663be001a080b77df866bb400b0adda7479b
-  - app/frontend/src/SignIn.tsx 2cc9aa80a65f23a0657d7b5227a8c4626884bf43
+  - app/frontend/src/SignIn.tsx 4e25df23e9e5d5916cb894af966343cb06144870
   - app/frontend/src/SaveState.tsx 8db90d47b5b47343de4e8da0cb4f2c15524fe4f0
   - app/frontend/src/Bar.tsx 98eb691f5c96abadf261911f2e9b862828e370c7
   - app/frontend/src/Tools.tsx e9f97223f880d42841773264f53a65137eec3f87

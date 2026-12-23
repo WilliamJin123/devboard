@@ -38,6 +38,8 @@ Priorities: never lose an edit > works with no Mac > agents keep plain files > l
 
 ## Design
 
+Drawings, kept on the Devboard itself (notebook Architecture): [the parts](2026-12-22-devboard.png), [an edit's way to the Mac](2026-12-22-devboard-sync.png), [page history](2026-12-22-devboard-history.png). The `.excalidraw` files beside them are the sources.
+
 ```
 iPad app (home screen)                      Cloudflare            Mac
 ┌──────────────────────────────┐                        ┌─────────────────────────────┐

@@ -99,7 +99,8 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
   const [shown, setShown] = useState<string | null>(null) // the page whose shapes are on the canvas
   const [showing, setShowing] = useState<Showing>('opening')
   const [connected, setConnected] = useState(false)
-  const [signedIn, setSignedIn] = useState(true)
+  // an invite in the link: this device is not in yet, so ask at once
+  const [signedIn, setSignedIn] = useState(() => !window.location.hash.startsWith('#join='))
   const [sceneStatus, setSceneStatus] = useState<SceneStatus>('loading')
   const [unsent, setUnsent] = useState(0)
   const [notice, setNotice] = useState<string | null>(null)

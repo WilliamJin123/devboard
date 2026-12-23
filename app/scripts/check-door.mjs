@@ -149,7 +149,11 @@ async function openTab() {
       automaticPresenceSimulation: true,
     },
   })
-  const shot = n => process.env.SHOTS && tab.screenshot({ path: `${process.env.SHOTS}/door-${n}.png` })
+  const shot = async n => {
+    if (!process.env.SHOTS) return
+    await tab.waitForTimeout(700) // entrances done
+    await tab.screenshot({ path: `${process.env.SHOTS}/door-${n}.png` })
+  }
   const saved = () =>
     until('Saved', async () => (await tab.locator('.save-state').getAttribute('aria-label')) === 'Saved')
   return { browser, ctx, tab, shot, saved }
@@ -161,9 +165,9 @@ async function page() {
     await step('a new device: the link from draw invite, one tap, and the pages are there', async () => {
       const { link } = await rig.call('/api/local/invite', { method: 'POST', body: {} })
       await tab.goto(link)
-      await tab.getByRole('button', { name: 'Set up Face ID' }).waitFor()
+      await tab.getByRole('button', { name: 'Make a passkey' }).waitFor()
       await shot('join')
-      await tab.getByRole('button', { name: 'Set up Face ID' }).click()
+      await tab.getByRole('button', { name: 'Make a passkey' }).click()
       await tab.locator('.pager').waitFor()
       await saved()
       assert.equal(await tab.locator('.sign-in').count(), 0)
@@ -184,7 +188,7 @@ async function page() {
         (await rig.call('/api/local/devices/rm', { method: 'POST', body: { id: devices[0].id } })).status,
         200,
       )
-      await tab.getByRole('button', { name: 'Use Face ID' }).waitFor()
+      await tab.getByRole('button', { name: 'Use passkey' }).waitFor()
       await shot('signed-out')
       await takeBox(tab)
       await tab.mouse.move(300, 400)
@@ -195,7 +199,7 @@ async function page() {
       assert.equal((await rig.elements('main')).length, 0)
     })
     await step('Face ID: the drawing goes up', async () => {
-      await tab.getByRole('button', { name: 'Use Face ID' }).click()
+      await tab.getByRole('button', { name: 'Use passkey' }).click()
       await until('the shape on the Mac', async () => (await rig.elements('main')).length === 1)
       await saved()
     })
@@ -276,11 +280,10 @@ async function move() {
     })
     await step('then it offers the new address: one tap and Face ID', async () => {
       await tab.locator('.toast').getByText('Devboard has a new address').waitFor()
-      await tab.waitForTimeout(700)
       await shot('moved')
       await tab.locator('.toast').getByRole('button', { name: 'Open' }).click()
       await tab.waitForURL(u => u.origin === door)
-      await tab.getByRole('button', { name: 'Set up Face ID' }).click()
+      await tab.getByRole('button', { name: 'Make a passkey' }).click()
       await saved()
       assert.equal((await rig.call('/api/local/devices')).devices.length, 1)
       assert.equal(await tab.locator('.toast').count(), 0)

@@ -41,6 +41,7 @@
     "type-check": "npx tsc --noEmit"
   },
   "dependencies": {
+    "@formkit/auto-animate": "^0.11.0",
     "@modelcontextprotocol/core": "2.0.0",
     "@modelcontextprotocol/server": "2.0.0",
     "@resvg/resvg-js": "^2.6.2",

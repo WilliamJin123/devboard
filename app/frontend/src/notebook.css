@@ -84,7 +84,8 @@ div.place-name { flex: 1; min-width: 210px; }
 
 /* ---- thumbnails */
 .thumb { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 4 / 3; overflow: hidden; border-radius: var(--picture); box-shadow: 0 0 0 1px var(--hair); --step: 14px; color: var(--ink-3); }
-.thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 7px; mix-blend-mode: multiply; animation: develop .3s var(--out); }
+.thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 7px; mix-blend-mode: multiply; }
+.thumb img.late { animation: develop .24s var(--out); }
 :root[data-theme="dark"] .thumb img { filter: invert(93%) hue-rotate(180deg); mix-blend-mode: lighten; }
 @keyframes develop { from { opacity: 0; filter: blur(6px); } }
 .touched { display: inline-flex; align-items: center; gap: 4px; color: var(--accent-ink); font-weight: 560; }
@@ -219,14 +220,15 @@ div.place-name { flex: 1; min-width: 210px; }
 .tile-home svg { flex: none; } .tile-home > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lib-cover { flex: none; width: 39px; margin-right: 8px; }
 .lib-cover .book-cover { border-radius: 2px 5px 5px 2px; } .lib-cover .book-pages { inset: 1px 0 1px 3px; border-radius: 2px 5px 5px 2px; }
-:root[data-fly] .lib-shelves { animation: none; }
-/* the cover moves whole; only the content under it fades, old out before new in, so no two titles meet. The sidebar and the
-   buttons hold still. A view leaves with no fade of its own: WebKit drops the cover when old and new blend. */
-:root[data-fly="now"] { & .lib-main { view-transition-name: main; } & .lib-find { view-transition-name: find; } & .lib-close { view-transition-name: close; }
-  & .lib-top > .btn { view-transition-name: first; } & .lib-top > .btn:first-of-type { view-transition-name: second; } }
-::view-transition-group(*) { animation-duration: .38s; animation-timing-function: var(--out); } ::view-transition-group(book) { z-index: 1; }
+:root[data-cross="settled"] .lib-shelves { animation: none; }
+/* One change, one motion (motion.ts). Only the part that moves is lifted off the page: what is lifted cannot be tapped, so the
+   rest stays live. The cover flies whole: WebKit drops it when old and new blend. */
+:root { view-transition-name: none; } :root[data-cross="look"] { view-transition-name: root; }
+::view-transition { pointer-events: none; }
+::view-transition-group(*) { animation-duration: .28s; animation-timing-function: var(--move); }
 ::view-transition-old(*) { animation: none; opacity: 0; } ::view-transition-new(*) { animation: none; width: 100%; height: 100%; }
-::view-transition-old(main) { animation: fade .09s reverse both; opacity: 1; } ::view-transition-new(main) { animation: fade .24s .06s both; }
+::view-transition-old(root) { opacity: 1; } ::view-transition-new(root) { animation: fade .2s both; }
+:root[data-cross="card"] .sign-in { view-transition-name: card; } ::view-transition-old(card) { animation: fade .15s reverse both; opacity: 1; }
 :is(.lib-row, .lib-row[aria-current], .menu-row, .tile-foot, .lib-ghost) .book-icon { color: color-mix(in oklch, var(--name) 72%, var(--cloth)); fill: var(--cloth); }
 .covers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; padding: 0 0 6px; }
 .covers button { display: grid; place-items: center; min-height: 56px; border: 0; border-radius: 11px; background: none; }
@@ -240,6 +242,9 @@ div.place-name { flex: 1; min-width: 210px; }
 .gone li > div { flex: 1; min-width: 0; display: grid; }
 .gone b { font-size: 16px; font-weight: 540; overflow-wrap: anywhere; }
 .gone small { font-size: 13.5px; color: var(--ink-2); }
+
+/* a finger gets an answer on touch, not on lift */
+:is(.lib-row, .kebab, .lib-close, .menu-row, .place-name, .looks button, .covers button, .quiet):active:not([aria-current], [aria-checked="true"]) { background: var(--fill); }
 
 /* ---- history: the library's side panel, then the page as it was */
 .past { display: grid; grid-template-columns: 252px minmax(0, 1fr); -webkit-user-select: none; user-select: none; }
@@ -337,7 +342,7 @@ div.place-name { flex: 1; min-width: 210px; }
   .past[data-starting-style], .past[data-ending-style], .toast[data-starting-style], .toast[data-ending-style] { transform: none; filter: none; }
   .book-cover.book-cover { transform: none; }
   .bar-btn, .dot span, .dot::after, .tile-foot b svg { transition-property: opacity, background, color; }
-  .excalidraw .selected-shape-actions > .App-menu__left, .excalidraw .App-mobile-menu, .sel-delete, .icon-panel, .save-state svg, .save-state span, .thumb img, .lib-shelves, .past-look img, .pager svg, .pager-count b, .pager-count span { animation: none; }
+  .excalidraw .selected-shape-actions > .App-menu__left, .excalidraw .App-mobile-menu, .sel-delete, .icon-panel, .save-state svg, .save-state span, .thumb img.late, .lib-shelves, .past-look img, .pager svg, .pager-count b, .pager-count span { animation: none; }
   .cover-pen path { animation: none; stroke-dashoffset: 0; }
 }
 @media (prefers-reduced-transparency: reduce) { .cover { background: var(--canvas); -webkit-backdrop-filter: none; backdrop-filter: none; } }

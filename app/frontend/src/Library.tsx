@@ -16,7 +16,7 @@ import {
   useSensors,
 } from '@dnd-kit/core'
 import { snapCenterToCursor } from '@dnd-kit/modifiers'
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { fetchJson } from './api'
 import { Book, BookIcon } from './Book'
@@ -41,6 +41,7 @@ import {
   X,
 } from './icons'
 import { FIRST, useRest } from './later'
+import { catchUp, cross, settle, unsettle, useTileMotion } from './motion'
 import { NodeMenu } from './NodeMenu'
 import { DEVICE } from './names'
 import { Name, startNaming, useIsNaming } from './naming'
@@ -90,27 +91,28 @@ const titleCover = () => document.querySelector<HTMLElement>('.lib-cover')
  * leaves it. With nothing to fly, just change it. Exactly one element holds the name at a time, or nothing moves.
  */
 function fly(from: string | undefined, to: string | null, change: () => void): void {
+  catchUp()
   const opens = cover(to)
   const start = opens ?? (from ? titleCover() : null)
-  const root = document.documentElement
-  if (!start || !document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    delete root.dataset.fly
+  if (!start) {
+    unsettle()
     change()
     return
   }
-  start.style.viewTransitionName = 'book'
   let end: HTMLElement | null = null
-  root.dataset.fly = 'now'
-  const t = document.startViewTransition(() => {
-    flushSync(change)
-    start.style.viewTransitionName = ''
-    end = opens ? titleCover() : cover(from)
-    if (end) end.style.viewTransitionName = 'book'
-  })
-  void t.finished.finally(() => {
-    if (end) end.style.viewTransitionName = ''
-    root.dataset.fly = 'done' // stays until the next plain change: without it the tiles would replay their entry
-  })
+  start.style.viewTransitionName = 'book'
+  cross(
+    'book',
+    () => {
+      flushSync(change)
+      start.style.viewTransitionName = ''
+      end = opens ? titleCover() : cover(from)
+      if (end) end.style.viewTransitionName = 'book'
+    },
+    () => {
+      if (end) end.style.viewTransitionName = ''
+    },
+  )
 }
 
 /** A place a tile can be dropped on. */
@@ -135,9 +137,16 @@ function Drop({
   )
 }
 
-function Grid({ nodes, tile, className }: { nodes: PageNode[]; tile: (n: PageNode) => ReactNode; className: string }) {
+// quiet: the list follows what he types, so it changes at once
+function Grid(props: { nodes: PageNode[]; tile: (n: PageNode) => ReactNode; className: string; quiet: boolean }) {
+  const { nodes, tile, className, quiet } = props
   const rest = useRest(nodes.length)
-  return <div className={className}>{(rest ? nodes : nodes.slice(0, FIRST)).map(tile)}</div>
+  const ref = useTileMotion<HTMLDivElement>(rest && !quiet)
+  return (
+    <div ref={ref} className={className}>
+      {(rest ? nodes : nodes.slice(0, FIRST)).map(tile)}
+    </div>
+  )
 }
 
 type Props = { setOpen: (o: boolean) => void; history: (p: PageNode) => void; shortcuts: () => void }
@@ -160,6 +169,7 @@ function Inside({ setOpen, history, shortcuts }: Props) {
   const device = useDevice()
   const [place, setPlace] = useState<Place>(() => ({ kind: 'in', id: t.byId.get(board.page ?? '')?.parent ?? null }))
   const [find, setFind] = useState('')
+  useLayoutEffect(settle, []) // the sheet carries its tiles in
   const [lifted, setLifted] = useState<string | null>(null)
   const droppedAt = useRef(0)
   const sensors = useSensors(
@@ -422,10 +432,12 @@ function Inside({ setOpen, history, shortcuts }: Props) {
             )}
             {home && !!shown.books.length && <h3>Notebooks</h3>}
             {!!shown.books.length && (
-              <Grid className="lib-grid of-books" nodes={shown.books} tile={n => tile(n, 'library')} />
+              <Grid className="lib-grid of-books" quiet={!!words} nodes={shown.books} tile={n => tile(n, 'library')} />
             )}
             {home && !!shown.books.length && !!shown.pages.length && <h3>Pages</h3>}
-            {!!shown.pages.length && <Grid className="lib-grid" nodes={shown.pages} tile={n => tile(n, 'library')} />}
+            {!!shown.pages.length && (
+              <Grid className="lib-grid" quiet={!!words} nodes={shown.pages} tile={n => tile(n, 'library')} />
+            )}
             {!shown.books.length && !shown.pages.length && (
               <div className="lib-empty">
                 {words ? (

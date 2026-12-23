@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { join, prepareSignIn, signIn, whoAmI } from './auth'
 import { ScanFace } from './icons'
+import { cross } from './motion'
 import { DEVICE } from './names'
 
 const codeInLink = (): string => /^#join=([\w-]{8,20})$/.exec(window.location.hash)?.[1] ?? ''
@@ -29,7 +30,7 @@ export function SignIn({ done, first }: { done: () => void; first: boolean }) {
       return
     }
     if (codeInLink()) window.history.replaceState(null, '', '/')
-    done()
+    cross('card', done)
   }
   return (
     <form

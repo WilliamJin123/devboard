@@ -56,6 +56,7 @@ export default function App(): JSX.Element {
 
   const shownTheme = useRef(theme)
   shownTheme.current = theme
+  const canvasTheme = useRef(theme) // what the canvas last said: it repeats the old one while a switch is under way
   const closeStyle = useCallback(() => setStyling(false), [])
   useEffect(() => {
     api?.updateScene({ appState: { theme } as never })
@@ -126,7 +127,10 @@ export default function App(): JSX.Element {
               // the page menu has the paper and Clear page
               UIOptions={{ canvasActions: { changeViewBackgroundColor: false, clearCanvas: false } }}
               onChange={(elements, appState) => {
-                if (appState?.theme && appState.theme !== shownTheme.current) choose(appState.theme) // Excalidraw's own key
+                if (appState?.theme && appState.theme !== canvasTheme.current) {
+                  canvasTheme.current = appState.theme
+                  if (appState.theme !== shownTheme.current) choose(appState.theme) // Excalidraw's own key
+                }
                 scene.changed(elements)
               }}
               initialData={{

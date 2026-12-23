@@ -10,6 +10,7 @@ import { createActor } from 'xstate'
 import { useBoard } from './board'
 import { thumbOf } from './device'
 import { Plus } from './icons'
+import { stillness } from './motion'
 import { paperVars } from './Paper'
 import { notebookOf, tree } from './pages'
 import { withoutScratch } from './Scratch'
@@ -27,7 +28,6 @@ export type TurnHandle = {
 }
 const GAP = 14 // px of table between two sheets
 const LOCK = 10 // px before a drag has a direction (GS-5)
-const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 // Past an end the sheet resists more the further it goes (GS-13)
 const resist = (x: number, width: number) => (x * width * 0.55) / (width + 0.55 * Math.abs(x))
 
@@ -59,22 +59,29 @@ export function Turn(props: {
   const box = useRef<HTMLDivElement>(null)
   const sheets = [useRef<HTMLDivElement>(null), useRef<HTMLDivElement>(null)] as const
   const [outRef, inRef] = sheets
+  const tailRef = useRef<HTMLDivElement>(null) // the page before the last turn, while a new turn overtakes it
+  const arrived = useRef(false) // the canvas holds the page that was coming
+  const base = useRef(0) // where the page on screen stands when a turn or a pull starts
   const x = useRef(0)
   const speed = useRef(0) // px per ms, at release
   const playing = useRef<{ stop: () => void } | null>(null)
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: one actor for the life of the canvas; it reads the rest through refs
-  const [actor, move] = useMemo(() => {
+  const [actor, move, here] = useMemo(() => {
     const width = () => box.current?.clientWidth ?? 1
     let dir: Dir = 1
+    let phase: 'rest' | 'pulled' | 'landing' | 'returning' = 'rest'
+    let pace = 0 // px per ms, live
+    let then = 0
     const put = (to: number) => {
       x.current = to
+      if (tailRef.current) tailRef.current.style.transform = `translate3d(${to - dir * (width() + GAP)}px,0,0)`
       if (outRef.current) outRef.current.style.transform = `translate3d(${to}px,0,0)`
       if (inRef.current) inRef.current.style.transform = `translate3d(${to + dir * (width() + GAP)}px,0,0)`
     }
     const glide = (to: number) => {
       playing.current?.stop()
-      if (still()) {
+      if (stillness()) {
         put(to)
         return void setTimeout(() => actor.send({ type: 'SETTLED' }), 0)
       }
@@ -84,6 +91,9 @@ export function Turn(props: {
         visualDuration: TURN_MS / 1000,
         velocity: speed.current * 1000,
         onUpdate: at => {
+          const t = performance.now()
+          pace = (at - x.current) / Math.max(1, t - then)
+          then = t
           put(at)
           // the last pixels of a spring take as long as the rest of it
           if (Math.abs(at - to) > 2 || Math.abs(x.current) < 1) return
@@ -128,11 +138,39 @@ export function Turn(props: {
       })
       slot?.replaceChildren(img)
     }
+    const here = () =>
+      requestAnimationFrame(() => {
+        arrived.current = true
+        actor.send({ type: 'SHOWN' })
+      })
     const actor = createActor(
       turnMachine.provide({
         actions: {
           lay: ({ context }) => {
             playing.current?.stop()
+            // A turn that overtakes one still moving starts where the page on screen stands, at its speed.
+            const step = dir * (width() + GAP)
+            const over = phase === 'landing' && arrived.current
+            base.current = over
+              ? x.current + step
+              : phase === 'returning'
+                ? x.current
+                : phase === 'pulled'
+                  ? base.current
+                  : 0
+            const same = over && dir === context.dir
+            speed.current = same ? pace : 0
+            if (phase !== 'pulled') tailRef.current?.querySelector('.turn-look')?.replaceChildren()
+            if (same && tailRef.current && outRef.current) {
+              tailRef.current.className = outRef.current.className
+              tailRef.current.style.cssText = outRef.current.style.cssText
+              tailRef.current
+                .querySelector('.turn-look')
+                ?.replaceChildren(...(outRef.current.querySelector('.turn-look')?.childNodes ?? []))
+            }
+            if (tailRef.current) tailRef.current.hidden = !same && !(phase === 'pulled' && !tailRef.current.hidden)
+            arrived.current = false
+            phase = 'pulled'
             dir = context.dir
             const from = latest.current.shown
             const live = root?.querySelector<HTMLCanvasElement>('canvas.static')
@@ -152,20 +190,26 @@ export function Turn(props: {
             if (id) void lookOf(id, next)
             box.current.dataset.on = coming.kind
             box.current.style.opacity = '1'
-            speed.current = 0
-            put(0)
+            put(base.current)
           },
           open: ({ context }) => {
+            phase = 'landing'
             const { coming } = context
             const { board, shown } = latest.current
-            if (coming.kind === 'page') void board.openPage(coming.id)
+            if (coming.kind === 'page') {
+              void board.openPage(coming.id)
+              if (coming.id === shown) here() // turned back before the other page came
+            }
             if (coming.kind === 'new') {
-              const here = shown ? tree().byId.get(shown) : undefined
-              void board.addPage(here?.parent ?? null, undefined, shown ?? undefined)
+              const beside = shown ? tree().byId.get(shown) : undefined
+              void board.addPage(beside?.parent ?? null, undefined, shown ?? undefined)
             }
           },
           slide: ({ context }) => glide(-context.dir * (width() + GAP)),
-          back: () => glide(0),
+          back: () => {
+            phase = 'returning'
+            glide(0)
+          },
           fade: () => {
             playing.current?.stop()
             playing.current = animate(1, 0, {
@@ -177,13 +221,14 @@ export function Turn(props: {
             })
           },
           clear: () => {
+            phase = 'rest'
             playing.current?.stop()
             if (box.current) delete box.current.dataset.on
           },
         },
       }),
     )
-    return [actor, put] as const
+    return [actor, put, here] as const
   }, [api])
 
   useEffect(() => {
@@ -193,9 +238,8 @@ export function Turn(props: {
   // The canvas holds the page that was coming: the sheets can go.
   useEffect(() => {
     const { coming } = actor.getSnapshot().context
-    if (props.shown && (coming.kind === 'new' || (coming.kind === 'page' && coming.id === props.shown)))
-      requestAnimationFrame(() => actor.send({ type: 'SHOWN' }))
-  }, [props.shown, actor])
+    if (props.shown && (coming.kind === 'new' || (coming.kind === 'page' && coming.id === props.shown))) here()
+  }, [props.shown, actor, here])
 
   const toward = (dir: Dir): Coming => {
     const page = latest.current.board.page
@@ -233,7 +277,7 @@ export function Turn(props: {
       }
       last = [...last.filter(p => m.timeStamp - p.t < 80), { x: m.clientX, t: m.timeStamp }]
       const w = box.current?.clientWidth ?? 1
-      move(actor.getSnapshot().context.coming.kind === 'end' ? resist(dx, w) : dx)
+      move(base.current + (actor.getSnapshot().context.coming.kind === 'end' ? resist(dx, w) : dx))
     }
     const onUp = (u: PointerEvent) => {
       if (u.pointerId !== e.pointerId) return
@@ -310,6 +354,9 @@ export function Turn(props: {
   if (!root) return null
   return createPortal(
     <div className="turn" ref={box} aria-hidden="true">
+      <div className="turn-sheet paper" ref={tailRef} hidden>
+        <div className="turn-look" />
+      </div>
       <div className="turn-sheet paper" ref={outRef}>
         <div className="turn-look" />
       </div>

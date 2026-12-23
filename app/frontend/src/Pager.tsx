@@ -149,7 +149,7 @@ function StripTile(props: {
 }) {
   const { page } = props
   const { touched } = useDevice()
-  const s = useSortable({ id: page.id })
+  const s = useSortable({ id: page.id, animateLayoutChanges: () => true }) // the others slide when one comes or goes
   const naming = useIsNaming('strip', page.id)
   return (
     <div

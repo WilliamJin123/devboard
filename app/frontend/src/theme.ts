@@ -1,5 +1,6 @@
 // Light or dark: as the device says, until the person picks one. Excalidraw's own key (⌥⇧D) counts as a pick.
 import { useSyncExternalStore } from 'react'
+import { cross } from './motion'
 
 export type Theme = 'light' | 'dark'
 export type Look = Theme | 'auto'
@@ -26,6 +27,7 @@ document.documentElement.dataset.theme = resolved()
 
 const choose = (next: Look): void => {
   if (next === look) return
+  const was = resolved()
   look = next
   try {
     if (next === 'auto') localStorage.removeItem(KEY)
@@ -33,7 +35,8 @@ const choose = (next: Look): void => {
   } catch {
     /* private mode */
   }
-  show()
+  if (resolved() === was) show()
+  else cross('look', show)
 }
 const listen = (l: () => void) => {
   listeners.add(l)

@@ -1,14 +1,12 @@
 import { expect, test } from '@playwright/test'
+import { openBlank, take } from './fixtures.mjs'
 
 // Palm rejection (frontend/src/Touch.tsx): a touch with the Pencil is the writing hand. Excalidraw must not
 // read palm + Pencil as a two-finger pinch: the stroke draws where the Pencil goes, and the board stays put.
 
 async function pen(page, request) {
-  expect((await request.post('/api/elements/sync', { data: { elements: [] } })).ok()).toBeTruthy()
-  await page.goto('/')
-  await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible()
-  await page.getByTestId('toolbar-freedraw').click({ force: true })
-  await expect(page.getByRole('radio', { name: 'Draw' })).toBeChecked()
+  await openBlank(page, request)
+  await take(page, 'Pen')
 }
 
 // A pointer event as iPad Safari sends it, on the canvas.

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { openBlank, take } from './fixtures.mjs'
 
 // Hold the pen still at the end of a stroke: it snaps (frontend/src/Snap.tsx). The mouse stands in for the Pencil.
 
@@ -16,11 +17,8 @@ async function strokes(request, ok = l => l.length === 1) {
 }
 
 async function pen(page, request) {
-  expect((await request.post('/api/elements/sync', { data: { elements: [] } })).ok()).toBeTruthy()
-  await page.goto('/')
-  await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible()
-  await page.getByTestId('toolbar-freedraw').click({ force: true })
-  await expect(page.getByRole('radio', { name: 'Draw' })).toBeChecked()
+  await openBlank(page, request)
+  await take(page, 'Pen')
 }
 
 // A path through the given screen points, with a wobble, as a hand draws.

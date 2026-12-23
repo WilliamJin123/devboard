@@ -1,10 +1,10 @@
 ---
 title: "Board pins: every command names its board; closed boards refused"
-status: current
+status: replaced
 date: 2026-11-02
 area: Sync
 replaces: []
-replaced_by: []
+replaced_by: [2026-12-22-store-per-board]
 covers: [bin/draw, app/src/server.ts]
 verified: b73c19f
 sources: [designs/2026-11-02-board-pins.md]

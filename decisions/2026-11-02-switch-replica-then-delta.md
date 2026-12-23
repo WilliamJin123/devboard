@@ -1,10 +1,10 @@
 ---
 title: "Board switch: draw the local replica, then pull only changed elements"
-status: current
+status: replaced
 date: 2026-11-02
 area: Sync
 replaces: []
-replaced_by: []
+replaced_by: [2026-12-22-library-on-the-device]
 covers: [app/src/server/projects.ts, app/frontend/src/store.ts]
 verified: b73c19f
 sources: [designs/2026-11-02-board-pins.md]

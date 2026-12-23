@@ -1,15 +1,13 @@
 import { expect, test } from '@playwright/test'
+import { openBlank, take } from './fixtures.mjs'
 
 // The text tool places a text box on a tap: mouse, and a finger on a touch screen (frontend/src/Touch.tsx).
 
 test.use({ hasTouch: true })
 
 async function textTool(page, request) {
-  expect((await request.post('/api/elements/sync', { data: { elements: [] } })).ok()).toBeTruthy()
-  await page.goto('/')
-  await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible()
-  await page.getByTestId('toolbar-text').click({ force: true })
-  await expect(page.getByRole('radio', { name: 'Text' })).toBeChecked()
+  await openBlank(page, request)
+  await take(page, 'Text')
 }
 
 async function typedAndSaved(page, request, words) {

@@ -23,7 +23,7 @@ Out of scope: a native app (adds builds and updates for Pencil squeeze only); ot
 | Writers | One server process writes `projects/`. Clients write only through it. `git commit` writes `.git` | measured | `agent.mjs`, `lsof` |
 | Readers | The nightly backup (reads all boards), `draw project` (lists folders) | measured | `agent.mjs`, `bin/draw` |
 | Blast radius | Mac asleep: agents and sync wait; drawing does not. Tunnel down: the same. One broken board file: that board only | guessed, proved by the stall test | below |
-| Alert | The page says "On this iPad" with the count of pages waiting. Backup job failure: launchd log | guessed | this design |
+| Alert | The page says "Offline", or "3 pages to send"; "Signed out" when the session ended. Backup job failure: launchd log | measured | `SaveState.tsx`, `check-offline.mjs` |
 
 ## Options: the sync core
 
@@ -94,8 +94,20 @@ Options: Tailscale (nothing public, but the VPN must stay on); Cloudflare Access
 
 ### 6. Notebook UI
 
-Precedent: PT-3 and FS-1 to FS-42 for the library (Notion's sidebar, our `Projects.tsx`). For the page itself: GoodNotes and Apple Freeform (a page counter that opens thumbnails; swipe past the last page adds one).
+Each part follows a named product. When a question comes up, look there first.
 
+| Part | Follows | What we take |
+|---|---|---|
+| Library | Apple Books, Kindle | Recent on top, then books with covers; a tap opens the book on its pages |
+| Notebook cover | Goodnotes, Paper | A plain cloth in one of 8 soft colours, the name on it, a page edge as wide as the page count |
+| Sidebar, menus, rename in place | Notion | One text edge, counts on the right, a menu per row |
+| Page strip, page counter | Goodnotes, Apple Freeform | The count opens thumbnails; past the last page is a new one |
+| Toolbar | Apple Freeform, Goodnotes | One floating row; at the thumb on a phone |
+| History | Google Docs, Figma | Days, a line per version, who edited, the page as it was |
+| Shapes | Hello Interview's diagrams | Real shapes for a queue, a cache, a database; thin lines, no coloured boxes |
+
+- **Cover flight**: the cover moves from its tile to the title, and back. Only the cover is lifted off the page, so a tap lands at any moment.
+- **Shapes**: 17 drawn shapes in `core/shapes.ts`. An agent names one (`queue`, `cache`, ...), the iPad has them in the Icons panel under "Diagram shapes". One shape is one group: its lines follow when it is resized.
 - **Pager**, bottom centre: `‹ 3 / 12 ›`. Tap the count: the strip of pages opens above it. On the last page `›` is `+`.
 - **Turn**: swipe along the pager, or from the left or right screen edge with one finger. One finger inside the page still pans. The page follows the finger; release commits by velocity.
 - **Strip**: thumbnails in order, drag to reorder, `+` at the end, a menu per page (rename, move, duplicate, delete with undo).
@@ -107,17 +119,20 @@ Field ranking (ST-36). Page tile: picture, name, "changed by Claude" mark, time.
 | State | Shows | Entered by | Next | Motion |
 |---|---|---|---|---|
 | First run, not joined | Sign-in card: Face ID, or a code | first open | joined | card rises 200 ms, blur clears |
-| Joined, first sync | The last page, then the rest; "12 of 17 pages on this iPad" | join | synced | count rolls |
+| Joined, first sync | The last page, then the rest; the Library says "12 of 17 pages are on this iPad" | join | synced | count rolls |
 | Synced | Nothing; a check in the header | sync ends | offline, saving | icon crossfade |
-| Offline | "On this iPad"; with waiting pages, the count | Mac or network away | syncing | icon crossfade |
-| Signed out | The page stays, editable; a card asks for Face ID | 401 | synced | card rises |
-| Turning | The next page follows the finger | drag | page shown, or back | 1:1, then a 260 ms spring |
+| Offline | "Offline"; with waiting pages, "2 pages to send" | Mac or network away | syncing | icon crossfade |
+| Signed out | The page stays, editable; the header says "Signed out", a card asks for Face ID | 401 | synced | card rises, fades out |
+| Turning | The next page follows the finger; a second turn carries on from where the sheet is | drag, arrows | page shown, or back | 1:1, then a 260 ms spring |
+| A notebook opens | Its cover in the title, its pages | tap | library | the cover flies, 280 ms |
+| Empty notebook | One button: First page | open | one page | tiles blur in |
+| Look | Light, dark or as the device | switch | any | the page crossfades, 200 ms |
 | Page not on this device | "This page is still on the Mac" and its thumbnail | offline, before first sync | shown | fade |
 | Last page | `+` in place of `›` | turn | new page | icon crossfade |
 | One page | `1 / 1` and `+` | open | two pages | count rolls |
 | Many pages (150) | The strip scrolls to the open page | open strip | any | rises 200 ms |
 | Long name | Two lines, then an ellipsis | rename | any | none: text wraps in place |
-| Delete | Toast with Undo | menu | undone or gone | tile shrinks 160 ms |
+| Delete, move, add | The tile goes, the others close up; delete has a toast with Undo | menu, drag | undone or gone | shrinks 160 ms, the rest slide 240 ms |
 | Action refused by the Mac | Toast names it, the tree goes back | sync | synced | tile moves back |
 | Narrow (390) | Header icons only; the strip is full width | resize | wide | none: a resize |
 
@@ -131,7 +146,7 @@ Field ranking (ST-36). Page tile: picture, name, "changed by Claude" mark, time.
 |---|---|
 | The server dies in the middle of a write | The file is written beside the old one, flushed, then renamed. The tab gets no answer, keeps the edit pending and sends it again: a no-op if it had landed |
 | A push or op runs twice | Same stamp or same op id: skipped |
-| The Mac sleeps for an hour | The socket closes; the page says "On this iPad". Edits and page actions wait. On wake they go up in order |
+| The Mac sleeps for an hour | The socket closes; the page says "Offline". Edits and page actions wait. On wake they go up in order |
 | The Mac answers in 30 s | Requests time out at 10 s and stay pending. Drawing never waits for one |
 | A Claude session and the iPad change one element | Higher version wins; the loser goes to `conflicts.jsonl` |
 | The iPad's clock is wrong | No rule reads a clock, except the times shown in History |

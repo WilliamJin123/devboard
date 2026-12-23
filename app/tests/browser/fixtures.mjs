@@ -1,3 +1,22 @@
+import { expect } from '@playwright/test'
+
+/** The page on screen, empty and in step with the server. */
+export async function openBlank(page, request) {
+  expect((await request.post('/api/elements/sync', { data: { elements: [] } })).ok()).toBeTruthy()
+  await page.goto('/')
+  await expect(page.locator('.save-state')).toHaveAttribute('aria-label', 'Saved')
+}
+/** A tool from the toolbar, by its name there. Box, Circle, Diamond and Line are in Shapes. */
+export async function take(page, tool) {
+  const tools = page.getByRole('toolbar', { name: 'Tools' })
+  if (!['Box', 'Circle', 'Diamond', 'Line'].includes(tool)) {
+    await tools.getByRole('button', { name: tool, exact: true }).click()
+    return expect(tools.getByRole('button', { name: tool, exact: true })).toHaveAttribute('aria-pressed', 'true')
+  }
+  await tools.getByRole('button', { name: 'Shapes' }).click()
+  await page.locator('.shapes').getByLabel(tool).click()
+}
+
 // Issue #109's native frame shape: no skeleton-only `children` property.
 const base = {
   x: 0,

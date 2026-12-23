@@ -1,10 +1,10 @@
 ---
 title: "Remote access: Cloudflare tunnel behind Cloudflare Access"
-status: current
+status: replaced
 date: 2026-10-22
 area: Trust
 replaces: []
-replaced_by: []
+replaced_by: [2026-12-22-passkey-door]
 covers: [agent.mjs, install.sh]
 verified: b73c19f
 sources: [install.sh header, commit 8820cbf]

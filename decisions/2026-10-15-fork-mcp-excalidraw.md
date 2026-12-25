@@ -6,7 +6,7 @@ area: Runtime
 replaces: []
 replaced_by: []
 covers: [app/src/server.ts, install.sh]
-verified: 09f1963
+verified: c385f25
 sources: [commit 8125761, commit 9382725]
 ---
 ## Problem

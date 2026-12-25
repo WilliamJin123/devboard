@@ -6,7 +6,7 @@ area: Notes
 replaces: []
 replaced_by: []
 covers: [app/src/server/notes.ts, bin/draw, bin/session-hook]
-verified: cdb85b0
+verified: 09f85e1
 sources: [commit 9333a06, commit aae9b9c, commit ce8394d]
 ---
 ## Problem

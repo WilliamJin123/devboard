@@ -1,7 +1,7 @@
 ---
 title: "Per-element merge: version, then lower versionNonce, with a copy per page in IndexedDB"
 covers: [app/src/server/elements.ts, app/frontend/src/useScene.ts, app/frontend/src/store.ts]
-verified: cdb85b0
+verified: 09f85e1
 ---
 ## In one line
 

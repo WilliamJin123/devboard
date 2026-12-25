@@ -52,7 +52,6 @@ export async function startRig(pages = ['main'], { copyOf, port: fixed, door = f
             DEVBOARD_HOST: 'localhost',
             DEVBOARD_ORIGIN: `http://localhost:${doorFront}`,
             DEVBOARD_DOOR_PORT: String(doorPort),
-            DEVBOARD_LOCAL_NAMES: 'old.localhost',
           }
         : {}),
     },

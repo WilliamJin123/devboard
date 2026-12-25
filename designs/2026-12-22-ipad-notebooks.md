@@ -196,6 +196,6 @@ Run 2026-12-22 on a throwaway server, WebKit at 1180 x 820, Mac load 45 to 77: `
 
 ## Order of work
 
-1. Store per board. 2. Tree, ids, ops, history. 3. Offline client. 4. Door and address. 5. Home screen app. 6. Notebook UI. 7. Sort the boards; draw the architecture board. 8. The old address: unsent edits there go up first (old copies are found by their former name, `check-door.mjs move`). Then it offers the new address. "Open" asks the Mac for an invite, so only Face ID is left. It stays up behind Cloudflare Access until William has moved.
+1. Store per board. 2. Tree, ids, ops, history. 3. Offline client. 4. Door and address. 5. Home screen app. 6. Notebook UI. 7. Sort the boards; draw the architecture board. 8. The old address: it offered the new one once its unsent edits were up. William moved on 12-24; the address, its tunnel route and its code were removed on 12-25. Old copies in a browser on this Mac still go up once (`check-door.mjs old`).
 9. William, 12-22: "after everything is done, i want you to do a few more ui sweeps" with the state map in hand, and self-compact between rounds. Each round: walk every row of the state table and each transition, list the faults, fix them, prove again.
 10. Then a talk with William: moving Devboard to a server, and how to design that system.

@@ -270,8 +270,7 @@ export function makeDoor(app: Express): Express {
   return door
 }
 
-const LOOPBACK = ['localhost', '127.0.0.1', '[::1]']
-const LOCAL = new Set([...LOOPBACK, ...(process.env.DEVBOARD_LOCAL_NAMES ?? '').split(',').filter(Boolean)])
+const LOCAL = new Set(['localhost', '127.0.0.1', '[::1]'])
 const nameOf = (host: string | undefined) => (host ?? '').replace(/:\d+$/, '').toLowerCase()
 export const admitLocal = (req: IncomingMessage): boolean => {
   if (!LOCAL.has(nameOf(req.headers.host))) return false
@@ -294,10 +293,8 @@ export function makeLocalFront(app: Express): Express {
     if (!admitLocal(req)) return void fail(res, 403, 'this canvas answers only to this Mac')
     next()
   })
-  // the old public name still works and says where Devboard is now
-  front.get('/api/auth/me', (req, res) => {
-    const moved = DOOR_HOST && !LOOPBACK.includes(nameOf(req.headers.host)) ? { moved: true } : {}
-    res.json({ success: true, in: true, joined: true, ...moved })
+  front.get('/api/auth/me', (_req, res) => {
+    res.json({ success: true, in: true, joined: true })
   })
   // `draw invite` and `draw devices`
   front.post('/api/local/invite', express.json(), (req, res) => {

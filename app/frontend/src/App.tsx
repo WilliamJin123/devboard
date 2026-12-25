@@ -6,12 +6,10 @@ import { Bar } from './Bar'
 import { type Board, BoardContext } from './board'
 import { Colors } from './Colors'
 import { Cover } from './Cover'
-import { useDevice } from './device'
 import { useVisit } from './folds'
 import { inkState } from './ink'
 import { Library } from './Library'
 import { openMedia, renderEmbeddable, validateEmbeddable } from './Media'
-import { useNewAddress } from './moved'
 import { NewName } from './NewName'
 import { Notify } from './Notify'
 import { openKeyboard } from './naming'
@@ -55,9 +53,6 @@ export default function App(): JSX.Element {
   const turner = useRef<TurnHandle | null>(null)
   const scene = useScene(api)
   const tree = usePages()
-  const device = useDevice()
-  const level = device.total > 0 && device.kept === device.total && !device.waiting.size
-  useNewAddress(scene.connected && level && !tree.waiting && !scene.unsent)
   const page = scene.page ? tree.byId.get(scene.page) : undefined
   const book = page?.parent ? tree.byId.get(page.parent) : undefined
   const paper = (scene.shown ? tree.byId.get(scene.shown)?.paper : undefined) ?? page?.paper ?? 'plain'

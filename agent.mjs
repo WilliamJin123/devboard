@@ -18,8 +18,6 @@ if (mode === 'canvas') {
     EXCALIDRAW_PROJECTS_DIR: path.join(DIR, 'projects'),
     EXCALIDRAW_CURRENT_FILE: path.join(DIR, 'current'),
     DEVBOARD_HOST: process.env.DEVBOARD_HOST ?? 'devboard.williamjin.dev',
-    // the old address, behind Cloudflare Access, until the iPad has moved
-    DEVBOARD_LOCAL_NAMES: process.env.DEVBOARD_LOCAL_NAMES ?? 'draw.wrenautomation.com',
   })
   const { startServer } = await import(path.join(DIR, 'app/dist/server.js'))
   await startServer()

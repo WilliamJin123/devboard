@@ -8,8 +8,7 @@
 #         ./library/wren.excalidrawlib (brand logos + catalog sets, built by library/brands.js + merge.py) is
 #         served at /lib/; import it once per browser with /#addLibrary=<that url>.
 # tunnel  Cloudflare tunnel "wren-canvas", token in tunnel.token. devboard.williamjin.dev → 127.0.0.1:3102, the
-#         passkey door (`draw invite` lets a device in). draw.wrenautomation.com → 3100, behind Cloudflare Access
-#         (originRequest.access asks for its JWT): the old address, until the iPad has moved.
+#         passkey door (`draw invite` lets a device in).
 # backup  nightly 03:30: agent.mjs backup commits ./projects and pushes it (own private repo, devboard-boards).
 # License: our code PolyForm Strict 1.0.0 (LICENSE.md); app/ is the MIT fork (app/LICENSE keeps upstream's notice).
 # Repo layout: app/ = the mcp_excalidraw fork (history kept; upstream remote = yctimlin), bin/draw (linked to
@@ -57,8 +56,6 @@ if [ "$MODE" != remove ]; then
   [ -f "$APP/dist/server.js" ] || (cd "$APP" && npm ci --no-audit --no-fund --ignore-scripts && npm run build)
   [ -f "$DIR/current" ] || echo main > "$DIR/current"
 fi
-# draw.wrenautomation.com/* has a no-Worker route (wren deploy/scripts/custom-domains.sh): without it
-# wren-portal's `*/*` route serves its own /assets/* and the page is white.
 P="<key>PATH</key><string>$(dirname "$NODE"):/opt/homebrew/bin:/usr/bin:/bin</string>"
 agent excalidraw-canvas excalidraw-canvas \
   "$P<key>HOST</key><string>127.0.0.1</string><key>PORT</key><string>3100</string>" "$NODE" "$DIR/agent.mjs" canvas

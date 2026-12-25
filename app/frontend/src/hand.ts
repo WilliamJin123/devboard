@@ -5,9 +5,12 @@ import { DEVICE } from './names'
 
 export type ToolType = ReturnType<ExcalidrawImperativeAPI['getAppState']>['activeTool']['type']
 export const hand: { held: ToolType | null; last: string } = { held: null, last: 'mouse' }
+/** The person's tool: theirs while a finger borrows selection, else the canvas's. */
+export const inHand = (now: ToolType): ToolType => (now === 'selection' && hand.held) || now
 
-/** Set by Touch.tsx: selection for one gesture, the person's own tool after it. */
-export const lent: { selection: (() => void) | null } = { selection: null }
+/** Set by Touch.tsx. selection: a finger's tool for now, the person's own when the Pencil lands. pen: the finger has
+ *  selection already, and the Pencil gets the pen. */
+export const lent: { selection: (() => void) | null; pen: (() => void) | null } = { selection: null, pen: null }
 /** Something new is selected: a finger or the mouse moves it. The Pencil still writes with the tool it had. */
 export function holdSelection(api: ExcalidrawImperativeAPI): void {
   if (DEVICE === 'iPad' && lent.selection) lent.selection()

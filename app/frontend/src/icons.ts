@@ -28,6 +28,7 @@ export {
   CloudOff,
   CloudUpload,
   Copy,
+  CopyPlus,
   Diamond,
   Eraser,
   EyeOff,

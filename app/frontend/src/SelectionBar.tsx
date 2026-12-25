@@ -1,0 +1,180 @@
+// Local patch: a bar over the selection. Words get their font and size; everything gets a copy and the bin, each one
+// undo step. Hidden while a shape is drawn, moved, resized or rotated. While words are typed only the font and size stay.
+import { CaptureUpdateAction, getCommonBounds, newElementWith } from '@excalidraw/excalidraw'
+import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
+import { useEffect, useState } from 'react'
+import { CopyPlus, Minus, Plus, Trash } from './icons'
+import { FONTS, nextSize, setLetters, wordsPicked } from './letters'
+import { copyPicked, withPicked } from './place'
+import { ONE_ROW, PHONE } from './tune'
+import { fontName } from './utils/fonts'
+import { type Box, toScreen } from './view'
+
+type Bar = {
+  box: Box
+  low: number
+  ends: boolean
+  typing: boolean
+  font: number | null
+  size: number | null
+  words: boolean
+}
+
+const [ROW, TWO_ROWS] = [48, 92] // px high; the bar takes two rows where its buttons would get too small
+const NARROW = 412 // px wide, as in look.css
+// px from the selection: from words being typed; from a line, whose ends have handles; over the handle that turns a
+// shape; under it
+const [GAP, LINE_GAP, TURN_GAP, UNDER_GAP] = [14, 24, 48, 28]
+
+const same = <T,>(xs: T[]): T | null => (xs.every(x => x === xs[0]) ? (xs[0] ?? null) : null)
+
+function barFor(api: ExcalidrawImperativeAPI): Bar | null {
+  const s = api.getAppState()
+  if (s.newElement || s.selectedElementsAreBeingDragged || s.isResizing || s.isRotating || s.viewModeEnabled)
+    return null
+  if (s.selectionElement) return null
+  const typing = !!s.editingTextElement
+  const words = wordsPicked(api)
+  const els = typing ? words : api.getSceneElements().filter(e => s.selectedElementIds[e.id])
+  const [only] = els
+  if (!only) return null
+  const [x1, y1, x2, y2] = getCommonBounds(els)
+  const h = window.innerHeight
+  const view = window.visualViewport // less than the window while the keyboard is up
+  return {
+    // the foot of the free part of the page: over the pager, and the tools of a narrow page
+    low: Math.min(h - (window.innerWidth <= PHONE ? 176 : 76), view ? view.offsetTop + view.height - 8 : h),
+    box: toScreen(api, { x: x1, y: y1, w: x2 - x1, h: y2 - y1 }),
+    // a straight line has handles on its ends only
+    ends: els.length === 1 && 'points' in only && only.points.length === 2,
+    typing,
+    font: same(words.map(w => w.fontFamily)),
+    size: same(words.map(w => Math.round(w.fontSize))),
+    words: words.length > 0,
+  }
+}
+
+// Over the selection; under it when the bars at the top leave no room; else low on the page, near the thumb.
+function placeOf({ box, low, ends, typing, words }: Bar) {
+  const w = window.innerWidth
+  const rows = words && !typing && w < NARROW
+  const height = rows ? TWO_ROWS : ROW
+  const half = Math.min(w / 2 - 8, typing || rows ? 144 : words ? 198 : 50)
+  const left = Math.min(w - 8 - half, Math.max(8 + half, box.x + box.w / 2))
+  const roof = w >= ONE_ROW || w <= PHONE ? 76 : 132
+  const near = typing ? GAP : ends ? LINE_GAP : null
+  const last = low - height
+  const over = box.y - (near ?? TURN_GAP) - height
+  if (over >= roof) return { left, top: Math.min(over, last) }
+  const under = box.y + box.h + (near ?? UNDER_GAP)
+  return { left, top: Math.min(Math.max(roof, under), last) }
+}
+
+export function SelectionBar({ api, flush }: { api: ExcalidrawImperativeAPI | null; flush: () => Promise<void> }) {
+  const [bar, setBar] = useState<Bar | null>(null)
+
+  useEffect(() => {
+    if (!api) return
+    const read = () => {
+      const next = barFor(api)
+      setBar(prev => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next))
+    }
+    read()
+    const off = api.onChange(read)
+    window.visualViewport?.addEventListener('resize', read)
+    return () => {
+      off()
+      window.visualViewport?.removeEventListener('resize', read)
+    }
+  }, [api])
+
+  if (!api || !bar) return null
+  // a button edit has no canvas touch, so autosave would wait; save now
+  const then = (work: void | Promise<void>) => void Promise.resolve(work).then(flush)
+  const remove = () => {
+    const goes = withPicked(api)
+    const gone = new Set(api.getSceneElements().flatMap(e => (goes(e) ? e.id : [])))
+    api.updateScene({
+      elements: api.getSceneElementsIncludingDeleted().map(e =>
+        gone.has(e.id)
+          ? newElementWith(e, { isDeleted: true })
+          : // locked, in a frame that goes
+            !e.isDeleted && e.frameId && gone.has(e.frameId)
+            ? newElementWith(e, { frameId: null })
+            : e,
+      ),
+      appState: { selectedElementIds: {}, selectedGroupIds: {} },
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    })
+  }
+  const { size } = bar
+  const step = (by: 1 | -1) => (
+    <button
+      type="button"
+      className="bar-btn"
+      aria-label={by > 0 ? 'Bigger' : 'Smaller'}
+      disabled={size !== null && nextSize(size, by) === size}
+      onClick={() => then(setLetters(api, { by }))}
+    >
+      {by > 0 ? <Plus size={18} /> : <Minus size={18} />}
+    </button>
+  )
+
+  return (
+    <div
+      className={`bar-group sel-bar${bar.words && !bar.typing ? ' full' : ''}`}
+      role="toolbar"
+      aria-label="Selection"
+      style={placeOf(bar)}
+      onPointerDown={e => e.stopPropagation()}
+      // the words being typed keep the keyboard
+      onMouseDown={e => e.preventDefault()}
+    >
+      {bar.words && (
+        <>
+          {FONTS.map(([font, name]) => (
+            <button
+              key={font}
+              type="button"
+              className="bar-btn font"
+              style={{ fontFamily: `"${fontName(font)}"` }}
+              aria-label={name}
+              title={name}
+              aria-pressed={bar.font === font}
+              onClick={() => then(setLetters(api, { fontFamily: font }))}
+            >
+              Aa
+            </button>
+          ))}
+          <hr />
+          {step(-1)}
+          <span className="size">{size ?? '–'}</span>
+          {step(1)}
+          {!bar.typing && <hr className="break" />}
+        </>
+      )}
+      {!bar.typing && (
+        <>
+          <button
+            type="button"
+            className="bar-btn"
+            aria-label="Duplicate"
+            title="Duplicate"
+            onClick={() => then(copyPicked(api))}
+          >
+            <CopyPlus size={19} />
+          </button>
+          <button
+            type="button"
+            className="bar-btn bin"
+            aria-label="Delete selected"
+            title="Delete"
+            onClick={() => then(remove())}
+          >
+            <Trash size={19} />
+          </button>
+        </>
+      )}
+    </div>
+  )
+}

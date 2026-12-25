@@ -14,3 +14,9 @@ export const MARKER_WIDTH = 6
 export const MARKER_OPACITY = 45 // percent
 export const WIDTHS = [0.5, 1, 2, 4] as const // the four presets in the style panel
 export const MARKER_WIDTHS = [3, 6, 8, 10] as const
+// Fingers on the page
+export const REACH_PX = 14 // how near a finger may land to a line, a stroke or a small thing and still pick it
+export const DRAG_PX = 5 // a finger that moves less than this has tapped
+export const REGRET_MS = 250 // a second finger this soon after the first: the first one meant to pan, so its drag is put back
+export const GLIDE = 0.99 // what is left of a pan's speed after each ms once the fingers lift; 0 = stops at once
+export const SIZES = [12, 14, 16, 20, 24, 28, 36, 48, 64, 96, 128] as const // the steps of − and + on words

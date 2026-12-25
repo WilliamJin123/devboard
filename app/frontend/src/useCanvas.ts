@@ -2,7 +2,7 @@
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { useEffect, useState } from 'react'
 import { INK } from '../../src/core/shape-elements'
-import { hand } from './hand'
+import { inHand } from './hand'
 import { isMarker, type Pen, penNow } from './ink'
 import { PEN_COLORS } from './tune'
 
@@ -16,8 +16,9 @@ const now = (api: ExcalidrawImperativeAPI) => {
   const inkOf = (e: { strokeColor: string }) =>
     e.strokeColor.toLowerCase() === INK.toLowerCase() ? PEN_COLORS[0] : e.strokeColor
   return {
-    tool: hand.held ?? s.activeTool.type,
+    tool: inHand(s.activeTool.type),
     picked: el ? ids.length : 0,
+    words: el ? el.type === 'text' : inHand(s.activeTool.type) === 'text',
     pen: (el ? (isMarker(el) ? 'marker' : 'pen') : penNow()) as Pen,
     color: el ? inkOf(el) : s.currentItemStrokeColor,
     width: el ? el.strokeWidth : s.currentItemStrokeWidth,

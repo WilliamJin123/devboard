@@ -5,7 +5,7 @@ import { Popover } from '@base-ui/react/popover'
 import type { AppState, ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { type RefObject, useEffect, useRef, useState } from 'react'
 import { restyle } from './edits'
-import { focusCanvas, hand, type ToolType } from './hand'
+import { focusCanvas, hand, lent, type ToolType } from './hand'
 import {
   AppWindow,
   Arrow,
@@ -71,8 +71,8 @@ const COLOR_WORDS: Record<string, string> = {
   '#ffa94d': 'Orange',
 }
 
-// Drawn with the Pencil, a shape hands back to the pen: the next stroke writes. With a mouse Excalidraw's own rule
-// stays (the shape is selected).
+// Drawn with the Pencil, a shape hands back to the pen: the next stroke writes. Drawn with a finger on an iPad it stays
+// selected, and the Pencil still writes. With a mouse Excalidraw's own rule stays (the shape is selected).
 function useBackToPen(api: ExcalidrawImperativeAPI) {
   useEffect(() => {
     let was: ToolType = api.getAppState().activeTool.type
@@ -82,14 +82,19 @@ function useBackToPen(api: ExcalidrawImperativeAPI) {
       const s = api.getAppState()
       const tool = s.activeTool.type
       if (tool !== was) {
-        owed = tool === 'selection' && DRAWN.has(was) && hand.last === 'pen' && hand.held === null
+        owed =
+          tool === 'selection' &&
+          DRAWN.has(was) &&
+          hand.held === null &&
+          (hand.last === 'pen' || (hand.last === 'touch' && DEVICE === 'iPad'))
         was = tool
       }
       if (!owed || s.newElement || s.multiElement || s.editingTextElement || s.selectedElementsAreBeingDragged) return
       owed = false
       setTimeout(() => {
-        if (api.getAppState().activeTool.type === 'selection' && !api.getAppState().editingTextElement)
-          takeUp(api, 'pen')
+        if (api.getAppState().activeTool.type !== 'selection' || api.getAppState().editingTextElement) return
+        if (hand.last === 'pen') takeUp(api, 'pen')
+        else lent.pen?.()
       }, 0)
     })
   }, [api])
@@ -128,6 +133,7 @@ export function Tools(props: {
   const { tool } = c
   const pick = (type: ToolType) => {
     if (DRAWN.has(type) && penNow() === 'marker') takeUp(api, 'pen')
+    hand.held = null
     api.setActiveTool({ type } as Parameters<ExcalidrawImperativeAPI['setActiveTool']>[0])
   }
   const place = (name: ShapeName, at?: Drop) => {
@@ -335,20 +341,24 @@ export function Tools(props: {
         className="bar-btn stroke-btn"
         aria-label="Style"
         aria-expanded={props.styleOpen}
-        title="Width and style"
+        title={c.words ? 'Font and style' : 'Width and style'}
         onClick={() => {
           if (!c.picked && !DRAWN.has(tool) && tool !== 'freedraw') takeUp(api, penNow())
           props.setStyleOpen(!props.styleOpen)
         }}
       >
-        <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
-          <path
-            d="M4 17c3-9 6.500-9.500 9-4s6 4.500 9-4"
-            stroke={c.color}
-            strokeOpacity={c.opacity / 100}
-            strokeWidth={Math.min(9, 1.4 + c.width * 1.1)}
-          />
-        </svg>
+        {c.words ? (
+          <b className="aa">Aa</b>
+        ) : (
+          <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
+            <path
+              d="M4 17c3-9 6.500-9.500 9-4s6 4.500 9-4"
+              stroke={c.color}
+              strokeOpacity={c.opacity / 100}
+              strokeWidth={Math.min(9, 1.4 + c.width * 1.1)}
+            />
+          </svg>
+        )}
       </button>
     </div>
   )

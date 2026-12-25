@@ -1,6 +1,6 @@
 // The drawn shapes in the browser: made from the same table the agents use (app/src/core/shape-drawings.ts), so
 // a shape a person taps and one Claude draws are the same thing.
-import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
+import type { ExcalidrawElement, ExcalidrawTextElement } from '@excalidraw/excalidraw/element/types'
 import {
   GROUPS,
   type Group,
@@ -12,20 +12,24 @@ import {
 } from '../../src/core/shape-drawings'
 import { drawShapeAt, FONT_SIZE, sizeFor } from '../../src/core/shape-elements'
 import type { ServerElement } from '../../src/types'
+import { fontName } from './utils/fonts'
 import { prepareServerScene } from './utils/scene'
 
 export { GROUPS, type Group, SHAPE_NAMES, SHAPES, type ShapeName, titleOf }
 
 const FAMILY = '"Comic Shanns"'
 const LINE = 1.25
+export type Letters = Partial<Pick<ExcalidrawTextElement, 'fontSize' | 'fontFamily' | 'lineHeight'>>
 let pencil: CanvasRenderingContext2D | null = null
 /** How wide and tall these words are on one line each. The font must be in. */
-export function measure(text: string, fontSize = FONT_SIZE): [number, number] {
+export function measure(text: string, letters: Letters = {}): [number, number] {
+  const { fontSize = FONT_SIZE, fontFamily, lineHeight = LINE } = letters
   pencil ??= document.createElement('canvas').getContext('2d')
   const lines = text.split('\n')
-  if (pencil) pencil.font = `${fontSize}px ${FAMILY}`
+  const name = fontFamily && fontName(fontFamily)
+  if (pencil) pencil.font = `${fontSize}px ${name ? `"${name}"` : FAMILY}`
   const width = Math.max(...lines.map(l => pencil?.measureText(l).width ?? 0))
-  return [Math.ceil(width), Math.ceil(lines.length * fontSize * LINE)]
+  return [Math.ceil(width), Math.ceil(lines.length * fontSize * lineHeight)]
 }
 export const fontIn = (text: string): Promise<unknown> =>
   document.fonts.load(`${FONT_SIZE}px ${FAMILY}`, text).catch(() => [])

@@ -354,7 +354,7 @@ div.place-name { flex: 1 1 210px; min-width: 0; }
   .past[data-starting-style], .past[data-ending-style], .toast[data-starting-style], .toast[data-ending-style] { transform: none; filter: none; }
   .book-cover.book-cover { transform: none; }
   .bar-btn, .dot span, .dot::after, .tile-foot b svg { transition-property: opacity, background, color; }
-  .excalidraw .selected-shape-actions > .App-menu__left, .excalidraw .App-mobile-menu, .sel-delete, .icon-panel, .save-state svg, .save-state span, .thumb img.late, .lib-shelves, .past-look img, .pager svg, .pager-count b, .pager-count span { animation: none; }
+  .excalidraw .selected-shape-actions > .App-menu__left, .excalidraw .App-mobile-menu, .sel-bar, .icon-panel, .save-state svg, .save-state span, .thumb img.late, .lib-shelves, .past-look img, .pager svg, .pager-count b, .pager-count span { animation: none; }
   .cover-pen path { animation: none; stroke-dashoffset: 0; }
 }
 @media (prefers-reduced-transparency: reduce) { .cover { background: var(--canvas); -webkit-backdrop-filter: none; backdrop-filter: none; } }

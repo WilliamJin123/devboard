@@ -4,7 +4,7 @@
 import { CaptureUpdateAction } from '@excalidraw/excalidraw'
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import type { AppState, ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
-import { hand } from './hand'
+import { hand, inHand } from './hand'
 import { MARKER_COLORS, MARKER_OPACITY, MARKER_WIDTH, PEN_COLORS, PEN_WIDTH } from './tune'
 
 export type Pen = 'pen' | 'marker'
@@ -47,6 +47,7 @@ export const isMarker = (e: { type: string; opacity: number }) => e.type === 'fr
 export function takeUp(api: ExcalidrawImperativeAPI, pen: Pen, color?: string): void {
   keep({ ...inks, now: pen, ...(color && { [pen]: { ...inks[pen], color } }) })
   api.updateScene({ appState: inkState() as AppState })
+  hand.held = null
   api.setActiveTool({ type: 'freedraw' })
 }
 
@@ -56,7 +57,7 @@ let marked: string | null = null // the highlighter stroke being drawn
 /** Each change on the canvas passes here. */
 export function followInk(api: ExcalidrawImperativeAPI): void {
   const s = api.getAppState()
-  const tool = hand.held ?? s.activeTool.type
+  const tool = inHand(s.activeTool.type)
   if (tool === 'freedraw' && !Object.keys(s.selectedElementIds).length) {
     const { color, width } = inks[inks.now]
     if (s.currentItemStrokeColor !== color || s.currentItemStrokeWidth !== width)

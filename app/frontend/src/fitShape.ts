@@ -10,7 +10,7 @@ const dist = (a: P, b: P) => Math.hypot(a.x - b.x, a.y - b.y)
 const lengthOf = (ps: P[]) => ps.reduce((s, p, i) => (i ? s + dist(ps[i - 1] as P, p) : 0), 0)
 
 // Distance from p to segment ab.
-function toSegment(p: P, a: P, b: P) {
+export function toSegment(p: P, a: P, b: P) {
   const dx = b.x - a.x,
     dy = b.y - a.y,
     l2 = dx * dx + dy * dy
@@ -57,7 +57,7 @@ export function resample(ps: P[], step: number): P[] {
 }
 
 // Centripetal Catmull-Rom through the control points: no loops or cusps between them.
-function spline(cs: P[], per: number): P[] {
+export function spline(cs: P[], per: number): P[] {
   if (cs.length < 3) return cs
   const pts = [cs[0] as P, ...cs, cs[cs.length - 1] as P]
   const out: P[] = []

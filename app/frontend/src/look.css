@@ -121,9 +121,19 @@ textarea, input { caret-color: var(--accent); }
 .excalidraw .cp-custom { width: 1.625rem; height: 1.625rem; border: 0; cursor: pointer; background: radial-gradient(circle, var(--swatch-color) 0 42%, transparent 44%), conic-gradient(#e03131, #f08c00, #f2d000, #2f9e44, #1971c2, #9c36b5, #e03131); }
 .cp-custom input { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; opacity: 0; cursor: pointer; }
 
-/* The bin beside a selection (SelectionDelete.tsx). */
-.sel-delete { position: fixed; z-index: 4; width: 42px; height: 42px; display: grid; place-items: center; border: 0; border-radius: var(--control); background: var(--paper); color: var(--bad); box-shadow: var(--lift); touch-action: manipulation; animation: pop .15s var(--out); }
-.sel-delete:active { background: var(--bad); color: var(--on-bad); }
+/* Over a selection: its font and size, a copy, the bin (SelectionBar.tsx). */
+.sel-bar { position: fixed; z-index: 4; touch-action: manipulation; transform: translateX(-50%); animation: bar-in .15s var(--out); }
+@keyframes bar-in { from { opacity: 0; transform: translateX(-50%) translateY(4px) scale(.97); } }
+/* 412 px: NARROW in SelectionBar.tsx. The fonts and the size, then copy and the bin. */
+@media (max-width: 411px) {
+  .sel-bar.full { flex-wrap: wrap; justify-content: center; width: 288px; height: 92px; }
+  .sel-bar.full .break { flex-basis: 100%; height: 0; margin: 0; }
+  .sel-bar.full .break ~ .bar-btn { flex: 1; }
+}
+.sel-bar .font { font-size: 19px; line-height: 1; }
+.sel-bar .size { width: 26px; text-align: center; font-size: 14px; font-variant-numeric: tabular-nums; }
+.sel-bar .bin { color: var(--bad); }
+.stroke-btn .aa { font-size: 19px; font-weight: 500; }
 
 /* Shapes and icons: the panel (ShapePanel.tsx) and the twelve under the button (Tools.tsx) */
 .icon-ghost { position: fixed; z-index: 50; width: 72px; height: 72px; padding: 6px; pointer-events: none; opacity: .92; transform: translate(-50%, -50%); background: var(--paper); box-shadow: var(--lift); border-radius: var(--control); }

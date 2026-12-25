@@ -7,12 +7,11 @@ import { useEffect } from 'react'
 import { drawParts, partsOf, shapeOf, sizeFor } from '../../src/core/shape-elements'
 import type { ServerElement } from '../../src/types'
 import { edited } from './edits'
-import { fontIn, measure, SHAPES } from './shapes'
+import { fontIn, type Letters, measure, SHAPES } from './shapes'
 import { type Point, scenePoint } from './view'
 
 type El = ExcalidrawElement
 const asServer = (e: El) => e as unknown as ServerElement
-const TWICE_MS = 300
 const TITLE_H = 40 // of a column
 
 /** The shape whose words a double tap here means: the smallest one around the point. */
@@ -44,14 +43,14 @@ function openWords(api: ExcalidrawImperativeAPI, body: El): void {
 
 const PAD = 5 // Excalidraw's own, between a label and the sides
 /** The words in lines no wider than this, broken as Excalidraw does. */
-const wrap = (words: string, width: number, size?: number): string =>
+const wrap = (words: string, width: number, letters?: Letters): string =>
   words
     .split('\n')
     .map(line => {
       const out: string[] = []
       for (const word of line.split(' ')) {
         const longer = out.length ? `${out.at(-1)} ${word}` : word
-        if (out.length && measure(longer, size)[0] <= width) out[out.length - 1] = longer
+        if (out.length && measure(longer, letters)[0] <= width) out[out.length - 1] = longer
         else out.push(word)
       }
       return out.join('\n')
@@ -75,20 +74,53 @@ function pickWhole(api: ExcalidrawImperativeAPI, body: El): void {
 
 const mid = (e: El) => e.x + e.width / 2
 
-/** The shape at the size its words need, its lines drawn again; nothing if it fits as it is. */
-function fitted(api: ExcalidrawImperativeAPI, was: El): Map<string, El> | null {
-  const all: readonly El[] = api.getSceneElements()
+/** The arrows on a shape that changed size: one that ends on a side goes out with it. */
+export function follow(all: readonly El[], was: El, next: El): El[] {
+  const out: El[] = []
+  const [left, right] = [next.x - was.x, next.x + next.width - was.x - was.width]
+  const foot = next.height - was.height
+  for (const arrow of all) {
+    if (arrow.type !== 'arrow') continue
+    const points = [...arrow.points]
+    const shift = (i: number, bound: boolean) => {
+      const p = points[i]
+      if (!p || !bound) return
+      const [x, y] = [arrow.x + p[0], arrow.y + p[1]]
+      const dx = x <= was.x + 1 ? left : x >= was.x + was.width - 1 ? right : 0
+      const dy = y >= was.y + was.height - 1 ? foot : 0
+      points[i] = [p[0] + dx, p[1] + dy] as unknown as typeof p
+    }
+    shift(0, arrow.startBinding?.elementId === was.id)
+    shift(points.length - 1, arrow.endBinding?.elementId === was.id)
+    const from = points[0]
+    if (!from || points.every((p, i) => p === arrow.points[i])) continue
+    const moved = points.map(p => [p[0] - from[0], p[1] - from[1]])
+    const [xs, ys] = [moved.map(p => p[0] as number), moved.map(p => p[1] as number)]
+    out.push(
+      edited(arrow, {
+        x: arrow.x + from[0],
+        y: arrow.y + from[1],
+        points: moved,
+        width: Math.max(...xs) - Math.min(...xs),
+        height: Math.max(...ys) - Math.min(...ys),
+      } as unknown as Partial<El>),
+    )
+  }
+  return out
+}
+
+/** The shape at the size its words need, its lines drawn again; nothing if it fits as it is, or is no drawn shape. */
+export function fitted(all: readonly El[], was: El): Map<string, El> | null {
   const body = all.find(e => e.id === was.id)
   const name = body && shapeOf(asServer(body))
   if (!body || !name || !SHAPES[name].parts) return null
   const label = all.find((e): e is ExcalidrawTextElement => e.type === 'text' && e.containerId === body.id)
-  const size = label?.fontSize
   const said = label?.originalText ?? ''
   // a shape keeps its width and grows down, as the words did while they were typed; one long word widens it
-  const longest = Math.max(0, ...said.split(/\s+/).map(w => measure(w, size)[0]))
+  const longest = Math.max(0, ...said.split(/\s+/).map(w => measure(w, label)[0]))
   const width = longest + 2 * PAD > was.width ? sizeFor(name, [longest, 0])[0] : was.width
-  const words = wrap(said, width - 2 * PAD, size)
-  const [tw, th] = words ? measure(words, size) : [0, 0]
+  const words = wrap(said, width - 2 * PAD, label)
+  const [tw, th] = words ? measure(words, label) : [0, 0]
   const height = Math.max(was.height, sizeFor(name, [0, th])[1])
   if (width === body.width && height === body.height && label?.text === words) return null
   const next = edited(body, { width, height, x: mid(was) - width / 2, y: was.y } as Partial<El>)
@@ -105,36 +137,7 @@ function fitted(api: ExcalidrawImperativeAPI, was: El): Map<string, El> | null {
     const x = text === 'corner' ? next.x + PAD : next.x + (width - tw) / 2
     out.set(label.id, edited(label, { text: words, width: tw, height: th, x, y } as Partial<El>))
   }
-  // an arrow that ends on a side goes out with it
-  const [left, right, foot] = [next.x - was.x, next.x + width - was.x - was.width, height - was.height]
-  for (const arrow of all) {
-    if (arrow.type !== 'arrow') continue
-    const points = [...arrow.points]
-    const shift = (i: number, bound: boolean) => {
-      const p = points[i]
-      if (!p || !bound) return
-      const [x, y] = [arrow.x + p[0], arrow.y + p[1]]
-      const dx = x <= was.x + 1 ? left : x >= was.x + was.width - 1 ? right : 0
-      const dy = y >= was.y + was.height - 1 ? foot : 0
-      points[i] = [p[0] + dx, p[1] + dy] as unknown as typeof p
-    }
-    shift(0, arrow.startBinding?.elementId === body.id)
-    shift(points.length - 1, arrow.endBinding?.elementId === body.id)
-    const from = points[0]
-    if (!from || points.every((p, i) => p === arrow.points[i])) continue
-    const moved = points.map(p => [p[0] - from[0], p[1] - from[1]])
-    const [xs, ys] = [moved.map(p => p[0] as number), moved.map(p => p[1] as number)]
-    out.set(
-      arrow.id,
-      edited(arrow, {
-        x: arrow.x + from[0],
-        y: arrow.y + from[1],
-        points: moved,
-        width: Math.max(...xs) - Math.min(...xs),
-        height: Math.max(...ys) - Math.min(...ys),
-      } as unknown as Partial<El>),
-    )
-  }
+  for (const arrow of follow(all, was, next)) out.set(arrow.id, arrow)
   return out
 }
 
@@ -154,17 +157,9 @@ export function ShapeLabel({ api }: { api: ExcalidrawImperativeAPI | null }) {
       openWords(api, body)
       return true
     }
+    // a finger's double tap arrives as this too (Touch.tsx)
     const twice = (e: MouseEvent) => {
       if (onCanvas(e)) open(e, { x: e.clientX, y: e.clientY })
-    }
-    // Excalidraw counts a finger's taps itself, on touchstart
-    let last = { t: Number.NEGATIVE_INFINITY, x: 0, y: 0 }
-    const touch = (e: TouchEvent) => {
-      const t = e.touches[0]
-      if (!onCanvas(e) || !t || e.touches.length > 1) return
-      const again = e.timeStamp - last.t < TWICE_MS && Math.hypot(t.clientX - last.x, t.clientY - last.y) < 24
-      last = { t: e.timeStamp, x: t.clientX, y: t.clientY }
-      if (again) open(e, { x: t.clientX, y: t.clientY })
     }
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Enter' || !e.isTrusted || e.metaKey || e.ctrlKey || !ready()) return
@@ -194,7 +189,7 @@ export function ShapeLabel({ api }: { api: ExcalidrawImperativeAPI | null }) {
         // after Excalidraw has put the words down
         setTimeout(async () => {
           await fontIn('a')
-          const next = fitted(api, before)
+          const next = fitted(api.getSceneElements(), before)
           pickWhole(api, before)
           if (!next) return
           api.updateScene({
@@ -206,12 +201,10 @@ export function ShapeLabel({ api }: { api: ExcalidrawImperativeAPI | null }) {
     })
     const early = { capture: true, passive: false }
     window.addEventListener('dblclick', twice, early)
-    window.addEventListener('touchstart', touch, early)
     window.addEventListener('keydown', key, early)
     return () => {
       off()
       window.removeEventListener('dblclick', twice, early)
-      window.removeEventListener('touchstart', touch, early)
       window.removeEventListener('keydown', key, early)
     }
   }, [api])

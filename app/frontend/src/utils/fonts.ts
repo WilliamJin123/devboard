@@ -12,6 +12,7 @@ const LATIN = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)).
 // so a tiny off-screen export of every family loads them up front.
 const ALL = Object.values(FONT_FAMILY)
 const nameOf = new Map(Object.entries(FONT_FAMILY).map(([name, family]) => [family, name]))
+export const fontName = (family: number): string | undefined => nameOf.get(family)
 const asked = new Map<number, Promise<unknown>>()
 const usable = new Set<number>()
 

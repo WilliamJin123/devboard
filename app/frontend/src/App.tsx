@@ -18,7 +18,7 @@ import { PaperSheet } from './Paper'
 import { type PageNode, usePages } from './pages'
 import { SaveState } from './SaveState'
 import { Scratch } from './Scratch'
-import { SelectionDelete } from './SelectionDelete'
+import { SelectionBar } from './SelectionBar'
 import { ShapeLabel } from './ShapeLabel'
 import { ShapePanel } from './ShapePanel'
 import { SignIn } from './SignIn'
@@ -152,7 +152,7 @@ export default function App(): JSX.Element {
                 },
               }}
             />
-            <SelectionDelete api={api} flush={scene.flush} />
+            <SelectionBar api={api} flush={scene.flush} />
             {api && (panel === 'shapes' || panel === 'icons') && (
               <ShapePanel api={api} kind={panel} setKind={setPanel} onClose={() => setPanel(null)} />
             )}

@@ -15,6 +15,7 @@ import { type Point, scenePoint, toScene } from './view'
 export type Drop = Point
 
 const MIN_PX = 120
+const COPY_PX = 24 // how far a copy lands from its original
 
 const newId = () => Math.random().toString(36).slice(2, 12) + Date.now().toString(36).slice(-4)
 // Fresh ids for a set of old ones: the same old id maps to the same new one.
@@ -59,7 +60,7 @@ function cloneAt(shapes: readonly ExcalidrawElement[], cx: number, cy: number, k
     ...(e.points && { points: e.points.map(([px, py]) => [px * k, py * k]) }),
     ...(e.fontSize && { fontSize: e.fontSize * k }),
     groupIds: (e.groupIds || []).map(gid),
-    frameId: null,
+    frameId: keep(e.frameId),
     containerId: keep(e.containerId),
     boundElements: e.boundElements?.filter(b => known.has(b.id)).map(b => ({ ...b, id: id(b.id) })) ?? null,
     startBinding:
@@ -185,4 +186,30 @@ export function placeOnCanvas(api: ExcalidrawImperativeAPI, elements: readonly E
   const k = Math.max(big, MIN_PX) / big / api.getAppState().zoom.value
   const c = at ? scenePoint(api, at) : freeSpot(api, { x: 0, y: 0, w: w * k, h: h * k })
   add(api, restoreElements(cloneAt(live, c.x, c.y, k), null))
+}
+
+/** What is picked, once more beside itself, with its labels and what a frame holds. */
+export function copyPicked(api: ExcalidrawImperativeAPI): void {
+  const goes = withPicked(api)
+  const old = api.getSceneElements().filter(goes)
+  const made = cloneAt(old, 0, 0, 1)
+  const [a, b] = [old[0], made[0]]
+  if (!a || !b) return
+  const by = COPY_PX / api.getAppState().zoom.value
+  const [dx, dy] = [a.x - b.x + by, a.y - b.y + by]
+  add(
+    api,
+    // a copy of one thing in a frame stays in that frame
+    made.map((e, i) => ({ ...e, x: e.x + dx, y: e.y + dy, frameId: e.frameId ?? old[i]?.frameId ?? null })),
+  )
+}
+/** The picked shapes, the words bound in them, and what a picked frame holds, but for what is locked. */
+export function withPicked(api: ExcalidrawImperativeAPI): (e: ExcalidrawElement) => boolean {
+  const ids = api.getAppState().selectedElementIds
+  const has = (id: string | null | undefined) => !!id && !!ids[id]
+  const locked = new Set(api.getSceneElements().flatMap(e => (e.locked ? e.id : [])))
+  return e => {
+    const box = 'containerId' in e ? e.containerId : null
+    return has(e.id) || has(box) || (has(e.frameId) && !locked.has(e.id) && !(box && locked.has(box)))
+  }
 }

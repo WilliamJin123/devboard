@@ -1,7 +1,7 @@
 // The page tree on this device: what the Mac last sent, plus this device's own actions it has not run yet.
 // An action shows at once, waits in the outbox (IndexedDB) and goes to the Mac when it answers. Each has an
 // op id, so one sent twice runs once. Design: designs/2026-12-22-ipad-notebooks.md (2).
-import { generateKeyBetween } from 'fractional-indexing'
+import { generateKeyBetween, generateNKeysBetween } from 'fractional-indexing'
 import { useSyncExternalStore } from 'react'
 import { fetchJson, post } from './api'
 import { freeName } from './names'
@@ -21,21 +21,25 @@ export type PageNode = {
   paper: Paper
   cover?: Cover
   star: boolean
+  created: number
   rev: number
   thumb: number
 }
-type Action =
+export type Action =
   | {
       do: 'create'
       kind: PageNode['kind']
       name: string
       parent: string | null
       order: string
+      created?: number
       paper?: Paper
       cover?: Cover
     }
   | { do: 'rename'; name: string }
   | { do: 'move'; parent: string | null; order: string }
+  /** Only its place among its neighbours, and only while it is still `in` there: another device may have moved it. */
+  | { do: 'order'; in: string | null; order: string }
   | { do: 'star'; on: boolean }
   | { do: 'paper'; paper: Paper }
   | { do: 'cover'; cover: Cover }
@@ -70,9 +74,10 @@ function apply(nodes: PageNode[], op: Op): PageNode[] {
     case 'create': {
       if (at) return nodes
       const parent = live(op.parent)
-      const { id, kind, order, paper = 'plain', cover } = op
+      const { id, kind, order, created = 0, paper = 'plain', cover } = op
       const name = freeName(op.name, names(parent))
-      return [...nodes, { id, kind, name, path: name, parent, order, paper, cover, star: false, rev: 0, thumb: 0 }]
+      const bare = { path: name, star: false, rev: 0, thumb: 0 }
+      return [...nodes, { id, kind, name, parent, order, created, paper, cover, ...bare }]
     }
     case 'rename':
       return at ? change({ name: freeName(op.name, names(at.parent)) }) : nodes
@@ -81,6 +86,8 @@ function apply(nodes: PageNode[], op: Op): PageNode[] {
       if (!at || branch(nodes, op.id).some(n => n.id === parent)) return nodes
       return change({ parent, order: op.order, name: freeName(at.name, names(parent)) })
     }
+    case 'order':
+      return at?.parent === op.in ? change({ order: op.order }) : nodes
     case 'star':
       return change({ star: op.on })
     case 'paper':
@@ -93,8 +100,10 @@ function apply(nodes: PageNode[], op: Op): PageNode[] {
       const ids = new Set(gone.map(n => n.id))
       return nodes.filter(n => !ids.has(n.id))
     }
-    case 'undelete':
-      return at ? nodes : [...nodes, ...(deleted.get(op.id) ?? [])]
+    case 'undelete': {
+      const [top, ...rest] = deleted.get(op.id) ?? []
+      return at || !top ? nodes : [...nodes, { ...top, parent: live(top.parent) }, ...rest]
+    }
   }
 }
 
@@ -124,26 +133,58 @@ const subscribe = (l: () => void) => {
 }
 export const usePages = (): Tree => useSyncExternalStore(subscribe, tree)
 
-/** Every page in a notebook, the ones in notebooks inside it too. */
-export const inside = (t: Tree, n: PageNode): PageNode[] =>
-  childrenOf(t.nodes, n.id).flatMap(c => (c.kind === 'page' ? [c] : inside(t, c)))
+// A notebook in a notebook is a chapter; one in a chapter, a subchapter. Nothing else about them differs, so one
+// dragged out to the library is a notebook again.
+export const isChapter = (n: PageNode): boolean => n.kind === 'notebook' && n.parent !== null
+/** A notebook is 1 deep, its chapters 2; the library itself 0. The Mac takes no page past 5 (server/tree.ts). */
+export const DEEPEST = 4
+export const depthOf = (t: Tree, id: string | null): number => (id ? (t.byId.get(id)?.path.split('/').length ?? 0) : 0)
+const pagesIn = (t: Tree, id: string | null) => childrenOf(t.nodes, id).filter(n => n.kind === 'page')
+export const chaptersIn = (t: Tree, id: string | null): PageNode[] =>
+  childrenOf(t.nodes, id).filter(n => n.kind === 'notebook')
+/** Every page in a notebook as it is read: its own first, then chapter by chapter. */
+export const inside = (t: Tree, n: PageNode): PageNode[] => [
+  ...pagesIn(t, n.id),
+  ...chaptersIn(t, n.id).flatMap(c => inside(t, c)),
+]
+/** These, in reading order. One in a chapter that goes too is left out: it goes with the chapter. */
+export const gather = (t: Tree, ids: ReadonlySet<string>, from: string | null = null): PageNode[] => [
+  ...pagesIn(t, from).filter(p => ids.has(p.id)),
+  ...chaptersIn(t, from).flatMap(c => (ids.has(c.id) ? [c] : gather(t, ids, c.id))),
+]
+export const holds = (t: Tree, outer: string, id: string | null): boolean => {
+  for (let at = id ? t.byId.get(id) : undefined; at; at = at.parent ? t.byId.get(at.parent) : undefined)
+    if (at.id === outer) return true
+  return false
+}
+const tall = (t: Tree, n: PageNode): number =>
+  n.kind === 'page' ? 1 : 1 + Math.max(1, ...childrenOf(t.nodes, n.id).map(c => tall(t, c)))
+/** Can it go there? Not into itself, and not so deep that a page in it has no room. */
+export const canGo = (t: Tree, n: PageNode, to: string | null): boolean =>
+  !(to && holds(t, n.id, to)) && depthOf(t, to) + tall(t, n) <= DEEPEST + 1
+/** Its number in the notebook: 2, and 2.1 for a subchapter. */
+export const chapterNumber = (t: Tree, n: PageNode): string => {
+  const up = n.parent ? t.byId.get(n.parent) : undefined
+  const mine = String(chaptersIn(t, n.parent).findIndex(c => c.id === n.id) + 1)
+  return up && isChapter(up) ? `${chapterNumber(t, up)}.${mine}` : mine
+}
 /** The notebook's cloth: its own choice, or one its id always gives. */
 export const coverOf = (n: PageNode): Cover =>
   n.cover ?? COVERS[Number.parseInt(n.id.slice(0, 4), 16) % COVERS.length] ?? 'plum'
 
-/** The pages beside this one, in order: its notebook. */
-export const notebookOf = (t: Tree, id: string | null): PageNode[] => {
-  const n = id ? t.byId.get(id) : undefined
-  return n ? childrenOf(t.nodes, n.parent).filter(x => x.kind === 'page') : []
+/** The whole notebook this is in, above any chapter; none for a loose page. */
+export const rootOf = (t: Tree, id: string | null): PageNode | undefined => {
+  let at = id ? t.byId.get(id) : undefined
+  while (at?.parent) at = t.byId.get(at.parent)
+  return at?.kind === 'notebook' ? at : undefined
 }
-export const orderAfter = (list: readonly PageNode[], after: PageNode | undefined, moving?: string): string => {
-  const rest = list.filter(n => n.id !== moving)
-  const i = after ? rest.findIndex(n => n.id === after.id) : -1
-  const low = i >= 0 ? (rest[i]?.order ?? null) : null
-  // two that share a key (made offline on two devices) leave no room between: step past both
-  const high = rest.slice(i + 1).find(n => low === null || n.order > low)?.order ?? null
-  return generateKeyBetween(low, high)
+/** The pages he turns through from this one: its notebook to the end, chapters too; or the loose pages. */
+export const bookOf = (t: Tree, id: string | null): PageNode[] => {
+  const root = rootOf(t, id)
+  return root ? inside(t, root) : id && t.byId.has(id) ? pagesIn(t, null) : []
 }
+export const orderAfter = (list: readonly PageNode[], after: PageNode | undefined): string =>
+  keysAfter(list, after, new Set(), 1)[0] ?? generateKeyBetween(null, null)
 
 // Tells the app: an action was refused, or the tree moved on.
 let notice: (text: string) => void = () => {}
@@ -166,9 +207,30 @@ export async function loadPages(): Promise<void> {
   derive()
 }
 
+/** `many` keys in a row: after this one, or with none before the first. `moving`: they leave their old place. */
+export const keysAfter = (
+  list: readonly PageNode[],
+  after: PageNode | undefined,
+  moving: ReadonlySet<string>,
+  many: number,
+): string[] => {
+  const rest = list.filter(n => !moving.has(n.id))
+  const i = after ? rest.findIndex(n => n.id === after.id) : -1
+  const low = i >= 0 ? (rest[i]?.order ?? null) : null
+  // two that share a key (made offline on two devices) leave no room between: step past both
+  const high = rest.slice(i + 1).find(n => low === null || n.order > low)?.order ?? null
+  return generateNKeysBetween(low, high, many)
+}
+
 /** Do it now, on this device; the Mac hears of it when it can. */
-export function act(id: string, action: Action): void {
-  outbox = [...outbox, { op: crypto.randomUUID(), id, ...action } as Op]
+export const act = (id: string, action: Action): void => actAll([[id, action]])
+export function actAll(list: readonly (readonly [string, Action])[]): void {
+  const now = Date.now()
+  const ops = list.map(([id, action]) => {
+    const made = action.do === 'create' ? { created: now } : {}
+    return { op: crypto.randomUUID(), id, ...made, ...action } as Op
+  })
+  outbox = [...outbox, ...ops]
   derive()
   void save()
   void flush()

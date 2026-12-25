@@ -68,6 +68,7 @@ iPad app (home screen)                      Cloudflare            Mac
 - `order` is a fractional index (`fractional-indexing`, already a dependency), so a reorder writes one page.
 - Old paths keep working for agents: a move writes `aliases.json` (old path → id).
 - `POST /api/tree/ops` takes a list: create, rename, move, order, star, paper, delete, undelete. Each has an op id; the server skips one it has applied. A taken name gets the next free number.
+- `order` changes a page's place in the notebook it names, and nothing if the page has left it. So a shelf arranged offline cannot pull back a page another device moved.
 - Conflicts: the last action to reach the Mac wins. A page edited on the iPad and deleted on the Mac comes back with its edits.
 
 ### 3. Full offline (serves: latency, durability)
@@ -101,7 +102,10 @@ Each part follows a named product. When a question comes up, look there first.
 | Part | Follows | What we take |
 |---|---|---|
 | Library | Apple Books, Kindle | Recent on top, then books with covers; a tap opens the book on its pages |
-| Notebook cover | Goodnotes, Paper | A plain cloth in one of 8 soft colours, the name on it, a page edge as wide as the page count |
+| Notebook cover | Goodnotes, Notability | An outline with a light wash in one of 8 soft colours, the name below it. A chapter is a small pile of pages |
+| Chapters, contents | Goodnotes outlines, Apple Books | Chapters indented under the notebook, their pages under them, each folds; a page number at the right |
+| Page slider | Apple Books, Kindle | A slider under the strip; the page number and chapter show while it moves, the page opens on the lift, one tap goes back |
+| Moving things | iPad Files, Notion | Hold and drag; a line shows the place, a tint shows "into"; held still over a closed one, it opens |
 | Sidebar, menus, rename in place | Notion | One text edge, counts on the right, a menu per row |
 | Page strip, page counter | Goodnotes, Apple Freeform | The count opens thumbnails; past the last page is a new one |
 | Toolbar | Apple Freeform, Goodnotes | One floating row; at the thumb on a phone |
@@ -112,7 +116,12 @@ Each part follows a named product. When a question comes up, look there first.
 - **Shapes**: 17 drawn shapes in `core/shapes.ts`. An agent names one (`queue`, `cache`, ...), the iPad has them in the Icons panel under "Diagram shapes". One shape is one group: its lines follow when it is resized.
 - **Pager**, bottom centre: `‹ 3 / 12 ›`. Tap the count: the strip of pages opens above it. On the last page `›` is `+`.
 - **Turn**: swipe along the pager, or from the left or right screen edge with one finger. One finger inside the page still pans. The page follows the finger; release commits by velocity.
-- **Strip**: thumbnails in order, drag to reorder, `+` at the end, a menu per page (rename, move, duplicate, delete with undo).
+- **Strip**: thumbnails in order, drag to reorder, `+` at the end, a menu per page (rename, move, duplicate, delete with undo). It opens on pictures; a switch shows the contents.
+- **Chapters** (12-24): a notebook in a notebook, up to 4 deep. Pages, slider and numbers run through the whole notebook. A chapter shows the number of its first page. Card: `decisions/2026-12-24-chapters-are-nested-notebooks.md`.
+- **Order**: a new page or chapter goes last, so a shelf starts in the order it was made. "Arrange by" date created, last edit or name writes a new order once, with Undo.
+- **Drag**: one drag layer (`shelf-drag.tsx`) for tiles, contents, sidebar and strip. Alt and an arrow does the same from the keys. `@dnd-kit/sortable` stays out: it sorts one list, and here a thing goes between lists and into tiles.
+- **A new page asks for its name** in a small field under the title. It is optional: 7 s, or the first stroke, and it goes. The keyboard opens in the same tap.
+- **Above the keyboard**: while a name is typed, its list scrolls, or the strip rises, until the field is clear (`aboveKeyboard.ts`).
 - **Paper**: plain, dots, lines, grid. Drawn by CSS behind a clear canvas, so it costs nothing per stroke. A new page takes the paper of the page before it.
 - Each page keeps its own zoom and place on this device.
 
@@ -135,12 +144,20 @@ Field ranking (ST-36). Page tile: picture, name, "changed by Claude" mark, time.
 | Many pages (150) | The strip scrolls to the open page | open strip | any | rises 200 ms |
 | Long name | Two lines, then an ellipsis | rename | any | none: text wraps in place |
 | Delete, move, add | The tile goes, the others close up; delete has a toast with Undo | menu, drag | undone or gone | shrinks 160 ms, the rest slide 240 ms |
+| New page | A field for its name under the title | any New page | named, or left as the day | rises 170 ms, leaves the same way |
+| Held for a drag | The tile dims, a small copy follows the finger; a line or a tint shows the place | hold 250 ms, or move the mouse 6 px | dropped, or back with Escape | copy 1:1; the others slide 240 ms |
+| Held still over a closed one | It opens, or unfolds | 700 ms | drop inside | the shelf's own change |
+| Moved | Toast with Undo and Open | drop, Move to | undone, or that shelf | toast 220 ms |
+| Slider in hand | The page number beside it, the chapter over the strip; the strip runs along | drag | the page opens on the lift | 1:1 |
+| Jumped | "Back to page 2" beside the slider | lift | that page, or gone at the next jump | fades, its place is kept |
+| Contents | Chapters with their pages | the switch | a page, or folded | fade; a fold slides 240 ms |
+| Several picked | Checks at the right of each name, the tiles stay; a bar with the count, Move and Delete. A page picked with its chapter goes with it | Select | done, moved or deleted: nothing stays picked | rises, leaves the same way |
 | Action refused by the Mac | Toast names it, the tree goes back | sync | synced | tile moves back |
-| Narrow (390) | Header icons only; the strip is full width | resize | wide | none: a resize |
+| Narrow (390) | Header icons only, Starred and Deleted too; the strip is full width | resize | wide | none: a resize |
 
 ## Values to tune
 
-`frontend/src/tune.ts`: turn spring (260 ms), edge zone (24 px), commit velocity (0.11 px/ms), paper step (32), paper ink (14 %), strip tile (132 px), history quiet time (3 min), session length (365 days).
+`frontend/src/tune.ts`: turn spring (260 ms), edge zone (24 px), commit velocity (0.11 px/ms), paper step (32), paper ink (14 %), strip tile (132 px), hold to open (`HOLD_MS` in `shelf-drag.tsx`, 700 ms), name field stays (`LEAVES_MS` in `NewName.tsx`, 7 s), room above the keyboard (`GAP` in `aboveKeyboard.ts`, 72 px), history quiet time (3 min), session length (365 days).
 
 ## Failures run by hand
 
@@ -153,6 +170,8 @@ Field ranking (ST-36). Page tile: picture, name, "changed by Claude" mark, time.
 | A Claude session and the iPad change one element | Higher version wins; the loser goes to `conflicts.jsonl` |
 | The iPad's clock is wrong | No rule reads a clock, except the times shown in History |
 | Two devices turn or reorder at once | Each has its own page. The last order to arrive wins |
+| One device arranges offline, another moves a page away | The page stays where it was moved |
+| A chapter is restored, but its notebook now sits too deep | It comes back at the top level, with all its pages |
 | A stolen iPad | `draw devices rm`: its next request gets 401. Boards already on it stay on it |
 | A broken board file | That board answers 500 with its name. The others work |
 

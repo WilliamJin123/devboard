@@ -171,6 +171,84 @@ const tests = {
     assert.ok(find(r, b).order < find(r, a).order)
     assert.deepEqual([find(r, a).paper, find(r, b).paper], ['dots', 'lines'])
   },
+  'the day it was made is kept through a rename, a move and a restart': async () => {
+    const [book, page, late, bare] = [uuid(), uuid(), uuid(), path.join(projects, 'By hand')]
+    const day = Date.now() - 30 * 86_400_000
+    let r = await ops(
+      { do: 'create', id: book, kind: 'notebook', name: 'Dated', parent: null, created: day },
+      { do: 'create', id: page, kind: 'page', name: 'Old', parent: null, created: day + 5 },
+      { do: 'create', id: late, kind: 'page', name: 'From tomorrow', parent: null, created: Date.now() + 1e9 },
+    )
+    assert.ok(find(r, late).created <= Date.now()) // a device with a wrong clock
+    r = await ops({ do: 'rename', id: page, name: 'Older' }, { do: 'move', id: page, parent: book })
+    assert.deepEqual([find(r, book).created, find(r, page).created], [day, day + 5])
+    fs.mkdirSync(bare)
+    await stop()
+    await start()
+    r = await call('/api/tree')
+    assert.equal(find(r, page).created, day + 5)
+    assert.ok(Math.abs(r.nodes.find(n => n.path === 'By hand').created - Date.now()) < 60_000) // the folder's own time
+  },
+  'notebooks go 4 deep, with room for a page in the last one': async () => {
+    const ids = [uuid(), uuid(), uuid(), uuid(), uuid()]
+    const r = await ops(
+      ...ids.map((id, i) => ({
+        do: 'create',
+        id,
+        kind: 'notebook',
+        name: `Level ${i + 1}`,
+        parent: ids[i - 1] ?? null,
+      })),
+      { do: 'create', id: uuid(), kind: 'page', name: 'At the bottom', parent: ids[3] },
+    )
+    assert.deepEqual(
+      r.results.map(x => x.ok),
+      [true, true, true, true, false, true],
+    )
+    const top = uuid()
+    const m = await ops(
+      { do: 'create', id: top, kind: 'notebook', name: 'Above', parent: null },
+      { do: 'move', id: ids[0], parent: top },
+      { do: 'move', id: ids[1], parent: top },
+    )
+    assert.deepEqual(
+      m.results.map(x => x.ok),
+      [true, false, true],
+    )
+  },
+  'a new order never brings back a page that was moved away': async () => {
+    const [from, to, a, b] = [uuid(), uuid(), uuid(), uuid()]
+    await ops(
+      { do: 'create', id: from, kind: 'notebook', name: 'From', parent: null },
+      { do: 'create', id: to, kind: 'notebook', name: 'To', parent: null },
+      { do: 'create', id: a, kind: 'page', name: 'Went', parent: from, order: 'a1' },
+      { do: 'create', id: b, kind: 'page', name: 'Stayed', parent: from, order: 'a2' },
+      { do: 'move', id: a, parent: to, order: 'a5' },
+    )
+    // a device that was away put them in order before it heard of the move
+    const r = await ops({ do: 'order', id: a, in: from, order: 'a8' }, { do: 'order', id: b, in: from, order: 'a7' })
+    assert.ok(r.results.every(x => x.ok))
+    assert.deepEqual([find(r, a).parent, find(r, a).order], [to, 'a5'])
+    assert.deepEqual([find(r, b).parent, find(r, b).order], [from, 'a7'])
+  },
+  'a chapter restored where it no longer fits comes back at the top, with its pages': async () => {
+    const [a, b, d, page, x, y, z] = Array.from({ length: 7 }, uuid)
+    const book = (id, name, parent) => ({ do: 'create', id, kind: 'notebook', name, parent })
+    await ops(
+      book(a, 'Low', null),
+      book(b, 'Mid', a),
+      book(d, 'Deep', b),
+      { do: 'create', id: page, kind: 'page', name: 'Bottom', parent: d },
+      book(x, 'Outer', null),
+      book(y, 'Inner', x),
+      book(z, 'Core', y),
+      { do: 'delete', id: b },
+      { do: 'move', id: a, parent: z },
+    )
+    const r = await ops({ do: 'undelete', id: b })
+    assert.equal(find(r, a).path, 'Outer/Inner/Core/Low')
+    assert.equal(find(r, page).path, 'Mid/Deep/Bottom')
+  },
   'a notebook keeps its cover through a rename and a move': async () => {
     const [a, b, page] = [uuid(), uuid(), uuid()]
     let r = await ops(

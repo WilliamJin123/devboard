@@ -19,7 +19,7 @@ import {
 } from './device'
 import { type ExportImageOptions, exportForServer } from './export'
 import { dayName } from './names'
-import { act, flush, loadPages, notebookOf, noteRev, orderAfter, pullPages, tree } from './pages'
+import { act, bookOf, flush, loadPages, noteRev, orderAfter, pullPages, tree } from './pages'
 import {
   asFileMap,
   fetchFile,
@@ -410,7 +410,7 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
       setUnsent(pendingIn(copy).length)
     } else setShowing(socketRef.current?.readyState === WebSocket.OPEN ? 'opening' : 'absent')
     tell({ type: 'show', page: id })
-    if (socketRef.current?.readyState === WebSocket.OPEN) await load()
+    if (socketRef.current?.readyState === WebSocket.OPEN) void load() // on screen already: nobody waits for the Mac
   }
 
   /** A new page after `after` (or at the end of a notebook), on screen at once, with or without the Mac. */
@@ -791,7 +791,7 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
     },
     /** A button edit has no canvas touch, so autosave would wait; save now. */
     flush: push,
-    pages: () => notebookOf(tree(), wantRef.current),
+    pages: () => bookOf(tree(), wantRef.current),
     /** Excalidraw's onChange. */
     changed: (elements: readonly { version: number }[]): void => {
       if (touchedRef.current && quietRef.current === 0) pushSoon()

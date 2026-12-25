@@ -23,9 +23,11 @@ export function Bar(props: {
   const can = useUndo()
   const naming = useIsNaming('header', page?.id)
   const namingBook = useIsNaming('book', book?.id)
+  const path = book?.path.split('/') ?? ['Library']
   const where = (
     <span className="place-book">
-      <span>{book?.name ?? 'Library'}</span>
+      {path.length > 1 && <span className="place-above">{path.slice(0, -1).join(' › ')}</span>}
+      <span>{`${path.length > 1 ? '› ' : ''}${path.at(-1)}`}</span>
       {props.state}
     </span>
   )

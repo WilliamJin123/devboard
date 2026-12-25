@@ -12,7 +12,9 @@ import {
   findNode,
   inOrder,
   isOrder,
+  MAX_DEPTH,
   META_FILE,
+  madeAt,
   makePage,
   openStores,
   PAGE_ID,
@@ -50,11 +52,13 @@ export type Op = { op: string; id: string } & (
       name: string
       parent: string | null
       order?: string
+      created?: number
       paper?: Paper
       cover?: Cover
     }
   | { do: 'rename'; name: string }
   | { do: 'move'; parent: string | null; order?: string }
+  | { do: 'order'; in: string | null; order: string }
   | { do: 'star'; on: boolean }
   | { do: 'paper'; paper: Paper }
   | { do: 'cover'; cover: Cover }
@@ -112,8 +116,8 @@ const parentPath = (nodes: PageNode[], id: string | null): string => {
 }
 
 const metaOf = (n: PageNode, change: Partial<Pick<PageNode, 'order' | 'paper' | 'cover'>> = {}) => {
-  const { order, paper, cover } = { ...n, ...change }
-  writeMeta(n.path, { id: n.id, order, ...(paper !== 'plain' ? { paper } : {}), ...(cover ? { cover } : {}) })
+  const { order, created, paper, cover } = { ...n, ...change }
+  writeMeta(n.path, { id: n.id, order, created, ...(paper !== 'plain' ? { paper } : {}), ...(cover ? { cover } : {}) })
 }
 
 // Rename a folder on disk; open boards inside it keep their stores, only the paths change.
@@ -126,11 +130,27 @@ function relocate(nodes: PageNode[], from: string, to: string): void {
   rememberPaths(nodes.filter(n => within(n.path, from)).map(n => ({ id: n.id, from: n.path })))
 }
 
+// How many folders deep it is: a page 1, a notebook always with room for a page in it.
+const tallOnDisk = (dir: string): number =>
+  fs.existsSync(path.join(dir, STATE_FILE))
+    ? 1
+    : 1 +
+      Math.max(
+        1,
+        ...fs
+          .readdirSync(dir, { withFileTypes: true })
+          .filter(d => d.isDirectory() && pageName(d.name))
+          .map(d => tallOnDisk(path.join(dir, d.name))),
+      )
+
 function undelete(id: string): PageNode {
   const note = readJson<TrashNote>(path.join(trashDir(id), TRASH_NOTE))
   if (!note) return refuse('not in the trash')
   const nodes = tree()
-  const to = freePath(parentPath(nodes, note.parent), note.name)
+  const parent = parentPath(nodes, note.parent)
+  // its notebook moved down meanwhile: too deep, the tree would not show what is in it
+  const fits = parent.split('/').filter(Boolean).length + tallOnDisk(trashDir(id)) <= MAX_DEPTH
+  const to = freePath(fits ? parent : '', note.name)
   fs.renameSync(trashDir(id), projectDir(to))
   fs.rmSync(path.join(projectDir(to), TRASH_NOTE), { force: true })
   savePaths([to], `restore ${to}`)
@@ -151,15 +171,17 @@ function run(op: Op): void {
     if (node) return
     const name = pageName(op.name) ?? refuse('that name has a character a folder cannot hold')
     const parent = parentPath(nodes, op.parent)
-    if (parent.split('/').length >= 5) refuse('notebooks go 4 deep')
+    // a notebook needs room for a page in it
+    if (parent.split('/').filter(Boolean).length >= (op.kind === 'page' ? 5 : 4)) refuse('notebooks go 4 deep')
     const siblings = nodes.filter(n => parentOf(n.path) === parent)
     const order = isOrder(op.order) ? op.order : generateKeyBetween(siblings.at(-1)?.order ?? null, null)
     const p = freePath(parent, name)
+    const created = madeAt(op.created)
     if (op.kind === 'page')
-      makePage(p, { id: op.id, order, paper: PAPERS.includes(op.paper as Paper) ? op.paper : 'plain' })
+      makePage(p, { id: op.id, order, created, paper: PAPERS.includes(op.paper as Paper) ? op.paper : 'plain' })
     else {
       fs.mkdirSync(projectDir(p), { recursive: true })
-      writeMeta(p, { id: op.id, order, ...(COVERS.includes(op.cover as Cover) ? { cover: op.cover } : {}) })
+      writeMeta(p, { id: op.id, order, created, ...(COVERS.includes(op.cover as Cover) ? { cover: op.cover } : {}) })
     }
     return
   }
@@ -168,7 +190,7 @@ function run(op: Op): void {
     return
   }
   if (!node) {
-    if (op.do === 'delete') return // gone already
+    if (op.do === 'delete' || op.do === 'order') return // gone already
     refuse('that page is gone')
   }
   switch (op.do) {
@@ -182,7 +204,11 @@ function run(op: Op): void {
     case 'move': {
       const parent = parentPath(nodes, op.parent)
       if (within(parent, node.path)) refuse('a notebook cannot go into itself')
-      const depth = Math.max(...nodes.filter(n => within(n.path, node.path)).map(n => n.path.split('/').length))
+      const depth = Math.max(
+        ...nodes
+          .filter(n => within(n.path, node.path))
+          .map(n => n.path.split('/').length + (n.kind === 'notebook' ? 1 : 0)),
+      )
       if (parent.split('/').filter(Boolean).length + depth - node.path.split('/').length + 1 > 5)
         refuse('notebooks go 4 deep')
       const siblings = nodes.filter(n => n.id !== node.id && parentOf(n.path) === parent)
@@ -194,6 +220,10 @@ function run(op: Op): void {
       savePaths([node.path, to], `move ${node.path} to ${to}`)
       return
     }
+    case 'order':
+      // moved elsewhere meanwhile: the order of its old notebook says nothing about its new one
+      if (node.parent === op.in && isOrder(op.order)) metaOf(node, { order: op.order })
+      return
     case 'star': {
       const file = path.join(projectDir(node.path), STAR_FILE)
       if (op.on) fs.writeFileSync(file, '')

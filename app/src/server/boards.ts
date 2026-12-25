@@ -7,7 +7,7 @@ import { closeStore, commitCanvasMutation, openStore } from '../core/canvas-pers
 import logger from '../logger.js'
 
 // Local patch: pages in notebooks. A page (board) is a folder that holds canvas-state-v1.json; any other
-// folder is a notebook. Each has page.json: {id, order, paper, cover}. The id is made once and never changes; the
+// folder is a notebook. Each has page.json: {id, order, created, paper, cover}. The id is made once and never changes; the
 // path is its name and place, at most 5 deep. Agents name a page by path, tabs by id.
 // Design: designs/2026-12-22-ipad-notebooks.md (1, 2). agent.mjs sets the two folders below.
 export const PROJECTS_DIR = process.env.EXCALIDRAW_PROJECTS_DIR
@@ -21,7 +21,7 @@ export const STATE_FILE = 'canvas-state-v1.json',
   THUMB_FILE = 'thumb.png',
   STAR_FILE = '.star', // an empty marker; it moves and goes to the trash with its folder
   META_FILE = 'page.json'
-const MAX_DEPTH = 5
+export const MAX_DEPTH = 5
 
 export const PAPERS = ['plain', 'dots', 'lines', 'grid'] as const
 export type Paper = (typeof PAPERS)[number]
@@ -39,6 +39,8 @@ export interface PageNode {
   /** A notebook's own choice; without one the app picks by its id. */
   cover?: Cover
   star: boolean
+  /** When it was made. It goes with the folder, so a move or a copy to another machine keeps it. */
+  created: number
   /** The state file's time; a device that holds this number holds this page. 0 for a notebook. */
   rev: number
   thumb: number
@@ -46,6 +48,7 @@ export interface PageNode {
 interface Meta {
   id: string
   order: string
+  created: number
   paper?: Paper
   cover?: Cover
 }
@@ -101,9 +104,24 @@ export const isOrder = (v: unknown): v is string => {
     return false
   }
 }
+/** A device says when it made a page offline. No time, or one that cannot be: now. */
+export const madeAt = (v: unknown): number => {
+  const now = Date.now()
+  return typeof v === 'number' && v > Date.UTC(2020, 0) && v < now ? Math.round(v) : now
+}
+// before 12-24 the time was not kept: the folder's own says it
+const folderMade = (p: string): number => {
+  const { birthtimeMs, mtimeMs } = fs.statSync(projectDir(p))
+  return madeAt(birthtimeMs || mtimeMs)
+}
 const readMeta = (p: string): Meta | null => {
   const m = readJson<Meta>(path.join(projectDir(p), META_FILE))
-  return m && PAGE_ID.test(m.id) && isOrder(m.order) ? m : null
+  if (!m || !PAGE_ID.test(m.id) || !isOrder(m.order)) return null
+  if (!m.created) {
+    m.created = folderMade(p)
+    writeMeta(p, m)
+  }
+  return m
 }
 export const writeMeta = (p: string, meta: Meta) => writeJson(path.join(projectDir(p), META_FILE), meta)
 
@@ -125,13 +143,15 @@ export function tree(): PageNode[] {
       found.push({ name: d.name, p, meta: meta && !seen.has(meta.id) ? meta : null })
       if (meta) seen.add(meta.id)
     }
-    const fresh = found.filter(f => !f.meta).sort((a, b) => a.name.localeCompare(b.name))
+    const fresh = found
+      .flatMap(f => (f.meta ? [] : [{ f, created: folderMade(f.p) }]))
+      .sort((a, b) => a.created - b.created || a.f.name.localeCompare(b.f.name))
     if (fresh.length) {
       const last = found.reduce<string | null>((m, f) => (f.meta && (!m || f.meta.order > m) ? f.meta.order : m), null)
       generateNKeysBetween(last, null, fresh.length).forEach((order, i) => {
-        const f = fresh[i]
-        if (!f) return
-        f.meta = { id: randomUUID(), order }
+        const { f, created } = fresh[i] ?? {}
+        if (!f || !created) return
+        f.meta = { id: randomUUID(), order, created }
         seen.add(f.meta.id)
         writeMeta(f.p, f.meta)
       })
@@ -149,6 +169,7 @@ export function tree(): PageNode[] {
         paper: meta.paper ?? 'plain',
         ...(meta.cover && !rev ? { cover: meta.cover } : {}),
         star: fs.existsSync(path.join(projectDir(p), STAR_FILE)),
+        created: meta.created,
         rev,
         thumb: rev ? mtime(path.join(projectDir(p), THUMB_FILE)) : 0,
       })
@@ -237,6 +258,7 @@ export function makePage(p: string, meta?: Partial<Meta>): PageNode {
   writeMeta(p, {
     id: meta?.id ?? readMeta(p)?.id ?? randomUUID(),
     order: meta?.order ?? generateKeyBetween(siblings.at(-1)?.order ?? null, null),
+    created: meta?.created ?? readMeta(p)?.created ?? Date.now(),
     ...(meta?.paper && meta.paper !== 'plain' ? { paper: meta.paper } : {}),
   })
   const id = readMeta(p)?.id as string

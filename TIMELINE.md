@@ -18,6 +18,11 @@ Each choice as problem → card, oldest first, by area. Indented: a later card t
 - **2026-12-24** The iPad turns Pencil writing into text only in native text fields (Scribble). A web page gets the strokes and no reader.
   → [Handwriting to text: Apple's own reader, on the Mac](decisions/2026-12-24-handwriting-read-on-the-mac.md)
 
+## Notebooks
+
+- **2026-12-24** He wants chapters and subchapters in a notebook, pages and notebooks he can move, and everything in the order it was made. Nested notebooks existed, but looked like books inside a book.
+  → [Chapters are nested notebooks; the shelf keeps one order that he sets](decisions/2026-12-24-chapters-are-nested-notebooks.md)
+
 ## Notes
 
 - **2026-10-22** The owner sends a note from the iPad (text, selection, a marked box) to one running Claude Code session.

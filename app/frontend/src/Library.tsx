@@ -1,90 +1,67 @@
-// The library, after Apple Books and Kindle. Left: the shelves. Right: at the top, the pages used last, then the
-// notebooks as books, then loose pages; in a notebook, what it holds. Hold a tile and drop it on a notebook to move it; the menu does the same. Works with no Mac: every
-// action lands in pages.ts at once.
+// The library, after Apple Books and Kindle. Left: the notebooks. Right: at the top, the pages used last, then the
+// notebooks as books, then loose pages; in a notebook, its pages and chapters, as pictures or as contents. A tile
+// is dragged beside another to change the order, or onto a notebook to go in; the menu and Alt with an arrow do the
+// same. Works with no Mac: every action lands in pages.ts at once.
 import { Dialog } from '@base-ui/react/dialog'
 import { Menu } from '@base-ui/react/menu'
-import {
-  DndContext,
-  type DragEndEvent,
-  DragOverlay,
-  MouseSensor,
-  pointerWithin,
-  TouchSensor,
-  useDraggable,
-  useDroppable,
-  useSensor,
-  useSensors,
-} from '@dnd-kit/core'
-import { snapCenterToCursor } from '@dnd-kit/modifiers'
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { fetchJson } from './api'
 import { Book, BookIcon } from './Book'
-import { moveNode, newNotebook, useBoard } from './board'
+import { arrange, type By, lastEdit, newNotebook, newPage, removeNodes, some, standsBy, useBoard } from './board'
+import { Deleted } from './Deleted'
 import { useDevice } from './device'
+import { fold, setShelfView, useFolded, useShelfView, useVisit, visitOver } from './folds'
 import {
+  Arranged,
   Library as Books,
-  ChevronDown,
+  ChapterPlus,
+  Check,
   ChevronLeft,
   ChevronRight,
-  File,
+  Contents,
+  FoldAll,
   Keyboard,
+  LayoutGrid,
+  More,
   NewPage,
-  Notebook,
+  NotebookMove,
   NotebookPlus,
-  Pencil,
-  Plus,
-  RotateCcw,
   Search,
+  Select,
   Star,
   Trash,
+  UnfoldAll,
   X,
 } from './icons'
 import { FIRST, useRest } from './later'
 import { catchUp, cross, settle, unsettle, useTileMotion } from './motion'
-import { NodeMenu } from './NodeMenu'
+import { Places } from './NodeMenu'
 import { DEVICE } from './names'
-import { Name, startNaming, useIsNaming } from './naming'
-import { act, childrenOf, inside, type PageNode, type Tree, usePages } from './pages'
-import { Thumb } from './Thumb'
+import { isNaming, Name, NameButton, openKeyboard, startNaming, useIsNaming } from './naming'
+import { allChapters, Outline } from './Outline'
+import {
+  bookOf,
+  chapterNumber,
+  childrenOf,
+  DEEPEST,
+  depthOf,
+  gather,
+  isChapter,
+  type PageNode,
+  usePages,
+} from './pages'
+import { Shelves } from './Side'
+import { Drop, keepInDrag, ShelfDrag } from './shelf-drag'
+import { Tile } from './Tile'
 import { type Look, useTheme } from './theme'
 
 /** What the right side shows. */
-type Place = { kind: 'in'; id: string | null } | { kind: 'starred' } | { kind: 'trash' }
-const TOP: Place = { kind: 'in', id: null }
-
-const count = new Intl.PluralRules('en')
-const pagesWord = (n: number) => `${n} ${count.select(n) === 'one' ? 'page' : 'pages'}`
-const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
-export const ago = (at: number): string => {
-  const s = (Date.now() - at) / 1000
-  if (s < 60) return 'just now'
-  for (const [unit, n, max] of [
-    ['minute', 60, 60],
-    ['hour', 3600, 24],
-    ['day', 86400, 7],
-  ] as const)
-    if (s < n * max) return rtf.format(-Math.floor(s / n), unit)
-  const then = new Date(at)
-  const old = then.getFullYear() !== new Date().getFullYear()
-  return then.toLocaleDateString(undefined, { day: 'numeric', month: 'short', ...(old && { year: 'numeric' }) })
-}
-
-type Dragged = { data: { current?: { node?: string } } } | null | undefined
-const draggedId = (d: Dragged): string => d?.data.current?.node ?? ''
-const canDrop = (t: Tree, d: Dragged, to: string | null): boolean => {
-  const n = t.byId.get(draggedId(d))
-  if (!n || n.parent === to) return false
-  for (let at = to ? t.byId.get(to) : undefined; at; at = at.parent ? t.byId.get(at.parent) : undefined)
-    if (at.id === n.id) return false
-  return true
-}
-// a page the Mac has not seen yet is the newest there is
+type View = { kind: 'in'; id: string | null } | { kind: 'starred' } | { kind: 'trash' }
+const TOP: View = { kind: 'in', id: null }
 const RECENT = 12
-const lastEdit = (n: PageNode) => n.rev || Number.MAX_SAFE_INTEGER
 
 const cover = (id: string | null | undefined) =>
-  id ? document.querySelector<HTMLElement>(`.tile[data-node="${id}"] .book`) : null
+  id ? document.querySelector<HTMLElement>(`.tile[data-node="${id}"] :is(.book, .pile)`) : null
 const titleCover = () => document.querySelector<HTMLElement>('.lib-cover')
 /**
  * Change the view with one cover in motion: from its tile to the title when a book opens, back to its tile when he
@@ -115,28 +92,6 @@ function fly(from: string | undefined, to: string | null, change: () => void): v
   )
 }
 
-/** A place a tile can be dropped on. */
-function Drop({
-  id,
-  to,
-  className,
-  children,
-}: {
-  id: string
-  to: string | null
-  className: string
-  children: ReactNode
-}) {
-  const t = usePages()
-  const d = useDroppable({ id, data: { to } })
-  const over = d.isOver && canDrop(t, d.active, to)
-  return (
-    <div ref={d.setNodeRef} className={`${className}${over ? ' over-me' : ''}`}>
-      {children}
-    </div>
-  )
-}
-
 // quiet: the list follows what he types, so it changes at once
 function Grid(props: { nodes: PageNode[]; tile: (n: PageNode) => ReactNode; className: string; quiet: boolean }) {
   const { nodes, tile, className, quiet } = props
@@ -152,10 +107,11 @@ function Grid(props: { nodes: PageNode[]; tile: (n: PageNode) => ReactNode; clas
 type Props = { setOpen: (o: boolean) => void; history: (p: PageNode) => void; shortcuts: () => void }
 export function Library(props: Props & { open: boolean }) {
   return (
-    <Dialog.Root open={props.open} onOpenChange={props.setOpen}>
+    <Dialog.Root open={props.open} onOpenChange={keepInDrag(props.setOpen)}>
       <Dialog.Portal>
         <Dialog.Backdrop className="scrim" />
-        <Dialog.Popup className="lib" aria-label="Library" initialFocus={false}>
+        {/* a new page asks for its name as the library leaves: the focus is there already */}
+        <Dialog.Popup className="lib" aria-label="Library" initialFocus={false} finalFocus={() => !isNaming('new')}>
           <Inside {...props} />
         </Dialog.Popup>
       </Dialog.Portal>
@@ -167,29 +123,32 @@ function Inside({ setOpen, history, shortcuts }: Props) {
   const board = useBoard()
   const t = usePages()
   const device = useDevice()
-  const [place, setPlace] = useState<Place>(() => ({ kind: 'in', id: t.byId.get(board.page ?? '')?.parent ?? null }))
+  const shelfView = useShelfView()
+  const visit = useVisit()
+  const [asked, setView] = useState<View>(() => ({
+    kind: 'in',
+    id: visit ? visit.id : (t.byId.get(board.page ?? '')?.parent ?? null),
+  }))
   const [find, setFind] = useState('')
+  const [marks, setPicked] = useState<ReadonlySet<string> | null>(null)
   useLayoutEffect(settle, []) // the sheet carries its tiles in
-  const [lifted, setLifted] = useState<string | null>(null)
-  const droppedAt = useRef(0)
-  const sensors = useSensors(
-    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 6 } }),
-  )
-  const book = place.kind === 'in' && place.id ? t.byId.get(place.id) : undefined
+  const book = asked.kind === 'in' && asked.id ? t.byId.get(asked.id) : undefined
+  const view = asked.kind === 'in' && !book ? TOP : asked // its notebook was deleted, here or elsewhere
   const parent = book?.id ?? null
   const words = find.trim().toLowerCase()
-  const home = place.kind === 'in' && !place.id && !words
+  const inside = view.kind === 'in' && !words
+  const home = inside && !book
   const shown = useMemo(() => {
     const some = words
       ? t.nodes.filter(n => n.name.toLowerCase().includes(words))
-      : place.kind === 'starred'
+      : view.kind === 'starred'
         ? t.nodes.filter(n => n.star)
-        : place.kind === 'in'
+        : view.kind === 'in'
           ? childrenOf(t.nodes, parent)
           : []
     return { books: some.filter(n => n.kind === 'notebook'), pages: some.filter(n => n.kind === 'page') }
-  }, [t, words, place, parent])
+  }, [t, words, view, parent])
+  const all = [...shown.pages, ...shown.books]
   // the way back in; with nothing on a shelf it would only say the loose pages twice
   const recent = useMemo(
     () =>
@@ -201,89 +160,126 @@ function Inside({ setOpen, history, shortcuts }: Props) {
         : [],
     [t, home, shown],
   )
-  const scattered = !!words || place.kind === 'starred' // tiles from many notebooks: say which
+  // a page's number is its place in the whole notebook, as on the pager
+  const numbers = useMemo(() => new Map((book ? bookOf(t, book.id) : []).map((p, i) => [p.id, i + 1])), [t, book])
+  const contents = !!book && inside && shelfView === 'contents'
+  // one that was deleted elsewhere is picked no more
+  const picked = useMemo(() => marks && new Set([...marks].filter(id => t.byId.has(id))), [marks, t])
+  const pickedNodes = useMemo(() => (picked ? gather(t, picked) : []), [picked, t])
 
-  // the lift that ends a drag is no tap
-  const tap = (f: () => void) => () => {
-    if (Date.now() - droppedAt.current > 300) f()
-  }
   // a book opened from the shelf flies to the title, and back to its place when he leaves it
-  const go = (p: Place) => {
-    const to = p.kind === 'in' ? p.id : null
-    fly(book?.id, to, () => {
+  const show = (v: View) => {
+    setFind('')
+    setView(v)
+    setPicked(null)
+  }
+  const go = (v: View) => fly(book?.id, v.kind === 'in' ? v.id : null, () => show(v))
+  const goIn = (id: string | null) => go({ kind: 'in', id })
+  const went = useRef(visit)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when a place is asked for
+  useEffect(() => {
+    if (visit && visit !== went.current) goIn(visit.id)
+    went.current = visit
+  }, [visit])
+  useEffect(() => visitOver, [])
+  // held still over a folded notebook its chapters show; over any other it opens on the right
+  const reach = (id: string | null, from: string) => {
+    const [where, isRow] = from.startsWith('side>')
+      ? ['side' as const, true]
+      : ['contents' as const, from.includes(':row>')]
+    if (isRow && id && folded.has(`${where}:${id}`)) fold(where, [id], false)
+    else if (!from.includes(':row>')) {
       setFind('')
-      setPlace(p)
-    })
+      setView({ kind: 'in', id })
+    }
   }
-  const openTile = (n: PageNode) =>
-    tap(() => {
-      if (n.kind === 'notebook') return go({ kind: 'in', id: n.id })
-      void board.openPage(n.id)
-      setOpen(false)
-    })
-  const drop = ({ active, over }: DragEndEvent) => {
-    droppedAt.current = Date.now()
-    setLifted(null)
-    const to = over?.data.current?.to as string | null | undefined
-    const n = t.byId.get(draggedId(active))
-    if (n && to !== undefined && canDrop(t, active, to)) moveNode(n, to)
+  const folded = useFolded()
+  const openPage = (id: string) => {
+    void board.openPage(id)
+    setOpen(false)
   }
+  const pick = (n: PageNode) => {
+    const next = new Set(picked)
+    if (!next.delete(n.id)) next.add(n.id)
+    setPicked(next)
+  }
+  const donePicking = () => cross('bar', () => setPicked(null))
+  const add = {
+    page: (to: string | null) => newPage(board, to, () => setOpen(false)),
+    // made where he looks, with its name open for edit
+    chapter: (to: string | null) => {
+      openKeyboard()
+      const id = newNotebook(to)
+      setFind('')
+      if (contents && to) fold('contents', [to], false)
+      else if (to !== parent) setView({ kind: 'in', id: to })
+      startNaming(to && shelfView === 'contents' ? 'contents' : 'library', id)
+    },
+  }
+  const menu = { history, add }
+
   const up: PageNode[] = []
   for (let n = book; n; n = n.parent ? t.byId.get(n.parent) : undefined) up.unshift(n)
   // a long way down: the first and the last step show, the rest wait under "…"
   const between = up.length > 2 ? up.slice(0, -2) : []
-  const lift = lifted ? t.byId.get(lifted) : undefined
-
-  const tile = (n: PageNode, on: 'recent' | 'library') => (
+  const tile = (on: 'recent' | 'library') => (n: PageNode) => (
     <Tile
       key={n.id}
-      t={t}
       n={n}
       on={on}
       here={n.id === board.page}
-      where={scattered || on === 'recent'}
-      open={openTile(n)}
-      history={history}
+      number={on !== 'library' || !inside ? undefined : isChapter(n) ? chapterNumber(t, n) : numbers.get(n.id)}
+      ordered={on === 'library' && inside}
+      where={on === 'recent' || !!words || view.kind === 'starred'}
+      picked={picked && on === 'library' ? picked.has(n.id) : undefined}
+      open={() => (picked && on === 'library' ? pick(n) : n.kind === 'notebook' ? goIn(n.id) : openPage(n.id))}
+      menu={menu}
     />
   )
+  const covers = shown.books.filter(n => !isChapter(n))
+  const piles = shown.books.filter(isChapter)
+  const books = !!covers.length && (
+    <Grid className="lib-grid of-books" quiet={!!words} nodes={covers} tile={tile('library')} />
+  )
+  const chapters = !!piles.length && <Grid className="lib-grid" quiet={!!words} nodes={piles} tile={tile('library')} />
+  const pages = !!shown.pages.length && (
+    <Grid className="lib-grid" quiet={!!words} nodes={shown.pages} tile={tile('library')} />
+  )
+  const nothing = !all.length
+
+  // each shelf stands where he left it while the library is open; a new one starts at its top
+  const shelf = words ? `find ${words}` : view.kind === 'in' ? `${parent ?? 'top'}${contents}` : view.kind
+  const main = useRef<HTMLElement>(null)
+  const spots = useRef(new Map<string, number>())
+  useLayoutEffect(() => {
+    if (main.current) main.current.scrollTop = spots.current.get(shelf) ?? 0
+  }, [shelf])
 
   return (
-    <DndContext
-      sensors={sensors}
-      collisionDetection={pointerWithin}
-      onDragStart={({ active }) => setLifted(draggedId(active))}
-      onDragEnd={drop}
-      onDragCancel={() => {
-        droppedAt.current = Date.now()
-        setLifted(null)
-      }}
-    >
+    <ShelfDrag picked={picked} reach={reach} went={donePicking}>
       <nav className="lib-side" aria-label="Notebooks">
-        <Drop id="side>top" to={null} className="lib-drop">
-          <button
-            type="button"
-            className="lib-row"
-            aria-current={!words && place.kind === 'in' && !place.id ? 'page' : undefined}
-            onClick={() => go(TOP)}
-          >
+        <Drop id="side:top" to={{ node: null }} className="lib-drop">
+          <button type="button" className="lib-row" aria-current={home ? 'page' : undefined} onClick={() => go(TOP)}>
             <Books size={18} /> Library
           </button>
         </Drop>
         <button
           type="button"
           className="lib-row"
-          aria-current={!words && place.kind === 'starred' ? 'page' : undefined}
+          aria-label="Starred"
+          aria-current={!words && view.kind === 'starred' ? 'page' : undefined}
           onClick={() => go({ kind: 'starred' })}
         >
-          <Star size={18} /> Starred
+          <Star size={18} /> <span>Starred</span>
         </button>
         <button
           type="button"
           className="lib-row"
-          aria-current={!words && place.kind === 'trash' ? 'page' : undefined}
+          aria-label="Deleted"
+          aria-current={!words && view.kind === 'trash' ? 'page' : undefined}
           onClick={() => go({ kind: 'trash' })}
         >
-          <Trash size={18} /> Deleted
+          <Trash size={18} /> <span>Deleted</span>
         </button>
         <div className="lib-head">
           <h3>Notebooks</h3>
@@ -291,12 +287,16 @@ function Inside({ setOpen, history, shortcuts }: Props) {
             type="button"
             className="kebab"
             aria-label="New notebook"
-            onClick={() => startNaming('side', newNotebook(null))}
+            title="New notebook"
+            onClick={() => {
+              openKeyboard()
+              startNaming('side', newNotebook(null))
+            }}
           >
             <NotebookPlus size={18} />
           </button>
         </div>
-        <Shelves t={t} parent={null} place={place} go={go} level={1} searching={!!words} />
+        <Shelves open={inside ? parent : null} go={goIn} />
         <footer className="lib-foot">
           <Looks />
           <button
@@ -314,30 +314,25 @@ function Inside({ setOpen, history, shortcuts }: Props) {
         </footer>
       </nav>
 
-      <section className="lib-main">
-        <header className="lib-top">
-          {book && !words && (
-            <span className="lib-cover" key={book.id}>
-              <Book node={book} />
-            </span>
-          )}
+      <section className="lib-main" ref={main} onScroll={e => spots.current.set(shelf, e.currentTarget.scrollTop)}>
+        <Drop id="top:wall" to={{ node: null, above: true, blocks: true }} className="lib-top">
           <h2>
             {words ? (
-              shown.books.length || shown.pages.length ? (
-                'Found'
-              ) : (
+              nothing ? (
                 'Not found'
+              ) : (
+                'Found'
               )
-            ) : place.kind === 'starred' ? (
+            ) : view.kind === 'starred' ? (
               'Starred'
-            ) : place.kind === 'trash' ? (
+            ) : view.kind === 'trash' ? (
               'Recently deleted'
             ) : !book ? (
               'Library'
             ) : (
               <>
                 <span className="lib-path">
-                  <Drop id="up>top" to={null} className="lib-crumb">
+                  <Drop id="up:top" to={{ node: null, above: true }} className="lib-crumb">
                     <button type="button" onClick={() => go(TOP)}>
                       <ChevronLeft size={14} className="back" /> <span>Library</span>
                     </button>
@@ -352,7 +347,7 @@ function Inside({ setOpen, history, shortcuts }: Props) {
                           <Menu.Positioner className="over" sideOffset={6} align="start" collisionPadding={10}>
                             <Menu.Popup className="menu">
                               {between.map(n => (
-                                <Menu.Item key={n.id} className="menu-row" onClick={() => go({ kind: 'in', id: n.id })}>
+                                <Menu.Item key={n.id} className="menu-row" onClick={() => goIn(n.id)}>
                                   <BookIcon node={n} /> <span className="name">{n.name}</span>
                                 </Menu.Item>
                               ))}
@@ -363,15 +358,20 @@ function Inside({ setOpen, history, shortcuts }: Props) {
                     </span>
                   )}
                   {up.slice(between.length, -1).map(n => (
-                    <Drop key={n.id} id={`up>${n.id}`} to={n.id} className="lib-crumb">
-                      <button type="button" title={n.name} onClick={() => go({ kind: 'in', id: n.id })}>
+                    <Drop key={n.id} id={`up>${n.id}`} to={{ node: n.id, above: true }} className="lib-crumb">
+                      <button type="button" title={n.name} onClick={() => goIn(n.id)}>
                         <ChevronLeft size={14} className="back" /> <ChevronRight size={14} className="next" />{' '}
                         <span>{n.name}</span>
                       </button>
                     </Drop>
                   ))}
                 </span>
-                <Name node={book} place="title" />
+                <span className="lib-title" key={book.id}>
+                  <span className="lib-cover">
+                    <Book node={book} bare />
+                  </span>
+                  <Title node={book} />
+                </span>
               </>
             )}
           </h2>
@@ -392,19 +392,37 @@ function Inside({ setOpen, history, shortcuts }: Props) {
               enterKeyHint="search"
             />
           </label>
-          {place.kind === 'in' && !words && (
+          {book && inside && !nothing && (
+            <ViewSwitch
+              contents={contents}
+              choose={c => {
+                unsettle()
+                setShelfView(c ? 'contents' : 'pictures')
+              }}
+            />
+          )}
+          {!nothing && (
+            <ShelfMenu
+              off={!!picked}
+              select={() => setPicked(new Set())}
+              arrange={inside && all.length > 1 ? { by: by => arrange(parent, by), nodes: all } : undefined}
+              chapters={contents && book ? allChapters(t, book.id).map(c => c.id) : []}
+            />
+          )}
+          {inside && (
             <>
-              <button type="button" className="btn q" onClick={() => startNaming('library', newNotebook(parent))}>
-                <NotebookPlus size={18} /> <span>New notebook</span>
-              </button>
-              <button
-                type="button"
-                className={`btn${shown.pages.length || shown.books.length ? '' : ' q'}`} // an empty notebook asks for its first page below
-                onClick={() => {
-                  void board.addPage(parent)
-                  setOpen(false)
-                }}
-              >
+              {depthOf(t, parent) < DEEPEST && (
+                <button
+                  type="button"
+                  className="kebab"
+                  aria-label={book ? 'New chapter' : 'Add notebook'}
+                  title={book ? 'New chapter' : 'New notebook'}
+                  onClick={() => add.chapter(parent)}
+                >
+                  {book ? <ChapterPlus size={20} /> : <NotebookPlus size={20} />}
+                </button>
+              )}
+              <button type="button" className="btn" onClick={() => add.page(parent)}>
                 <NewPage size={18} /> <span>New page</span>
               </button>
             </>
@@ -417,230 +435,205 @@ function Inside({ setOpen, history, shortcuts }: Props) {
               {device.kept} of {device.total} pages are on this {DEVICE}
             </p>
           )}
-        </header>
+        </Drop>
 
-        {place.kind === 'trash' && !words ? (
+        {view.kind === 'trash' && !words ? (
           <Deleted />
         ) : (
-          <div className="lib-shelves" key={words ? 'find' : place.kind === 'in' ? (place.id ?? 'top') : place.kind}>
-            {!!recent.length && (
+          <Drop
+            key={words ? 'find' : shelf}
+            id="shelf:floor"
+            to={{ node: parent, floor: true }}
+            off={!inside} // what he finds or starred is not kept here
+            className="lib-shelves"
+          >
+            {!!recent.length && !picked && (
               <>
                 <h3>Recent</h3>
-                <div className="lib-row-of">{recent.map(n => tile(n, 'recent'))}</div>
+                <Drop id="recent:wall" to={{ node: null, blocks: true }} className="lib-row-of">
+                  {recent.map(tile('recent'))}
+                </Drop>
               </>
             )}
-            {home && !!shown.books.length && <h3>Notebooks</h3>}
-            {!!shown.books.length && (
-              <Grid className="lib-grid of-books" quiet={!!words} nodes={shown.books} tile={n => tile(n, 'library')} />
+            {contents && book && !nothing ? (
+              <Outline
+                top={book}
+                on="contents"
+                here={board.page}
+                numbers={numbers}
+                picked={picked}
+                pick={pick}
+                open={p => openPage(p.id)}
+                menu={menu}
+              />
+            ) : book && inside ? (
+              <>
+                {pages}
+                {chapters && pages && <h3>Chapters</h3>}
+                {chapters}
+              </>
+            ) : (
+              <>
+                {home && books && <h3>Notebooks</h3>}
+                {books}
+                {chapters}
+                {home && books && pages && <h3>Pages</h3>}
+                {pages}
+              </>
             )}
-            {home && !!shown.books.length && !!shown.pages.length && <h3>Pages</h3>}
-            {!!shown.pages.length && (
-              <Grid className="lib-grid" quiet={!!words} nodes={shown.pages} tile={n => tile(n, 'library')} />
-            )}
-            {!shown.books.length && !shown.pages.length && (
+            {nothing && (
               <div className="lib-empty">
-                {words ? (
-                  `No page or notebook has “${find.trim()}” in its name.`
-                ) : place.kind === 'starred' ? (
-                  'Star a page or a notebook from its menu. It shows here.'
-                ) : (
-                  <>
-                    <p>This notebook has no pages yet.</p>
-                    <button
-                      type="button"
-                      className="btn"
-                      onClick={() => {
-                        void board.addPage(parent)
-                        setOpen(false)
-                      }}
-                    >
-                      <Plus size={18} /> First page
-                    </button>
-                  </>
-                )}
+                {words
+                  ? `No page or notebook has “${find.trim()}” in its name.`
+                  : view.kind === 'starred'
+                    ? 'Star a page or a notebook from its menu. It shows here.'
+                    : book && (
+                        <>
+                          <p>{`This ${isChapter(book) ? 'chapter' : 'notebook'} has no pages yet.`}</p>
+                          <button type="button" className="btn q" onClick={() => add.page(book.id)}>
+                            <NewPage size={18} /> First page
+                          </button>
+                        </>
+                      )}
               </div>
             )}
-          </div>
+          </Drop>
+        )}
+        {picked && (
+          <PickedBar
+            many={picked.size}
+            nodes={pickedNodes}
+            remove={() => removeNodes(board, pickedNodes)}
+            done={donePicking}
+          />
         )}
       </section>
-      <DragOverlay dropAnimation={null} modifiers={[snapCenterToCursor]}>
-        {lift && (
-          <div className="lib-ghost">
-            {lift.kind === 'notebook' ? <BookIcon node={lift} size={26} /> : <Thumb page={lift} />}
-            {lift.name}
-          </div>
-        )}
-      </DragOverlay>
-    </DndContext>
+    </ShelfDrag>
   )
 }
 
-/** Two levels; a deeper notebook opens on the right, and its shown parent keeps the tint (FS-3, FS-42). */
-function Shelves(props: {
-  t: Tree
-  parent: string | null
-  place: Place
-  go: (p: Place) => void
-  level: number
-  searching: boolean
-}) {
-  const { t, place } = props
-  const open = place.kind === 'in' && !props.searching ? place.id : null
-  const under = (n: PageNode): boolean => {
-    for (let at = open ? t.byId.get(open) : undefined; at; at = at.parent ? t.byId.get(at.parent) : undefined)
-      if (at.id === n.id) return true
-    return false
-  }
-  return childrenOf(t.nodes, props.parent)
-    .filter(n => n.kind === 'notebook')
-    .map(n => {
-      const on = open === n.id || (props.level === 2 && under(n))
-      return (
-        <div key={n.id}>
-          <Drop id={`side>${n.id}`} to={n.id} className={`lib-drop${props.level === 2 ? ' level-2' : ''}`}>
-            <button
-              type="button"
-              className="lib-row"
-              title={n.name}
-              aria-current={on ? 'page' : undefined}
-              onClick={() => props.go({ kind: 'in', id: n.id })}
-            >
-              <BookIcon node={n} /> <Name node={n} place="side" />
-              <i>{inside(t, n).length}</i>
-            </button>
-          </Drop>
-          {props.level === 1 && <Shelves {...props} parent={n.id} level={2} />}
-        </div>
-      )
-    })
+function Title({ node }: { node: PageNode }) {
+  const naming = useIsNaming('title', node.id)
+  return naming ? <Name node={node} place="title" /> : <NameButton node={node} place="title" />
 }
 
-function Tile(props: {
-  t: Tree
-  n: PageNode
-  on: 'recent' | 'library'
-  here: boolean
-  where: boolean
-  open: () => void
-  history: (p: PageNode) => void
-}) {
-  const { t, n, on } = props
-  const { touched, waiting } = useDevice()
-  const drag = useDraggable({ id: `${on}>${n.id}`, data: { node: n.id } })
-  const drop = useDroppable({ id: `tile>${n.id}`, data: { to: n.id }, disabled: n.kind === 'page' })
-  const over = drop.isOver && canDrop(t, drop.active, n.id)
-  const pages = n.kind === 'notebook' ? inside(t, n) : []
-  const naming = useIsNaming(on, n.id)
-  const home = props.where && n.parent ? t.byId.get(n.parent) : undefined
-  const book = n.kind === 'notebook'
-  const meta = props.here ? 'Open now' : waiting.has(n.id) || !n.rev ? `On this ${DEVICE}` : ago(n.rev)
-  const news = touched.has(n.id) || pages.some(p => touched.has(p.id))
-  const line =
-    home && !props.here ? (
-      <span className="tile-home" title={home.path.replaceAll('/', ' › ')}>
-        <BookIcon node={home} size={14} /> <span>{home.name}</span>
-      </span>
-    ) : book ? null : (
-      <span>{meta}</span>
-    )
-  const about = (n.star || news || line) && (
-    <small>
-      {n.star && <Star size={12} fill="currentColor" className="starred" aria-label="Starred" />}
-      {news ? (
-        <span className="touched">
-          <Pencil size={12} /> New from Claude
-        </span>
-      ) : (
-        line
-      )}
-    </small>
-  )
+/** Pictures, or contents. */
+export function ViewSwitch({ contents, choose }: { contents: boolean; choose: (contents: boolean) => void }) {
   return (
-    <article
-      ref={el => {
-        drag.setNodeRef(el)
-        drop.setNodeRef(el)
-      }}
-      {...drag.listeners}
-      data-node={on === 'library' ? n.id : undefined}
-      className={['tile', n.kind, over && 'over-me', drag.isDragging && 'lifted'].filter(Boolean).join(' ')}
-      aria-current={props.here ? 'page' : undefined}
-    >
-      {book && naming ? (
-        // the name is written on the cover itself
-        <div className="tile-open">
-          <Book node={n}>
-            <Name node={n} place={on} />
-          </Book>
-        </div>
-      ) : (
-        <button type="button" className="tile-open" onClick={props.open} aria-label={`Open ${n.name}`}>
-          {book ? <Book node={n}>{n.name}</Book> : <Thumb page={n} />}
+    <div className="looks views" role="radiogroup" aria-label="Show as">
+      {([false, true] as const).map(c => (
+        // biome-ignore lint/a11y/useSemanticElements: a segment, not a dot in a form
+        <button
+          key={String(c)}
+          type="button"
+          role="radio"
+          aria-checked={c === contents}
+          aria-label={c ? 'Contents' : 'Pictures'}
+          title={c ? 'Contents' : 'Pictures'}
+          onClick={() => choose(c)}
+        >
+          {c ? <Contents size={18} /> : <LayoutGrid size={18} />}
         </button>
-      )}
-      {!book && naming ? (
-        <div className="tile-foot">
-          <Name node={n} place={on} />
-          {about}
-        </div>
-      ) : (
-        <NodeMenu
-          node={n}
-          place={on}
-          align="center"
-          history={props.history}
-          trigger={
-            <button type="button" className="tile-foot" aria-label={`Menu for ${n.name}`}>
-              <b>
-                <span className="name">{book ? (pages.length ? pagesWord(pages.length) : 'Empty') : n.name}</span>{' '}
-                <ChevronDown size={14} />
-              </b>
-              {about}
-            </button>
-          }
-        />
-      )}
-    </article>
+      ))}
+    </div>
   )
 }
 
-type Gone = { id: string; kind: PageNode['kind']; name: string; path: string; at: string }
-function Deleted() {
-  const { waiting } = usePages()
-  const [items, setItems] = useState<Gone[] | null | 'away'>(null)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `waiting` drops when the Mac has run a restore: ask again
-  useEffect(() => {
-    void fetchJson<{ items: Gone[] }>('/api/tree/trash').then(
-      r => setItems(r.items),
-      () => setItems(i => (Array.isArray(i) ? i : 'away')),
-    )
-  }, [waiting])
-  if (items === null) return <div className="lib-empty">Asking the Mac for deleted pages…</div>
-  if (items === 'away')
-    return <div className="lib-empty">Deleted pages are on the Mac. They show here when it answers.</div>
-  if (!items.length) return <div className="lib-empty">Pages you delete go here. Nothing has been deleted.</div>
+const ORDERS: [By, string][] = [
+  ['created', 'Date created'],
+  ['edited', 'Last edit'],
+  ['name', 'Name'],
+]
+/** What can be done to the whole shelf. */
+function ShelfMenu(props: {
+  /** He is picking already. */
+  off: boolean
+  select: () => void
+  arrange: { by: (by: By) => void; nodes: PageNode[] } | undefined
+  chapters: string[]
+}) {
+  const { chapters, arrange: sort } = props
+  const folded = useFolded()
+  const shut = chapters.every(id => folded.has(`contents:${id}`))
+  // two orders can be the same one; the first says it
+  const stands = sort && ORDERS.find(([by]) => standsBy(sort.nodes, by))?.[0]
   return (
-    <ul className="gone">
-      {items.map(g => (
-        <li key={g.id}>
-          {g.kind === 'notebook' ? <Notebook size={18} /> : <File size={18} />}
-          <div>
-            <b>{g.name}</b>
-            <small>{ago(Date.parse(g.at))}</small>
-          </div>
-          <button
-            type="button"
-            className="btn q"
-            onClick={() => {
-              act(g.id, { do: 'undelete' })
-              setItems(items.filter(x => x.id !== g.id))
-            }}
-          >
-            <RotateCcw size={16} /> Restore
-          </button>
-        </li>
-      ))}
-    </ul>
+    <Menu.Root modal={false}>
+      <Menu.Trigger className="kebab" disabled={props.off} aria-label="Select and arrange" title="Select and arrange">
+        <More size={20} />
+      </Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Positioner className="over" sideOffset={6} align="end" collisionPadding={10}>
+          <Menu.Popup className="menu">
+            <Menu.Item className="menu-row" onClick={props.select}>
+              <Select size={18} /> Select
+            </Menu.Item>
+            {!!chapters.length && (
+              <Menu.Item className="menu-row" onClick={() => fold('contents', chapters, !shut)}>
+                {shut ? <UnfoldAll size={18} /> : <FoldAll size={18} />} {shut ? 'Unfold all' : 'Fold all'}
+              </Menu.Item>
+            )}
+            {sort && (
+              <Menu.Group>
+                <Menu.Separator className="menu-gap" />
+                <Menu.GroupLabel className="menu-label">
+                  <Arranged size={15} /> Arrange by
+                </Menu.GroupLabel>
+                {ORDERS.map(([by, word]) => (
+                  <Menu.Item key={by} className="menu-row" onClick={() => sort.by(by)}>
+                    <span className="menu-check">{by === stands && <Check size={18} />}</span> {word}
+                  </Menu.Item>
+                ))}
+              </Menu.Group>
+            )}
+          </Menu.Popup>
+        </Menu.Positioner>
+      </Menu.Portal>
+    </Menu.Root>
+  )
+}
+
+/** `many`: as he counts them; `nodes`: a page picked with its chapter goes with it. */
+function PickedBar(props: { many: number; nodes: PageNode[]; remove: () => void; done: () => void }) {
+  const { nodes, done } = props
+  const none = !nodes.length
+  return (
+    <div className="picked-bar" role="toolbar" aria-label="Selected">
+      <span role="status">{none ? 'Tap to select' : `${props.many} selected`}</span>
+      <Menu.Root modal={false}>
+        <Menu.Trigger
+          className="bar-btn"
+          disabled={none}
+          aria-label={`Move ${none ? '' : some(nodes)}`}
+          title="Move to"
+        >
+          <NotebookMove size={20} />
+        </Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Positioner className="over" side="top" sideOffset={10} collisionPadding={10}>
+            <Menu.Popup className="menu" finalFocus={false}>
+              <Places nodes={nodes} place="picked" moved={done} />
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
+      <button
+        type="button"
+        className="bar-btn bad"
+        disabled={none}
+        aria-label="Delete"
+        title="Delete"
+        onClick={() => {
+          props.remove()
+          done()
+        }}
+      >
+        <Trash size={20} />
+      </button>
+      <button type="button" className="btn q" onClick={done}>
+        Done
+      </button>
+    </div>
   )
 }
 

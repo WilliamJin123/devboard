@@ -1,12 +1,12 @@
 // Changes that cross from one view to another, and tiles that come, go and move. Times and curves: notebook.css.
 import autoAnimate from '@formkit/auto-animate'
-import { useEffect, useRef } from 'react'
+import { type RefObject, useEffect, useRef } from 'react'
 import { flushSync } from 'react-dom'
 
 export const stillness = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-/** What crosses: a book's cover, the look (light, dark), a card that leaves. `settled`: tiles skip their entry. */
-type Crossing = 'book' | 'look' | 'card'
+/** What crosses: a book's cover, the look (light, dark), a card or a bar that leaves. `settled`: tiles skip their entry. */
+type Crossing = 'book' | 'look' | 'card' | 'bar'
 const root = document.documentElement
 let latest = 0
 // The browser takes its picture of the old view before it makes the change. A tap in that time must not overtake it.
@@ -59,8 +59,9 @@ export const unsettle = (): void => {
 const MOVE = 'cubic-bezier(.77, 0, .175, 1)'
 const OUT = 'cubic-bezier(.23, 1, .32, 1)'
 /** Tiles of this box shrink away, slide to their new place, or appear. Off while a long list is still filling. */
-export function useTileMotion<T extends HTMLElement>(on: boolean) {
-  const ref = useRef<T>(null)
+export function useTileMotion<T extends HTMLElement>(on: boolean, given?: RefObject<T>) {
+  const own = useRef<T>(null)
+  const ref = given ?? own
   useEffect(() => {
     if (!on || !ref.current) return
     const motion = autoAnimate(ref.current, (el, action, was, now) => {
@@ -75,6 +76,6 @@ export function useTileMotion<T extends HTMLElement>(on: boolean) {
       return new KeyframeEffect(el, [{ transform: by }, { transform: 'none' }], { duration: 240, easing: MOVE })
     })
     return () => motion.destroy?.()
-  }, [on])
+  }, [on, ref])
   return ref
 }

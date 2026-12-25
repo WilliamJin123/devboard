@@ -1,25 +1,35 @@
-// A notebook as a book on a shelf: one flat pale cloth, a quiet spine, its name, and a page edge as thick as what
-// it holds. The cover lifts under a finger and opens for a page dropped on it. After Goodnotes (spine) and Paper
-// (thickness), with less on it (William, 12-22: cleaner, more minimal, softer text). The cloth colours: .cloth in notebook.css.
-import type { ReactNode } from 'react'
-import { Notebook } from './icons'
-import { COVERS, type Cover, coverOf, inside, type PageNode, usePages } from './pages'
+// A notebook is a hollow cover: a wash of its colour, a thin rim, a crease. A chapter is a pile, its first page on top.
+// The name stands under both, as under a page. After Goodnotes (small pale covers) and Notability (one shape of tile).
+// The cover opens for a page dropped on it. Colours: .cloth in notebook.css.
+import { Chapter, Notebook, Subchapter } from './icons'
+import { COVERS, type Cover, coverOf, inside, isChapter, type PageNode, usePages } from './pages'
 import { Thumb } from './Thumb'
 
-/** Its icon, in its cloth. */
-export const BookIcon = ({ node, size = 18 }: { node: PageNode; size?: number }) => (
-  <Notebook size={size} className={`book-icon cloth ${coverOf(node)}`} />
-)
+/** Its icon, in its cloth. A chapter is a sheet with a tab, not a book. */
+export const BookIcon = ({ node, size = 18 }: { node: PageNode; size?: number }) => {
+  const Icon = !isChapter(node) ? Notebook : node.path.split('/').length > 2 ? Subchapter : Chapter
+  return <Icon size={size} className={`book-icon cloth ${coverOf(node)}`} />
+}
 
-export function Book({ node, children }: { node: PageNode; children?: ReactNode }) {
-  const pages = inside(usePages(), node)
-  const first = pages.find(p => p.thumb) ?? pages[0]
-  // 1 page shows an edge; 150 are three times as thick. Of the book's width, so the small one in the title fits too
-  const edge = pages.length ? 1.6 + Math.log2(pages.length) * 0.6 : 0
+/** A notebook's cover; a chapter's pile of pages. `bare`: the small mark by a title, with no picture in it. */
+export function Book({ node, bare }: { node: PageNode; bare?: boolean }) {
+  const t = usePages()
+  const pages = inside(t, node)
+  const first = bare ? undefined : (pages.find(p => p.thumb) ?? pages[0])
+  if (isChapter(node))
+    return (
+      <span className={`pile cloth ${coverOf(node)}`} data-under={Math.min(2, Math.max(1, pages.length - 1))}>
+        {first ? <Thumb page={first} /> : <span className="thumb" />}
+      </span>
+    )
   return (
-    <span className={`book cloth ${coverOf(node)}`} style={{ '--edge': `${edge.toFixed(1)}%` } as React.CSSProperties}>
-      <span className="book-pages">{first && <Thumb page={first} />}</span>
-      <span className="book-cover">{children && <span className="book-name">{children}</span>}</span>
+    <span className={`book cloth ${coverOf(node)}`}>
+      {first && (
+        <span className="book-pages">
+          <Thumb page={first} />
+        </span>
+      )}
+      <span className="book-cover" />
     </span>
   )
 }

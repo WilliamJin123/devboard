@@ -2,14 +2,17 @@
 import { Menu } from '@base-ui/react/menu'
 import type { ReactElement } from 'react'
 import { BookIcon, CoverPicks } from './Book'
-import { duplicatePage, moveNode, newNotebook, removeNode, setCover, setPaper, useBoard } from './board'
+import { duplicatePage, newNotebook, placeNodes, removeNodes, setCover, setPaper, useBoard } from './board'
+import { fold } from './folds'
 import {
+  ChapterPlus,
   ChevronRight,
   Copy,
   Eraser,
   History,
   ImageDown,
   Library,
+  NewPage,
   NotebookMove,
   NotebookPlus,
   Pencil,
@@ -17,11 +20,16 @@ import {
   Star,
   Trash,
 } from './icons'
-import { startNaming } from './naming'
+import { openKeyboard, startNaming } from './naming'
 import { PaperPicks } from './Paper'
-import { act, childrenOf, coverOf, type PageNode, usePages } from './pages'
+import { act, canGo, chaptersIn, coverOf, DEEPEST, depthOf, type PageNode, rootOf, usePages } from './pages'
 
-const inLibrary = (place: string) => place === 'library' || place === 'recent'
+const inLibrary = (place: string) => ['library', 'recent', 'contents', 'picked'].includes(place)
+/** Open its name for edit once the menu is gone; the keyboard comes up in the tap itself. */
+const rename = (place: string, id: string) => {
+  openKeyboard()
+  setTimeout(() => startNaming(place, id), 0)
+}
 
 export function NodeMenu(props: {
   node: PageNode
@@ -30,12 +38,15 @@ export function NodeMenu(props: {
   trigger: ReactElement
   align?: 'start' | 'center' | 'end'
   history?: (page: PageNode) => void
+  /** Make something inside this notebook. */
+  add?: { page: (parent: string) => void; chapter: (parent: string) => void }
   clear?: () => void
   find?: () => void
   image?: () => void
 }) {
   const { node, place } = props
   const board = useBoard()
+  const t = usePages()
   const page = node.kind === 'page'
   return (
     <Menu.Root modal={false}>
@@ -56,12 +67,24 @@ export function NodeMenu(props: {
             ) : (
               <CoverPicks cover={coverOf(node)} pick={c => setCover(node.id, c)} />
             )}
-            <Menu.Item className="menu-row" onClick={() => setTimeout(() => startNaming(place, node.id), 0)}>
+            <Menu.Item className="menu-row" onClick={() => rename(place, node.id)}>
               <Pencil size={18} /> Rename
             </Menu.Item>
             <Menu.Item className="menu-row" onClick={() => act(node.id, { do: 'star', on: !node.star })}>
               <Star size={18} fill={node.star ? 'currentColor' : 'none'} /> {node.star ? 'Unstar' : 'Star'}
             </Menu.Item>
+            {!page && props.add && (
+              <>
+                <Menu.Item className="menu-row" onClick={() => props.add?.page(node.id)}>
+                  <NewPage size={18} /> New page
+                </Menu.Item>
+                {depthOf(t, node.id) < DEEPEST && (
+                  <Menu.Item className="menu-row" onClick={() => props.add?.chapter(node.id)}>
+                    <ChapterPlus size={18} /> New chapter
+                  </Menu.Item>
+                )}
+              </>
+            )}
             {page && (
               <Menu.Item
                 className="menu-row"
@@ -81,7 +104,7 @@ export function NodeMenu(props: {
               <Menu.Portal>
                 <Menu.Positioner className="over" sideOffset={4} collisionPadding={10}>
                   <Menu.Popup className="menu" onClick={e => e.stopPropagation()}>
-                    <Places node={node} place={place} />
+                    <Places nodes={[node]} place={place} />
                   </Menu.Popup>
                 </Menu.Positioner>
               </Menu.Portal>
@@ -107,7 +130,7 @@ export function NodeMenu(props: {
                 <Eraser size={18} /> Clear page
               </Menu.Item>
             )}
-            <Menu.Item className="menu-row bad" onClick={() => removeNode(board, node)}>
+            <Menu.Item className="menu-row bad" onClick={() => removeNodes(board, [node])}>
               <Trash size={18} /> Delete
             </Menu.Item>
           </Menu.Popup>
@@ -117,39 +140,59 @@ export function NodeMenu(props: {
   )
 }
 
-function Places({ node, place }: { node: PageNode; place: string }) {
-  const { nodes } = usePages()
+/** Everywhere these can go. `moved`: they went. */
+export function Places(props: { nodes: readonly PageNode[]; place: string; moved?: () => void }) {
+  const { nodes, place } = props
+  const t = usePages()
   const board = useBoard()
-  // made and moved at once; then its name is open for edit where the person looks
-  const intoNew = () => {
-    const id = newNotebook(null)
-    moveNode(node, id, true)
-    const at = inLibrary(place) ? 'side' : board.page === node.id ? 'book' : null
-    if (at) setTimeout(() => startNaming(at, id), 0)
+  const go = (parent: string | null, fresh = false) => {
+    placeNodes(nodes, parent, null, fresh)
+    props.moved?.()
   }
-  const rows = (parent: string | null, inside: boolean): ReactElement[] =>
-    childrenOf(nodes, parent).flatMap(n =>
-      n.kind !== 'notebook'
+  // made and moved at once; then its name is open for edit where the person looks
+  const intoNew = (parent: string | null) => {
+    const id = newNotebook(parent)
+    go(id, true)
+    if (parent) fold('side', [parent], false)
+    const at = inLibrary(place) ? 'side' : nodes.some(n => n.id === board.page) ? 'book' : null
+    if (at) rename(at, id)
+  }
+  const shut = (to: string | null) => nodes.every(n => n.parent === to) || !nodes.every(n => canGo(t, n, to))
+  const roots = new Set(nodes.map(n => rootOf(t, n.id)))
+  const root = roots.size === 1 ? [...roots][0] : undefined
+  const chapterFor = root && nodes.every(n => n.kind === 'page') ? root : undefined
+  const rows = (parent: string | null, deep: number): ReactElement[] =>
+    chaptersIn(t, parent).flatMap(n =>
+      nodes.some(m => m.id === n.id)
         ? []
         : [
             <Menu.Item
               key={n.id}
-              className={`menu-row${inside ? ' inside' : ''}`}
-              disabled={n.id === node.id || n.id === node.parent}
-              onClick={() => moveNode(node, n.id)}
+              className={`menu-row${deep ? ' inside' : ''}`}
+              disabled={shut(n.id)}
+              onClick={() => go(n.id)}
             >
-              <BookIcon node={n} /> {n.name}
+              <BookIcon node={n} />
+              <span>
+                {n.name}
+                {deep > 1 && <small>in {t.byId.get(parent ?? '')?.name}</small>}
+              </span>
             </Menu.Item>,
-            ...(n.id === node.id ? [] : rows(n.id, true)),
+            ...rows(n.id, deep + 1),
           ],
     )
   return (
     <>
-      <Menu.Item className="menu-row" disabled={node.parent === null} onClick={() => moveNode(node, null)}>
+      <Menu.Item className="menu-row" disabled={shut(null)} onClick={() => go(null)}>
         <Library size={18} /> Library
       </Menu.Item>
-      {rows(null, false)}
-      <Menu.Item className="menu-row" onClick={intoNew}>
+      {rows(null, 0)}
+      {chapterFor && (
+        <Menu.Item className="menu-row" onClick={() => intoNew(chapterFor.id)}>
+          <ChapterPlus size={18} /> New chapter
+        </Menu.Item>
+      )}
+      <Menu.Item className="menu-row" onClick={() => intoNew(null)}>
         <NotebookPlus size={18} /> New notebook
       </Menu.Item>
     </>

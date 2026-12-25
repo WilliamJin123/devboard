@@ -25,7 +25,7 @@ Each card in `decisions/` is one hard-to-change choice (an ADR). This page is th
 
 ## Data
 
-- **AQ-10 Store of record** `projects/<board>/canvas-state-v1.json`, written atomically per change; media in `projects/.media/` [boards](decisions/2026-10-22-boards-in-own-private-repo.md). Names, order and paper: `page.json` beside it. Versions: git commits per page [history](decisions/2026-12-22-page-history-in-git.md). Devices keep a copy of every page [library](decisions/2026-12-22-library-on-the-device.md).
+- **AQ-10 Store of record** `projects/<board>/canvas-state-v1.json`, written atomically per change; media in `projects/.media/` [boards](decisions/2026-10-22-boards-in-own-private-repo.md). Names, order and paper: `page.json` beside it. A chapter is a notebook in a notebook, up to 4 deep [chapters](decisions/2026-12-24-chapters-are-nested-notebooks.md). Versions: git commits per page [history](decisions/2026-12-22-page-history-in-git.md). Devices keep a copy of every page [library](decisions/2026-12-22-library-on-the-device.md).
 - **AQ-11 Tenant isolation** N/A: one owner. Boards are separate files; a command names its board [stores](decisions/2026-12-22-store-per-board.md).
 - **AQ-12 Format changes** The state file has `schemaVersion`; elements keep Excalidraw's own shape [fork](decisions/2026-10-15-fork-mcp-excalidraw.md).
 - **AQ-20 Partitioning** By board: one state file each [boards](decisions/2026-10-22-boards-in-own-private-repo.md). Media by content hash [media](decisions/2026-11-02-content-addressed-media.md).

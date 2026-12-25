@@ -11,8 +11,9 @@ import { useBoard } from './board'
 import { thumbOf } from './device'
 import { Plus } from './icons'
 import { stillness } from './motion'
+import { startNaming } from './naming'
 import { paperVars } from './Paper'
-import { notebookOf, tree } from './pages'
+import { bookOf, tree } from './pages'
 import { withoutScratch } from './Scratch'
 import { readReplica } from './store'
 import { EDGE_PX, FLICK, TURN_MS } from './tune'
@@ -202,7 +203,8 @@ export function Turn(props: {
             }
             if (coming.kind === 'new') {
               const beside = shown ? tree().byId.get(shown) : undefined
-              void board.addPage(beside?.parent ?? null, undefined, shown ?? undefined)
+              const made = board.addPage(beside?.parent ?? null, undefined, shown ?? undefined)
+              void made.then(id => startNaming('new', id))
             }
           },
           slide: ({ context }) => glide(-context.dir * (width() + GAP)),
@@ -243,7 +245,7 @@ export function Turn(props: {
 
   const toward = (dir: Dir): Coming => {
     const page = latest.current.board.page
-    const pages = notebookOf(tree(), page)
+    const pages = bookOf(tree(), page)
     const next = pages[pages.findIndex(p => p.id === page) + dir]
     if (next) return { kind: 'page', id: next.id }
     return dir === 1 ? { kind: 'new' } : { kind: 'end' }

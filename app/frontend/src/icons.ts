@@ -28,13 +28,28 @@ export const WriteText = createLucideIcon('WriteText', [
   ],
   ['path', { d: 'M3 21h18', key: 'line' }],
 ])
+// A chapter: a divider with its tab, among the pages. A subchapter's tab sits lower, as in a binder.
+const divider = (tab: number): Parameters<typeof createLucideIcon>[1] => [
+  ['rect', { x: '3.5', y: '2.5', width: '13.5', height: '19', rx: '2', key: 'sheet' }],
+  ['path', { d: `M17 ${tab}h2.2a1.8 1.8 0 0 1 1.8 1.8v2.9a1.8 1.8 0 0 1-1.8 1.8H17`, key: 'tab' }],
+]
+export const Chapter = createLucideIcon('Chapter', divider(5))
+export const Subchapter = createLucideIcon('Subchapter', divider(12))
+export const ChapterPlus = createLucideIcon('ChapterPlus', [
+  ...divider(5),
+  ['path', { d: 'M7.2 12h6M10.2 9v6', key: 'plus' }],
+])
 export {
   AppWindow,
+  ArrowDownWideNarrow as Arranged,
   Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronsDownUp as FoldAll,
+  ChevronsUpDown as UnfoldAll,
   Circle,
+  CircleCheckBig as Select,
   CloudAlert,
   CloudDownload,
   CloudOff,
@@ -42,6 +57,7 @@ export {
   Copy,
   CopyPlus,
   Diamond,
+  Ellipsis as More,
   Eraser,
   EyeOff,
   File,
@@ -54,6 +70,7 @@ export {
   Keyboard,
   LayoutGrid,
   LibraryBig as Library,
+  ListTree as Contents,
   Mic,
   Minus,
   MousePointer2 as Pointer,

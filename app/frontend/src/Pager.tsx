@@ -1,44 +1,33 @@
 // Where this page sits in its notebook: ‹ 3 / 12 ›. The count opens the strip of pages; past the last page the
-// arrow is a plus. A swipe along it turns the page.
+// arrow is a plus. A swipe along it turns the page. In a long notebook a slider under the strip runs through all of it, as in
+// Kindle: the strip follows the finger, the lift opens the page, and one tap goes back.
 import { Popover } from '@base-ui/react/popover'
-import {
-  closestCenter,
-  DndContext,
-  type DragEndEvent,
-  KeyboardSensor,
-  MouseSensor,
-  TouchSensor,
-  useSensor,
-  useSensors,
-} from '@dnd-kit/core'
-import {
-  horizontalListSortingStrategy,
-  SortableContext,
-  sortableKeyboardCoordinates,
-  useSortable,
-} from '@dnd-kit/sortable'
-import { CSS } from '@dnd-kit/utilities'
-import { type RefObject, useEffect, useRef, useState } from 'react'
-import { placeNode, useBoard } from './board'
-import { useDevice } from './device'
-import { ChevronDown, ChevronLeft, ChevronRight, Pencil, Plus } from './icons'
+import { Slider } from '@base-ui/react/slider'
+import { type RefObject, useEffect, useMemo, useRef, useState } from 'react'
+import { newPage, useBoard } from './board'
+import { fold } from './folds'
+import { ChevronLeft, ChevronRight, Plus, Undo } from './icons'
+import { ViewSwitch } from './Library'
 import { FIRST, useRest } from './later'
-import { NodeMenu } from './NodeMenu'
-import { Name, useIsNaming } from './naming'
-import { notebookOf, type PageNode, usePages } from './pages'
-import { Thumb } from './Thumb'
+import { stillness, useTileMotion } from './motion'
+import { openKeyboard } from './naming'
+import { Outline } from './Outline'
+import { bookOf, chapterNumber, isChapter, type PageNode, rootOf, type Tree, usePages } from './pages'
+import { keepInDrag, ShelfDrag } from './shelf-drag'
+import { Tile } from './Tile'
 import type { TurnHandle } from './Turn'
 
 export function Pager({ turner, history }: { turner: RefObject<TurnHandle | null>; history: (p: PageNode) => void }) {
   const board = useBoard()
-  const pages = notebookOf(usePages(), board.page)
+  const t = usePages()
+  const pages = useMemo(() => bookOf(t, board.page), [t, board.page])
   const [open, setOpen] = useState(false)
   const swiped = useRef(false)
   const at = pages.findIndex(p => p.id === board.page)
   if (at < 0) return null
   const last = at === pages.length - 1
   return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
+    <Popover.Root open={open} onOpenChange={keepInDrag(setOpen)}>
       <nav
         className="pager"
         aria-label="Pages"
@@ -64,14 +53,21 @@ export function Pager({ turner, history }: { turner: RefObject<TurnHandle | null
           <i>/</i>
           <span key={`n${pages.length}`}>{pages.length}</span>
         </Popover.Trigger>
-        <button type="button" aria-label={last ? 'New page' : 'Page after'} onClick={() => turner.current?.turn(1)}>
+        <button
+          type="button"
+          aria-label={last ? 'New page' : 'Page after'}
+          onClick={() => {
+            turner.current?.turn(1)
+            if (last) openKeyboard() // after the turn began: it ends any typing on the page first
+          }}
+        >
           {last ? <Plus size={20} key="new" /> : <ChevronRight size={20} key="after" />}
         </button>
       </nav>
       <Popover.Portal>
         <Popover.Positioner className="over" side="top" sideOffset={10} collisionPadding={12}>
           <Popover.Popup className="strip" initialFocus={false} aria-label="Pages in this notebook">
-            <Strip pages={pages} here={board.page} close={() => setOpen(false)} history={history} />
+            <Pages pages={pages} here={board.page} close={() => setOpen(false)} history={history} />
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>
@@ -79,119 +75,243 @@ export function Pager({ turner, history }: { turner: RefObject<TurnHandle | null
   )
 }
 
-function Strip(props: { pages: PageNode[]; here: string | null; close: () => void; history: (p: PageNode) => void }) {
+const LONG = 8 // pages: more than this and the strip runs off an iPad screen
+/** The chapter that starts at each page that starts one, and how many pages in a row it holds. */
+const startsOf = (t: Tree, pages: readonly PageNode[]): Map<number, { chapter: PageNode; many: number }> => {
+  const starts = new Map<number, { chapter: PageNode; many: number }>()
+  let run: { chapter: PageNode; many: number } | undefined
+  pages.forEach((p, i) => {
+    const chapter = t.byId.get(p.parent ?? '')
+    if (p.parent !== pages[i - 1]?.parent) {
+      run = chapter && isChapter(chapter) ? { chapter, many: 0 } : undefined
+      if (run) starts.set(i, run)
+    }
+    if (run) run.many++
+  })
+  return starts
+}
+
+// the contents open at this page, or at the folded chapter it is in: none is marked then, and they open at the top
+const toHere = (el: HTMLElement | null) => el?.querySelector('[aria-current]')?.scrollIntoView({ block: 'center' })
+
+/** What opens over the count: the strip and its slider, or the contents. */
+function Pages(props: { pages: PageNode[]; here: string | null; close: () => void; history: (p: PageNode) => void }) {
+  const { pages, here, close, history } = props
   const board = useBoard()
-  const { pages, here } = props
+  const t = usePages()
+  const [contents, setContents] = useState<boolean | null>(null) // null: as it opened, in pictures
+  const [from, setFrom] = useState<string | null>(null) // where he was before he ran off with the slider
   const row = useRef<HTMLDivElement>(null)
+  const starts = useMemo(() => startsOf(t, pages), [t, pages])
+  const root = rootOf(t, here)
   const at = pages.findIndex(p => p.id === here)
-  const rest = useRest(pages.length)
-  const sensors = useSensors(
-    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 8 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-  )
-  useEffect(() => {
-    row.current?.querySelector('[aria-current]')?.scrollIntoView({ inline: 'center', block: 'nearest' })
-  }, [])
-  const drop = ({ active, over }: DragEndEvent) => {
-    if (!over || active.id === over.id) return
-    const from = pages.findIndex(p => p.id === active.id)
-    const to = pages.findIndex(p => p.id === over.id)
-    const moved = pages[from]
-    if (moved) placeNode(moved, (to > from ? pages[to] : pages[to - 1]) ?? null)
+  const back = from === here ? -1 : pages.findIndex(p => p.id === from)
+  const long = pages.length > LONG || starts.size > 0
+  const jump = (p: PageNode | undefined) => {
+    if (!p || p.id === here) return
+    setFrom(f => f ?? here)
+    void board.openPage(p.id)
   }
   return (
-    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={drop}>
-      <SortableContext items={pages.map(p => p.id)} strategy={horizontalListSortingStrategy}>
-        <div className="strip-row" ref={row}>
-          {pages.map((p, i) =>
-            rest || Math.abs(i - at) < FIRST / 2 ? (
-              <StripTile
-                key={p.id}
-                page={p}
-                n={i + 1}
-                here={p.id === here}
-                open={() => {
-                  void board.openPage(p.id)
-                  props.close()
-                }}
-                history={props.history}
-              />
-            ) : (
-              <div key={p.id} className="strip-tile" /> // holds the place, so the strip does not jump
-            ),
-          )}
-          <button
-            type="button"
-            className="strip-new"
-            onClick={() => {
-              void board.addPage(pages[0]?.parent ?? null)
-              props.close()
+    <ShelfDrag reach={(id, on) => id && on.includes(':row>') && fold('contents', [id], false)}>
+      {contents && root ? (
+        <div className="strip-toc swapped" ref={toHere}>
+          <Outline
+            top={root}
+            on="strip"
+            here={here}
+            numbers={new Map(pages.map((p, i) => [p.id, i + 1]))}
+            open={p => {
+              void board.openPage(p.id)
+              close()
             }}
-          >
-            <span className="thumb">
-              <Plus size={24} />
-            </span>
-            New page
-          </button>
+            menu={{ history }}
+          />
         </div>
-      </SortableContext>
-    </DndContext>
+      ) : (
+        <Strip
+          pages={pages}
+          starts={starts}
+          here={here}
+          close={close}
+          history={history}
+          row={row}
+          swapped={contents === false}
+        />
+      )}
+      {long && (
+        <div className="strip-foot">
+          {!contents && (
+            <button
+              type="button"
+              className="chip"
+              disabled={back < 0}
+              aria-label={`Back to page ${(back < 0 ? at : back) + 1}`}
+              onClick={() => {
+                void board.openPage(pages[back]?.id ?? '')
+                setFrom(null)
+                glide(row.current, back)
+              }}
+            >
+              <Undo size={16} /> {(back < 0 ? at : back) + 1}
+            </button>
+          )}
+          {contents ? (
+            <span className="fast" />
+          ) : (
+            <Fast at={at} pages={pages} starts={starts} row={row} go={n => jump(pages[n])} />
+          )}
+          {root && <ViewSwitch contents={!!contents} choose={setContents} />}
+        </div>
+      )}
+    </ShelfDrag>
   )
 }
 
-function StripTile(props: {
-  page: PageNode
-  n: number
-  here: boolean
-  open: () => void
-  history: (p: PageNode) => void
+/** Bring that tile to the middle. Asked again on the way, it goes on from where it is. */
+const going = new WeakMap<HTMLElement, { to: number; frame: number }>()
+function glide(row: HTMLElement | null, n: number): void {
+  const tile = row?.children[n] as HTMLElement | undefined
+  if (!row || !tile) return
+  row.querySelector('[data-at]')?.removeAttribute('data-at')
+  tile.dataset.at = ''
+  const to = tile.offsetLeft - (row.clientWidth - tile.offsetWidth) / 2
+  const run = going.get(row)
+  if (run) {
+    run.to = to
+    return
+  }
+  if (stillness()) {
+    row.scrollLeft = to
+    return
+  }
+  const mine = { to, frame: 0 }
+  going.set(row, mine)
+  let x = row.scrollLeft // kept apart: the browser rounds what it is given
+  let then = performance.now()
+  const step = (now: number) => {
+    x += (mine.to - x) * (1 - Math.exp((then - now) / 55)) // the same speed at 60 and 120 frames a second
+    then = now
+    const end = Math.min(Math.max(0, mine.to), row.scrollWidth - row.clientWidth)
+    const there = Math.abs(end - x) < 0.6 || !row.isConnected
+    row.scrollLeft = there ? end : x
+    if (there) going.delete(row)
+    else requestAnimationFrame(step)
+  }
+  requestAnimationFrame(step)
+}
+
+/** The slider. The strip follows the finger; the lift opens the page. */
+function Fast(props: {
+  at: number
+  pages: PageNode[]
+  starts: ReadonlyMap<number, unknown>
+  row: RefObject<HTMLDivElement>
+  go: (n: number) => void
 }) {
-  const { page } = props
-  const { touched } = useDevice()
-  const s = useSortable({ id: page.id, animateLayoutChanges: () => true }) // the others slide when one comes or goes
-  const naming = useIsNaming('strip', page.id)
+  const { pages, row } = props
+  const [held, setHeld] = useState<number | null>(null) // under the finger; else it stands at the open page
+  const n = Math.min(held ?? props.at, pages.length - 1)
+  if (pages.length < 2) return <span className="fast" />
   return (
-    <div
-      ref={s.setNodeRef}
-      className={`strip-tile${s.isDragging ? ' lifted' : ''}`}
-      aria-current={props.here ? 'page' : undefined}
-      style={{ transform: CSS.Translate.toString(s.transform), transition: s.transition }}
-    >
+    <>
+      <Slider.Root
+        className="fast"
+        value={n}
+        min={0}
+        max={pages.length - 1}
+        thumbAlignment="edge"
+        onValueChange={v => {
+          setHeld(v)
+          glide(row.current, v)
+        }}
+        onValueCommitted={v => {
+          setHeld(null)
+          props.go(v)
+        }}
+      >
+        <Slider.Control className="fast-hold">
+          <Slider.Track className="fast-track">
+            <Slider.Indicator className="fast-done" />
+            {[...props.starts.keys()].map(i => (
+              <span key={i} className="fast-tick" style={{ '--at': i / (pages.length - 1) } as React.CSSProperties} />
+            ))}
+            <Slider.Thumb
+              className="fast-thumb"
+              aria-label="Page"
+              getAriaValueText={() => `Page ${n + 1}: ${pages[n]?.name}`}
+            />
+          </Slider.Track>
+        </Slider.Control>
+      </Slider.Root>
+      <output className="fast-count">
+        {n + 1} <i>/ {pages.length}</i>
+      </output>
+    </>
+  )
+}
+
+function Strip(props: {
+  pages: PageNode[]
+  starts: ReadonlyMap<number, { chapter: PageNode; many: number }>
+  here: string | null
+  close: () => void
+  history: (p: PageNode) => void
+  row: RefObject<HTMLDivElement>
+  /** It takes the place of the contents. */
+  swapped: boolean
+}) {
+  const board = useBoard()
+  const t = usePages()
+  const { pages, here, starts } = props
+  const at = pages.findIndex(p => p.id === here)
+  const rest = useRest(pages.length)
+  useTileMotion(rest, props.row)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: as it opens; after that he scrolls it himself
+  useEffect(() => {
+    props.row.current?.querySelector('[aria-current]')?.scrollIntoView({ inline: 'center', block: 'nearest' })
+  }, [])
+  return (
+    <div className={`strip-row${starts.size ? ' has-chapters' : ''}${props.swapped ? ' swapped' : ''}`} ref={props.row}>
+      {pages.map((p, i) => {
+        const start = starts.get(i)
+        return rest || Math.abs(i - at) < FIRST / 2 ? (
+          <Tile
+            key={p.id}
+            n={p}
+            on="strip"
+            className="strip-tile"
+            number={i + 1}
+            here={p.id === here}
+            ordered
+            open={() => {
+              void board.openPage(p.id)
+              props.close()
+            }}
+            menu={{ history: props.history }}
+          >
+            {start && (
+              <span className="strip-chapter" style={{ '--many': start.many } as React.CSSProperties}>
+                <span>
+                  <i>{chapterNumber(t, start.chapter)}</i> {start.chapter.name}
+                </span>
+              </span>
+            )}
+          </Tile>
+        ) : (
+          <div key={p.id} className="strip-tile" /> // holds the place, so the strip does not jump
+        )
+      })}
       <button
         type="button"
-        className="strip-open"
-        onClick={props.open}
-        aria-label={`Page ${props.n}: ${page.name}`}
-        {...s.listeners}
+        className="strip-new"
+        onClick={() => newPage(board, pages[at]?.parent ?? null, props.close)}
       >
-        <Thumb page={page} />
-      </button>
-      {naming ? (
-        <div className="tile-foot">
-          <Name node={page} place="strip" />
-        </div>
-      ) : (
-        <NodeMenu
-          node={page}
-          place="strip"
-          align="center"
-          history={props.history}
-          trigger={
-            <button type="button" className="tile-foot" aria-label={`Menu for ${page.name}`}>
-              <b>
-                <i>{props.n}</i>
-                <span className="name">{page.name}</span> <ChevronDown size={14} />
-              </b>
-            </button>
-          }
-        />
-      )}
-      {touched.has(page.id) && (
-        <span className="touched">
-          <Pencil size={12} /> New from Claude
+        <span className="thumb">
+          <Plus size={24} />
         </span>
-      )}
+        New page
+      </button>
     </div>
   )
 }

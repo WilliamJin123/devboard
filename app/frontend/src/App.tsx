@@ -7,11 +7,14 @@ import { type Board, BoardContext } from './board'
 import { Colors } from './Colors'
 import { Cover } from './Cover'
 import { useDevice } from './device'
+import { useVisit } from './folds'
 import { inkState } from './ink'
 import { Library } from './Library'
 import { openMedia, renderEmbeddable, validateEmbeddable } from './Media'
 import { useNewAddress } from './moved'
+import { NewName } from './NewName'
 import { Notify } from './Notify'
+import { openKeyboard } from './naming'
 import { PageHistory } from './PageHistory'
 import { Pager } from './Pager'
 import { PaperSheet } from './Paper'
@@ -44,6 +47,10 @@ export default function App(): JSX.Element {
   const [styling, setStyling] = useState(false)
   const plus = useRef<HTMLButtonElement>(null)
   const [library, setLibrary] = useState(false)
+  const visit = useVisit()
+  useEffect(() => {
+    if (visit) setLibrary(true)
+  }, [visit])
   const [past, setPast] = useState<PageNode | null>(null)
   const turner = useRef<TurnHandle | null>(null)
   const scene = useScene(api)
@@ -102,6 +109,7 @@ export default function App(): JSX.Element {
   const fresh = () => {
     if (api && page && !api.getSceneElements().length) return say('This page is still empty')
     turner.current?.fresh()
+    openKeyboard() // after the turn began: it ends any typing on the page first
   }
 
   return (
@@ -197,6 +205,7 @@ export default function App(): JSX.Element {
           <Voice api={api} flush={scene.flush} open={panel === 'voice'} close={() => setPanel(null)} anchor={plus} />
           <Scratch api={api} flush={scene.flush} drawing={panel === 'scratch'} done={() => setPanel(null)} />
           <Pager turner={turner} history={setPast} />
+          <NewName page={page} />
           <Cover page={scene.page} showing={scene.signedIn ? scene.showing : 'page'} />
           {!scene.signedIn && <SignIn done={signedInNow} first={!tree.known} />}
         </div>

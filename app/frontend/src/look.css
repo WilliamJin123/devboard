@@ -51,17 +51,17 @@ textarea, input { caret-color: var(--accent); }
 .mic[aria-pressed="true"] { background: var(--bad); color: var(--on-bad); }
 .pane.pane { width: 340px; max-width: calc(100vw - 24px); display: grid; gap: 10px; padding: 12px; }
 .pane-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-left: 4px; font-size: 14.5px; color: var(--ink-2); }
-.pane-note { margin: 0; padding: 0 4px; font-size: 14px; line-height: 1.4; color: var(--ink-2); animation: soft .18s var(--out); }
+.pane-note { margin: 0; padding: 0 4px; font-size: 14px; line-height: 1.4; color: var(--ink-2); animation: soft .18s var(--out) backwards; }
 .pane-check { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 4px; font-size: 14.5px; }
 .pane-check input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
 .picks { display: grid; gap: 2px; max-height: 236px; margin: 0 -4px; overflow-y: auto; overscroll-behavior: contain; }
 .picks .menu-row { width: 100%; border: 0; background: none; color: var(--ink); text-align: left; }
 .picks .menu-row[aria-checked="true"] { background: var(--tint); }
-.picks .menu-row svg { margin-left: auto; color: var(--accent-ink); animation: swap .15s var(--out); }
+.picks .menu-row svg { margin-left: auto; color: var(--accent-ink); animation: swap .15s var(--out) backwards; }
 @keyframes soft { from { opacity: .25; filter: blur(2px); } }
 
 /* Drag a box over the page (Mark an area, Scratch area). */
-.nt-mark { position: fixed; inset: 0; z-index: 60; cursor: crosshair; touch-action: none; background: color-mix(in srgb, var(--accent) 7%, transparent); animation: fade .15s var(--out); }
+.nt-mark { position: fixed; inset: 0; z-index: 60; cursor: crosshair; touch-action: none; background: color-mix(in srgb, var(--accent) 7%, transparent); animation: fade .15s var(--out) backwards; }
 .nt-mark-hint { position: absolute; top: max(14px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; padding: 4px 4px 4px 18px; border-radius: var(--bar); background: var(--ink); color: var(--paper); font-size: 15px; font-weight: 500; white-space: nowrap; }
 .nt-mark-hint button { min-height: 40px; padding: 0 16px; border: 0; border-radius: var(--control); background: color-mix(in srgb, var(--paper) 18%, transparent); color: inherit; font-weight: 560; }
 .nt-box { position: fixed; border: 2px dashed var(--accent); background: var(--tint); border-radius: 8px; pointer-events: none; }
@@ -88,7 +88,7 @@ textarea, input { caret-color: var(--accent); }
 .excalidraw .selected-shape-actions > .App-menu__left, .excalidraw .App-mobile-menu {
   position: fixed; top: calc(max(12px, env(safe-area-inset-top)) + 56px); right: auto; bottom: auto; left: clamp(12px, calc(var(--style-x, 50vw) - 124px), calc(100vw - 260px)); width: 248px;
   max-height: calc(100dvh - 160px); overflow-y: auto; overscroll-behavior: contain; padding: 14px; border: 0; border-radius: var(--bar); background: var(--paper); box-shadow: var(--lift);
-  transform-origin: 50% 0; animation: pop .17s var(--out); --text-primary-color: var(--ink);
+  transform-origin: 50% 0; animation: pop .17s var(--out) backwards; --text-primary-color: var(--ink);
 }
 @keyframes pop { from { opacity: 0; transform: scale(.95); filter: blur(3px); } }
 .excalidraw :is(.selected-shape-actions, .App-mobile-menu) .panelColumn { row-gap: 14px; }
@@ -122,7 +122,7 @@ textarea, input { caret-color: var(--accent); }
 .cp-custom input { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; opacity: 0; cursor: pointer; }
 
 /* Over a selection: its font and size, a copy, the bin (SelectionBar.tsx). */
-.sel-bar { position: fixed; z-index: 4; touch-action: manipulation; transform: translateX(-50%); animation: bar-in .15s var(--out); }
+.sel-bar { position: fixed; z-index: 4; touch-action: manipulation; transform: translateX(-50%); animation: bar-in .15s var(--out) backwards; }
 @keyframes bar-in { from { opacity: 0; transform: translateX(-50%) translateY(4px) scale(.97); } }
 /* 412 px: NARROW in SelectionBar.tsx. The fonts and the size, then copy and the bin. */
 @media (max-width: 411px) {
@@ -139,7 +139,7 @@ textarea, input { caret-color: var(--accent); }
 /* Shapes and icons: the panel (ShapePanel.tsx) and the twelve under the button (Tools.tsx) */
 .icon-ghost { position: fixed; z-index: 50; width: 72px; height: 72px; padding: 6px; pointer-events: none; opacity: .92; transform: translate(-50%, -50%); background: var(--paper); box-shadow: var(--lift); border-radius: var(--control); }
 .icon-ghost svg { width: 100%; height: 100%; }
-.icon-panel { position: absolute; z-index: 20; top: calc(max(12px, env(safe-area-inset-top)) + 58px); right: 12px; bottom: 12px; width: 344px; max-width: calc(100% - 24px); display: flex; flex-direction: column; overflow: hidden; border-radius: var(--panel); background: var(--paper); color: var(--ink); box-shadow: var(--lift); animation: from-right .24s cubic-bezier(.32, .72, 0, 1); }
+.icon-panel { position: absolute; z-index: 20; top: calc(max(12px, env(safe-area-inset-top)) + 58px); right: 12px; bottom: 12px; width: 344px; max-width: calc(100% - 24px); display: flex; flex-direction: column; overflow: hidden; border-radius: var(--panel); background: var(--paper); color: var(--ink); box-shadow: var(--lift); animation: from-right .24s cubic-bezier(.32, .72, 0, 1) backwards; }
 @keyframes from-below { from { opacity: 0; transform: translateY(24px); } }
 @keyframes from-right { from { opacity: 0; transform: translateX(24px); } }
 .icon-panel-top { display: flex; gap: 4px; padding: 12px 8px 8px 12px; }

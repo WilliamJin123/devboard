@@ -166,7 +166,7 @@ const isLabel = (e: ExcalidrawElement) => e.type === 'text' && Boolean(e.contain
 /** A drawn shape, at its own size and in the ink in hand. at = the drop point on screen; none = a free spot. */
 export async function placeShape(api: ExcalidrawImperativeAPI, name: ShapeName, at?: Drop): Promise<void> {
   used(name)
-  const ink = penNow() === 'pen' ? api.getAppState().currentItemStrokeColor : PEN_COLORS[0]
+  const ink = penNow() !== 'marker' ? api.getAppState().currentItemStrokeColor : PEN_COLORS[0]
   const made = await newShape(name, ink)
   const box = boxOf(made)
   const c = at ? scenePoint(api, at) : freeSpot(api, box)

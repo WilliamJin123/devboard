@@ -32,7 +32,7 @@ Each card in `decisions/` is one hard-to-change choice (an ADR). This page is th
 
 ## Outside
 
-- **AQ-13 Outside services** Cloudflare (tunnel, DNS) [door](decisions/2026-12-22-passkey-door.md); GitHub for the board backup [boards](decisions/2026-10-22-boards-in-own-private-repo.md). ffmpeg runs local [media](decisions/2026-11-02-content-addressed-media.md).
+- **AQ-13 Outside services** Cloudflare (tunnel, DNS) [door](decisions/2026-12-22-passkey-door.md); GitHub for the board backup [boards](decisions/2026-10-22-boards-in-own-private-repo.md). ffmpeg runs local [media](decisions/2026-11-02-content-addressed-media.md). Handwriting is read on this Mac by a private macOS framework, in its own process [handwriting](decisions/2026-12-24-handwriting-read-on-the-mac.md).
 - **AQ-14 Caps** One transcode at a time; media ≤720 px [media](decisions/2026-11-02-content-addressed-media.md). Sign-in: 20 tries a minute per address [door](decisions/2026-12-22-passkey-door.md).
 - **AQ-15 Secrets** `tunnel.token`, gitignored. Passkeys and session hashes in `auth.json` (0600, gitignored) [door](decisions/2026-12-22-passkey-door.md).
 - **AQ-16 Human approval** N/A: agents draw freely; Scratch frames keep the owner's rough work from them [scratch](decisions/2026-10-22-scratch-areas-server-hidden.md).

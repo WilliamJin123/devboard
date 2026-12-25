@@ -1,5 +1,5 @@
-// The pen and the highlighter. Excalidraw draws both with its one pen tool; each keeps its own color and width on
-// this device. While one is in hand Excalidraw's state is the truth and this follows it, so a change made in the
+// The pen, the highlighter and the writing pen (its ink turns into text: Write.tsx). Excalidraw draws all with its one
+// pen tool; each keeps its own color and width on this device. While one is in hand Excalidraw's state is the truth and this follows it, so a change made in the
 // style panel counts too.
 import { CaptureUpdateAction } from '@excalidraw/excalidraw'
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
@@ -7,7 +7,7 @@ import type { AppState, ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/t
 import { hand, inHand } from './hand'
 import { MARKER_COLORS, MARKER_OPACITY, MARKER_WIDTH, PEN_COLORS, PEN_WIDTH } from './tune'
 
-export type Pen = 'pen' | 'marker'
+export type Pen = 'pen' | 'marker' | 'write'
 type Ink = { color: string; width: number }
 type Inks = { now: Pen } & Record<Pen, Ink>
 const KEY = 'canvas-ink'
@@ -17,6 +17,7 @@ const kept = (): Inks => {
     now: 'pen',
     pen: { color: PEN_COLORS[0], width: PEN_WIDTH },
     marker: { color: MARKER_COLORS[0], width: MARKER_WIDTH },
+    write: { color: PEN_COLORS[0], width: PEN_WIDTH },
   }
   try {
     return { ...start, ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Inks>), now: 'pen' }

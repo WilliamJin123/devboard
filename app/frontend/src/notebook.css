@@ -271,7 +271,7 @@ div.place-name { flex: 1 1 210px; min-width: 0; }
 .toast[data-ending-style] { transition-duration: .13s; }
 .toast[data-limited] { display: none; }
 .toast-words { margin: 0; font: inherit; padding-right: 12px; overflow-wrap: anywhere; }
-.toast-act { min-height: 40px; padding: 0 14px; border: 0; border-radius: 11px; background: color-mix(in srgb, var(--paper) 16%, transparent); color: inherit; font-weight: 600; }
+.toast-act { flex: none; white-space: nowrap; min-height: 40px; padding: 0 14px; border: 0; border-radius: 11px; background: color-mix(in srgb, var(--paper) 16%, transparent); color: inherit; font-weight: 600; }
 
 /* ---- sign in: a card over the page, never a wall in front of it */
 .sign-in { position: absolute; z-index: 6; right: 12px; top: calc(max(12px, env(safe-area-inset-top)) + 58px); width: min(350px, calc(100% - 32px)); display: grid; gap: 14px; padding: 18px 20px 18px; border-radius: var(--panel); background: var(--paper); color: var(--ink); box-shadow: var(--lift); animation: rise .24s var(--out); }
@@ -323,6 +323,7 @@ div.place-name { flex: 1 1 210px; min-width: 0; }
   .dot { width: 46px; }
   /* one row of tools, down to a Slide Over window (320); a finger moves the page, so the hand shows only for a mouse */
   .tools .bar-btn { width: min(44px, (100vw - 24px) / 8); }
+  .tools:has(.write-btn) .bar-btn { width: min(40px, (100vw - 24px) / 9); }
   @media (pointer: coarse) { .hand-btn { display: none; } }
   @media not (pointer: coarse) { .tools .bar-btn { width: min(40px, (100vw - 24px) / 9); } }
   .zoom, .redo { display: none; }

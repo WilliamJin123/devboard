@@ -27,6 +27,9 @@ export function wordsPicked(api: ExcalidrawImperativeAPI): ExcalidrawTextElement
 export const nextSize = (now: number, by: 1 | -1): number =>
   (by > 0 ? SIZES.find(s => s > now + 0.5) : SIZES.findLast(s => s < now - 0.5)) ?? now
 
+export const nearestSize = (size: number): number =>
+  SIZES.reduce((a, b) => (Math.abs(b - size) < Math.abs(a - size) ? b : a), SIZES[0] as number)
+
 const PAD = 5 // Excalidraw's own, between a label and the sides
 // How much of a shape's width and height its label may use
 const room = (box: El) => (box.type === 'ellipse' ? Math.SQRT1_2 : box.type === 'diamond' ? 0.5 : 1)
@@ -37,17 +40,18 @@ const along = (align: string, from: number, space: number, size: number) =>
       ? from + space - size
       : from + (space - size) / 2
 
-type Change = { fontFamily: number } | { by: 1 | -1 }
+type Change = { fontFamily: number } | { by: 1 | -1 } | { originalText: string }
 function lettered(text: ExcalidrawTextElement, change: Change, box: El | undefined): ExcalidrawTextElement {
   const next = 'by' in change ? { fontSize: nextSize(text.fontSize, change.by) } : change
   // no line height and no height: restore then takes the font's own
-  const bare = { ...text, ...next, text: text.originalText, lineHeight: undefined, height: 0 } as unknown as El
+  const originalText = 'originalText' in change ? change.originalText : text.originalText
+  const bare = { ...text, ...next, text: originalText, lineHeight: undefined, height: 0 } as unknown as El
   const made = restoreElements(box ? [box, bare] : [bare], null, { refreshDimensions: true, repairBindings: true })
   const now = made.find(e => e.id === text.id) as ExcalidrawTextElement | undefined
   if (!now) return text
   const { fontFamily, fontSize, lineHeight, width, height } = now
   const x = along(text.textAlign, text.x, text.width, width)
-  return edited(text, { fontFamily, fontSize, lineHeight, width, height, text: now.text, x })
+  return edited(text, { fontFamily, fontSize, lineHeight, width, height, text: now.text, originalText, x })
 }
 
 /** The label in its place again; its shape too, when it had to grow. */
@@ -69,6 +73,13 @@ function settled(all: readonly El[], label: ExcalidrawTextElement, box: El): El[
   if (height === box.height) return [placed]
   const grown = edited(box, { height } as Partial<El>)
   return [placed, grown, ...(box.angle ? [] : follow(all, box, grown))]
+}
+
+/** The text with these words, and what had to move or grow with it. */
+export function reworded(all: readonly El[], text: ExcalidrawTextElement, originalText: string): El[] {
+  const box = all.find(e => e.id === text.containerId)
+  const now = lettered(text, { originalText }, box)
+  return box ? settled(all, now, box) : [now]
 }
 
 export async function setLetters(api: ExcalidrawImperativeAPI, change: Change): Promise<void> {

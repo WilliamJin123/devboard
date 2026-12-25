@@ -27,8 +27,9 @@ import {
   Slash,
   Square,
   Type,
+  WriteText,
 } from './icons'
-import { followInk, inkState, penNow, takeUp } from './ink'
+import { followInk, inkState, type Pen, penNow, takeUp } from './ink'
 import { DEVICE } from './names'
 import { ShapeTile } from './PickTile'
 import { type Drop, placeShape } from './place'
@@ -36,6 +37,7 @@ import { atHand, type ShapeName } from './shapes'
 import { canDictate } from './speech'
 import { MARKER_COLORS, PEN_COLORS } from './tune'
 import { useCanvas } from './useCanvas'
+import { useReader } from './Write'
 
 export type Panel = 'shapes' | 'icons' | 'voice' | 'scratch' | null
 
@@ -93,7 +95,7 @@ function useBackToPen(api: ExcalidrawImperativeAPI) {
       owed = false
       setTimeout(() => {
         if (api.getAppState().activeTool.type !== 'selection' || api.getAppState().editingTextElement) return
-        if (hand.last === 'pen') takeUp(api, 'pen')
+        if (hand.last === 'pen') takeUp(api, penNow())
         else lent.pen?.()
       }, 0)
     })
@@ -106,9 +108,11 @@ export function Tools(props: {
   styleOpen: boolean
   setStyleOpen: (on: boolean) => void
   plus: RefObject<HTMLButtonElement>
+  connected: boolean
 }) {
   const { api } = props
   const c = useCanvas(api)
+  const reads = useReader(props.connected)
   const [shapesOpen, setShapesOpen] = useState(false)
   const styleButton = useRef<HTMLButtonElement>(null)
   useBackToPen(api)
@@ -140,7 +144,7 @@ export function Tools(props: {
     setShapesOpen(false)
     void placeShape(api, name, at)
   }
-  const pen = (which: 'pen' | 'marker') => {
+  const pen = (which: Pen) => {
     // again on the pen in hand: its width and opacity
     if (tool === 'freedraw' && penNow() === which) return props.setStyleOpen(!props.styleOpen)
     takeUp(api, which)
@@ -275,6 +279,20 @@ export function Tools(props: {
       >
         <Type size={20} />
       </button>
+      {reads && (
+        <button
+          type="button"
+          className="bar-btn write-btn"
+          aria-label="Write text"
+          aria-pressed={!!is('freedraw') && penNow() === 'write'}
+          title={props.connected ? 'Write, and it turns into text' : 'Needs the Mac'}
+          // the pen in hand is not taken away by a short break in the line
+          disabled={!props.connected && penNow() !== 'write'}
+          onClick={() => pen('write')}
+        >
+          <WriteText size={20} />
+        </button>
+      )}
       <Menu.Root modal={false}>
         <Menu.Trigger
           ref={props.plus}

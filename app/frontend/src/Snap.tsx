@@ -9,6 +9,7 @@ import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { useEffect } from 'react'
 import { edited } from './edits'
 import { type Fit, fit, type P, resample, straight } from './fitShape'
+import { penNow } from './ink'
 import { scenePoint } from './view'
 
 const HOLD_MS = 500,
@@ -115,7 +116,8 @@ export function Snap({ api }: { api: ExcalidrawImperativeAPI | null }) {
 
     const down = (e: PointerEvent) => {
       if (!onCanvas(e) || e.pointerType === 'touch' || e.button !== 0) return
-      if (api.getAppState().activeTool.type !== 'freedraw') return
+      // a letter held at its end is still a letter
+      if (api.getAppState().activeTool.type !== 'freedraw' || penNow() === 'write') return
       stroke = { id: e.pointerId, at: { x: e.clientX, y: e.clientY }, timer: 0 }
       settle(e)
     }

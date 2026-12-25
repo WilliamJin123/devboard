@@ -28,6 +28,7 @@ import {
 import { mountElements } from './server/elements.js'
 import { mountExport } from './server/export.js'
 import { mountFiles } from './server/files.js'
+import { mountHandwriting } from './server/handwriting.js'
 import { mountHistory } from './server/history.js'
 import { mountMedia } from './server/media.js'
 import { mountNotes } from './server/notes.js'
@@ -92,7 +93,7 @@ if (door) {
 // Local patch: a request runs on the board it names (x-canvas-project: a path or a page id), else on the page
 // a tab showed last. Any board takes reads and writes, open in a tab or not. A name no page has is refused,
 // so a typo never lands on another board. Design: designs/2026-12-22-ipad-notebooks.md (1).
-const NO_BOARD = /^\/(tree|projects|history|media|auth|events|watchers|terminals|sessions)(\/|$)/
+const NO_BOARD = /^\/(tree|projects|history|media|auth|events|watchers|terminals|sessions|handwriting)(\/|$)/
 // A push to a page deleted meanwhile brings the page back with its edits; a read does not.
 const PUSH = /^POST \/(elements\/push|files)$/
 app.use('/api', (req: Request, res: Response, next: NextFunction) => {
@@ -148,6 +149,7 @@ app.get('/', (_req: Request, res: Response) => {
 mountNotes(app)
 mountTree(app)
 mountHistory(app)
+mountHandwriting(app)
 mountScene(app)
 
 app.get('/health', (_req: Request, res: Response) => {

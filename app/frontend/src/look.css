@@ -133,6 +133,7 @@ textarea, input { caret-color: var(--accent); }
 .sel-bar .font { font-size: 19px; line-height: 1; }
 .sel-bar .size { width: 26px; text-align: center; font-size: 14px; font-variant-numeric: tabular-nums; }
 .sel-bar .bin { color: var(--bad); }
+.ink-fade { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; overflow: visible; pointer-events: none; fill: none; stroke-linecap: round; stroke-linejoin: round; filter: var(--theme-filter); }
 .stroke-btn .aa { font-size: 19px; font-weight: 500; }
 
 /* Shapes and icons: the panel (ShapePanel.tsx) and the twelve under the button (Tools.tsx) */

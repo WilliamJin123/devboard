@@ -13,6 +13,11 @@ Each choice as problem → card, oldest first, by area. Indented: a later card t
 - **2026-12-22** The owner wants to see and restore earlier versions of a page. The nightly backup kept one a day.
   → [Page history: a git commit per page after 3 quiet minutes](decisions/2026-12-22-page-history-in-git.md)
 
+## Drawing
+
+- **2026-12-24** The iPad turns Pencil writing into text only in native text fields (Scribble). A web page gets the strokes and no reader.
+  → [Handwriting to text: Apple's own reader, on the Mac](decisions/2026-12-24-handwriting-read-on-the-mac.md)
+
 ## Notes
 
 - **2026-10-22** The owner sends a note from the iPad (text, selection, a marked box) to one running Claude Code session.

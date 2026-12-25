@@ -34,6 +34,7 @@ import { say } from './toast'
 import { press } from './useCanvas'
 import { useScene } from './useScene'
 import { Voice } from './Voice'
+import { Write } from './Write'
 import { Zoom } from './Zoom'
 
 export default function App(): JSX.Element {
@@ -116,6 +117,7 @@ export default function App(): JSX.Element {
             />
           )}
           {api && <StrokeWidth api={api} open={styling} close={closeStyle} />}
+          {api && <Write api={api} flush={scene.flush} />}
           <Touch api={api} />
           <Snap api={api} />
           <ShapeLabel api={api} />
@@ -178,7 +180,14 @@ export default function App(): JSX.Element {
               claude={<Notify api={api} flush={scene.flush} />}
             >
               {api ? (
-                <Tools api={api} open={setPanel} styleOpen={styling} setStyleOpen={setStyling} plus={plus} />
+                <Tools
+                  api={api}
+                  open={setPanel}
+                  styleOpen={styling}
+                  setStyleOpen={setStyling}
+                  plus={plus}
+                  connected={scene.connected}
+                />
               ) : (
                 <span />
               )}

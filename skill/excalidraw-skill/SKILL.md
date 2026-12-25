@@ -83,6 +83,8 @@ The canvas uses a 2D coordinate grid: **(0, 0) is the origin**, **x increases ri
 
 **The look (William, 2026-12-22): Hello Interview's diagrams.** One ink, thin lines, no fills, wide gaps. Leave out `strokeColor`, `strokeWidth`, `backgroundColor`, `fontFamily` and `fontSize`: what you leave out becomes the house style. Never coloured boxes, never a colour per layer. One `strokeColor` may mark the one thing the diagram is about.
 
+**A page about a whole system** (architecture, a pipeline, a job): read `references/system-design-boards.md` first and draw it with `scripts/board.py`. It holds the order of the page, how to show triggers, gates, conditions and settings, and the words.
+
 **Say what each part is.** Give `shape` in place of `type`; it sizes itself to its label:
 
 | Group | `shape` |
@@ -94,7 +96,7 @@ The canvas uses a 2D coordinate grid: **(0, 0) is the origin**, **x increases ri
 | Messaging | `queue` `stream` `topic` `message` `event` `bell` `chat` |
 | Files | `document` `ghost` `file` `files` `folder` `code` `video` `image` `audio` `chart` `repo` |
 | Flow | `step` `start` `decision` `circle` `hexagon` `data` `stage` `report` `triangle` `retry` `clock` |
-| Security | `lock` `key` `shield` `auth` |
+| Security | `lock` `key` `shield` `gate` `auth` |
 | Things | `pin` `car` `cart` `parcel` `ticket` `calendar` `coin` `heart` |
 | Notes and groups | `zone` `area` `lane` `badge` `sticky` `speech` `brace` `check` `cross` `flag` |
 
@@ -298,4 +300,5 @@ Round-trips are safe: text-element block references follow the plugin's own id r
 
 ## References
 
+- `references/system-design-boards.md`: the rules for a page that shows a whole system. `scripts/board.py`: its parts as functions, with a check for overlaps.
 - `references/cheatsheet.md`: full CLI reference, the 26 MCP tools, REST API endpoints + payload shapes, and the short design guide.

@@ -6,7 +6,7 @@ area: Drawing
 replaces: []
 replaced_by: []
 covers: [app/native/read-ink.m, app/src/server/handwriting.ts, app/frontend/src/Write.tsx]
-verified: d305e4c
+verified: 09f1963
 sources: [ui-proof/2026-12-24-write-to-text.md]
 ---
 ## Problem

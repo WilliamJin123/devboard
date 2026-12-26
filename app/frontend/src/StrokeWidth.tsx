@@ -23,7 +23,6 @@ export function StrokeWidth({ api, open, close }: { api: ExcalidrawImperativeAPI
   const styled = picked || !['selection', 'lasso', 'hand', 'eraser', 'laser'].includes(c?.tool ?? 'hand')
 
   useEffect(() => {
-    document.documentElement.dataset.styleSel = picked ? '1' : '0'
     document.documentElement.dataset.stylePen = !picked && c?.tool === 'freedraw' ? '1' : '0'
   }, [picked, c?.tool])
   useEffect(() => {

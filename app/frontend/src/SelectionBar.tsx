@@ -2,6 +2,7 @@
 // undo step. Hidden while a shape is drawn, moved, resized or rotated. While words are typed only the font and size stay.
 import { Popover } from '@base-ui/react/popover'
 import { CaptureUpdateAction, getCommonBounds, newElementWith } from '@excalidraw/excalidraw'
+import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { useEffect, useState } from 'react'
 import { CopyPlus, Minus, Plus, Trash } from './icons'
@@ -72,6 +73,18 @@ function placeOf({ box, low, ends, typing, words }: Bar) {
   return { left, top: Math.min(Math.max(roof, under), last) }
 }
 
+// What stays lets go of what is binned: its frame, the shape an arrow is tied to, the arrows a shape holds.
+function letGo(e: ExcalidrawElement, gone: Set<string>): ExcalidrawElement {
+  const patch: Record<string, unknown> = {}
+  if (e.frameId && gone.has(e.frameId)) patch.frameId = null // locked, in a frame that goes
+  if (e.boundElements?.some(b => gone.has(b.id))) patch.boundElements = e.boundElements.filter(b => !gone.has(b.id))
+  if (e.type === 'arrow') {
+    if (e.startBinding && gone.has(e.startBinding.elementId)) patch.startBinding = null
+    if (e.endBinding && gone.has(e.endBinding.elementId)) patch.endBinding = null
+  }
+  return Object.keys(patch).length ? newElementWith(e, patch) : e
+}
+
 export function SelectionBar({ api, flush }: { api: ExcalidrawImperativeAPI | null; flush: () => Promise<void> }) {
   const [bar, setBar] = useState<Bar | null>(null)
   const [sizing, setSizing] = useState(false)
@@ -98,14 +111,9 @@ export function SelectionBar({ api, flush }: { api: ExcalidrawImperativeAPI | nu
     const goes = withPicked(api)
     const gone = new Set(api.getSceneElements().flatMap(e => (goes(e) ? e.id : [])))
     api.updateScene({
-      elements: api.getSceneElementsIncludingDeleted().map(e =>
-        gone.has(e.id)
-          ? newElementWith(e, { isDeleted: true })
-          : // locked, in a frame that goes
-            !e.isDeleted && e.frameId && gone.has(e.frameId)
-            ? newElementWith(e, { frameId: null })
-            : e,
-      ),
+      elements: api
+        .getSceneElementsIncludingDeleted()
+        .map(e => (gone.has(e.id) ? newElementWith(e, { isDeleted: true }) : e.isDeleted ? e : letGo(e, gone))),
       appState: { selectedElementIds: {}, selectedGroupIds: {} },
       captureUpdate: CaptureUpdateAction.IMMEDIATELY,
     })

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { openBlank, take } from './fixtures.mjs'
 
-// An arrow ties to the shape it starts or ends in, also a clear one (frontend/src/Tie.tsx, tie.ts).
+// An arrow ties to the shape it starts or ends in, also a clear one (frontend/src/Tie.tsx, bindings.ts).
 test.describe.configure({ mode: 'parallel' }) // so --shard can split this file
 test.use({
   hasTouch: true,

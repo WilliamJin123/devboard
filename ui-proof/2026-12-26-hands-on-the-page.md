@@ -1,11 +1,11 @@
 ---
 title: "Hands on the page: hold, arrows that tie, gather, a copy beside"
 covers:
-  - app/frontend/src/Tie.tsx 5b87b949826bb5a4575255f7503a36acab99bf45
+  - app/frontend/src/Tie.tsx 1adb64de8766f4cc98f066a8f39cb38e802820f2
   - app/frontend/src/Touch.tsx 700aeb556ff01fa1a8f9863d5bc60cd04929f608
   - app/frontend/src/place.ts 8aa9f95c4f8887438cd33584fee6bebf87307199
   - app/frontend/src/reach.ts dae2526c98300fab0e01affe127c424faffa74fb
-  - app/frontend/src/tie.ts 3521c1d789ac1e3cfb4fff8c202e9c9c36956794
+  - app/frontend/src/bindings.ts 3521c1d789ac1e3cfb4fff8c202e9c9c36956794
 ---
 
 ## Precedent

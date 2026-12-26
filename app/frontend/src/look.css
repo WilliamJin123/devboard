@@ -98,8 +98,8 @@ textarea, input { caret-color: var(--accent); }
 .excalidraw fieldset:has(> .sw-slot) { order: -1; }
 .excalidraw fieldset:has(.sw-slot) > .buttonList { display: none; }
 .excalidraw .buttonList { gap: 6px; }
-/* Layers and actions act on a selection only; the bin beside it deletes. */
-:root[data-style-sel="0"] .excalidraw fieldset:has(.zIndexButton), :root[data-style-sel="0"] .excalidraw fieldset:has(button[title^="Duplicate"]),
+/* Layers, actions and groups are in the long-press menu (CanvasMenu.tsx), which clicks its own hidden rows, not these. */
+.excalidraw fieldset:has(.zIndexButton), .excalidraw fieldset:has(button[title^="Duplicate"]), .excalidraw fieldset:has([title^="Group selection"]),
 .excalidraw .selected-shape-actions button[title="Delete"], .excalidraw .range-wrapper :is(.zero-label, .value-bubble) { display: none; }
 .excalidraw .range-wrapper { padding-bottom: 0; }
 /* a loop of the pen filled with color is a shape's affair: it shows once the stroke is selected */

@@ -1,10 +1,10 @@
-// Local patch: an arrow ties to the shape it starts or ends in, also a clear one (tie.ts), and that shape lights up
+// Local patch: an arrow ties to the shape it starts or ends in, also a clear one (bindings.ts), and that shape lights up
 // while the arrow is drawn. Mounted by Touch.tsx.
 import { CaptureUpdateAction, mutateElement, newElementWith } from '@excalidraw/excalidraw'
 import type { ExcalidrawArrowElement, ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { type End, inside, outline, type Patch, pointsOf, target, tie } from './tie'
+import { type End, inside, outline, type Patch, pointsOf, target, tie } from './bindings'
 import { type Point, toScreen } from './view'
 
 const [IN_MS, OUT_MS, DONE_MS] = [120, 100, 150] // the fill comes, leaves a shape passed over, leaves at the lift

@@ -1,7 +1,7 @@
 ---
 title: "Per-element merge: version, then lower versionNonce, with a copy per page in IndexedDB"
 covers: [app/src/server/elements.ts, app/frontend/src/useScene.ts, app/frontend/src/store.ts]
-verified: f396b9e
+verified: 74ef125
 ---
 ## In one line
 
@@ -17,18 +17,19 @@ Last-writer-wins register per element, with a random tie-break; the scene is a m
 2. **Pending.** An element whose stamp differs from its ack is pending. Edits debounce, then `POST /api/elements/push` sends only pending elements, deletes included (`isDeleted`).
 3. **Files first.** Image files the Mac lacks go up first, one request per file, so no element points at a missing file.
 4. **Merge on the Mac.** Per element: same stamp → applied, no change. Higher version, or same version and lower nonce → stored. Else → rejected, and the Mac's copy goes back in `rejected`.
-5. **Server writes.** Agent edits raise `version` and take `freshNonce()`, so the tie-break stays fair between Mac and tabs.
+5. **Server writes.** Agent edits raise `version` and take `freshNonce()`, so the tie-break stays fair between Mac and tabs. A size the tab only works out (a shape made to fit an agent's label) takes the highest nonce, so it loses the tie to a real edit.
 6. **Fan-out.** Changed elements go to every tab as `elements_merged`; a tab runs `mergeRemote` on them. A socket names the page it shows and gets only its changes. Deletes go out as the deleted element.
 7. **Ack.** The answer's `applied` list sets acks; `rejected` merges in. The replica is saved.
 8. **Replica.** IndexedDB `page:<id>` = elements + acks + `rev`, the Mac's number for that scene. Every page has one, opened or not ([library on the device](../decisions/2026-12-22-library-on-the-device.md)), so a page opens from it with no network. `navigator.storage.persist()` asks the browser not to evict it.
 9. **Reconnect.** The Mac's scene is the remote side; the replica's pending elements the local side; Excalidraw's `reconcileElements` merges them. Pending ones push.
-10. **Triggers.** Hidden tab or `pagehide`: save and push now, no debounce (iPad Safari suspends hidden tabs). `online` or tab return: reconnect the WebSocket, then push. `offline`: close the socket.
+10. **Triggers.** Hidden tab or `pagehide`: save and push now, no debounce (iPad Safari suspends hidden tabs). A refused push goes again after 3 s, then twice as long each time, up to 30 s, and the save mark says "Not saved to the Mac". `online` or tab return: reconnect the WebSocket, then push. `offline`: close the socket.
 11. **Signed out.** The door answers 401 and the app shows its own sign-in ([passkey door](../decisions/2026-12-22-passkey-door.md)). The service worker serves `/` from its cache first, so the app opens with no Mac and no session.
 
 ## Edge cases
 
 - **Same push twice.** Same stamp: listed as applied, nothing changes.
 - **Unknown page.** A push names its page by id; an id the Mac does not know is 404, never a write elsewhere. Edits stay in the page's copy.
+- **Label of a beaten shape.** The tab's shape lost: its label text is not taken, since the label may say something else now. The tab expands the label again from the Mac's shape and pushes both.
 - **Page turned mid-push.** The answer is dropped: its acks belong to the page before.
 - **Agent full overwrite.** `elements_synced`: the tab reloads the whole scene, then merges pending edits.
 - **Clock-free.** No timestamps decide a winner; a skewed iPad clock is harmless.

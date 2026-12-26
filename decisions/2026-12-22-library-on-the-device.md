@@ -6,7 +6,7 @@ area: Sync
 replaces: [2026-11-02-switch-replica-then-delta]
 replaced_by: []
 covers: [app/frontend/src/device.ts, app/frontend/src/pages.ts, app/src/server/tree.ts]
-verified: f396b9e
+verified: 74ef125
 sources: [designs/2026-12-22-ipad-notebooks.md]
 ---
 ## Problem

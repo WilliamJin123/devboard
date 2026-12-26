@@ -34,9 +34,11 @@ export function Notify({ api, flush }: { api: ExcalidrawImperativeAPI | null; fl
   const [text, setText] = useState('')
   const [to, setTo] = useState('')
   const [sessions, setSessions] = useState<Session[]>([])
+  const [mac, setMac] = useState<'asked' | 'away' | 'here'>('asked')
   const [others, setOthers] = useState<string[]>([])
   const [picked, setPicked] = useState(0)
   const [status, setStatus] = useState('')
+  const [sending, setSending] = useState(false)
   const [enter, setEnter] = useState(rememberedEnter)
   const [area, setArea] = useState<Box | null>(null) // scene coords
   const [marking, setMarking] = useState(false)
@@ -56,7 +58,9 @@ export function Notify({ api, flush }: { api: ExcalidrawImperativeAPI | null; fl
   // Live sessions and who listens, each time the panel opens.
   useEffect(() => {
     if (!open) return
+    setStatus('')
     void getJson<{ sessions?: Session[]; others?: string[] }>('/api/sessions').then(d => {
+      setMac(d ? 'here' : 'away')
       setSessions(d?.sessions ?? [])
       setOthers(d?.others ?? [])
     })
@@ -74,7 +78,7 @@ export function Notify({ api, flush }: { api: ExcalidrawImperativeAPI | null; fl
   }
 
   const send = async () => {
-    if (!api) return
+    if (!api || sending) return
     mic.stop()
     const sel = area ? {} : api.getAppState().selectedElementIds
     const els = api.getSceneElements().filter(e => sel[e.id])
@@ -98,6 +102,7 @@ export function Notify({ api, flush }: { api: ExcalidrawImperativeAPI | null; fl
       return
     }
     setStatus('Sending…')
+    setSending(true)
     try {
       await flush() // Claude reads the saved scene, so save first.
       const d = await postJson<{ reached: number; entered: boolean }>('/api/notify', {
@@ -115,7 +120,11 @@ export function Notify({ api, flush }: { api: ExcalidrawImperativeAPI | null; fl
           (d.entered ? '. Enter pressed on the Mac' : ''),
       )
     } catch (e) {
-      setStatus(`Not sent: ${(e as Error).message}`)
+      // a plain Error is the Mac's own refusal; any other is no answer
+      const why = (e as Error).name === 'Error' ? (e as Error).message : 'the Mac does not answer'
+      setStatus(`Not sent: ${why}. Your note stays here.`)
+    } finally {
+      setSending(false)
     }
   }
 
@@ -221,7 +230,13 @@ export function Notify({ api, flush }: { api: ExcalidrawImperativeAPI | null; fl
                 {row(
                   '',
                   'All sessions',
-                  listening ? `${listening} listening` : 'None is listening. The note waits for one.',
+                  mac === 'asked'
+                    ? 'Asking the Mac…'
+                    : mac === 'away'
+                      ? 'The Mac does not answer'
+                      : listening
+                        ? `${listening} listening`
+                        : 'None is listening. The note waits for one.',
                 )}
                 {sessions
                   .filter(x => x.listening)
@@ -234,7 +249,7 @@ export function Notify({ api, flush }: { api: ExcalidrawImperativeAPI | null; fl
                   <span>Also send what I typed in this session on the Mac</span>
                 </label>
               )}
-              <button type="button" className="btn wide" onClick={() => void send()}>
+              <button type="button" className="btn wide" disabled={sending} onClick={() => void send()}>
                 Send
               </button>
               {status && (

@@ -4,7 +4,12 @@ import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { DEVICE } from './names'
 
 export type ToolType = ReturnType<ExcalidrawImperativeAPI['getAppState']>['activeTool']['type']
-export const hand: { held: ToolType | null; last: string } = { held: null, last: 'mouse' }
+export const hand: { held: ToolType | null; last: string; pinching: () => boolean } = {
+  held: null,
+  last: 'mouse',
+  /** Two fingers or more move the page (Touch.tsx). */
+  pinching: () => false,
+}
 /** The person's tool: theirs while a finger borrows selection, else the canvas's. */
 export const inHand = (now: ToolType): ToolType => (now === 'selection' && hand.held) || now
 

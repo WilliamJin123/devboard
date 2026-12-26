@@ -1,7 +1,7 @@
 // Local patch: Excalidraw's style panel, opened by the Style button on the bar (Tools.tsx). Its three fixed widths
 // become four presets and a slider for any width: for the pen in hand, or the selected shapes.
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { restyle } from './edits'
 import { Slide } from './Slide'
@@ -30,8 +30,11 @@ export function StrokeWidth({ api, open, close }: { api: ExcalidrawImperativeAPI
     document.documentElement.dataset.styleHidden = open ? '0' : '1'
     api.updateScene({ appState: { openMenu: open ? 'shape' : null } as never }) // the phone's panel asks this
   }, [api, open])
+  // The button opens it and takes up the pen in one tap, so for a moment it is open with nothing to style.
+  const had = useRef(styled)
   useEffect(() => {
-    if (open && !styled) close()
+    if (open && had.current && !styled) close()
+    had.current = styled
   }, [open, styled, close])
   // A stroke with the pen puts the panel away; picking other shapes keeps it.
   useEffect(() => {

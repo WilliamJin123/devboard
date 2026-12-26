@@ -75,6 +75,7 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
       if (to !== null) set(to)
     }
     lent.selection = borrow
+    hand.pinching = () => many
     lent.pen = () => {
       hand.held = 'freedraw'
     }
@@ -361,6 +362,7 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
     for (const [type, f] of on) window.addEventListener(type, f as EventListener, opts)
     return () => {
       lent.selection = lent.pen = null
+      hand.pinching = () => false
       pinch.stop()
       for (const [type, f] of on) window.removeEventListener(type, f as EventListener, opts)
     }

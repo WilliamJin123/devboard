@@ -6,6 +6,7 @@ export const FLICK = 0.11 // px per ms: a flick this fast turns the page however
 export const ONE_ROW = 1104 // px wide: from here the tools share the top row with the title
 export const PHONE = 720 // px wide: up to here the tools sit at the thumb and panels rise from the bottom
 export const PAPER_STEP = 32 // px between lines or dots at 100 %
+export const LIBRARY_AFTER_MS = 3000 // from the start of the page to reading the icon library
 export const AWAY_BEFORE_UPDATE_MS = 10 * 60_000 // away this long: a new build may swap in on return
 // The two pens. The first color of each is what a new device starts with.
 export const PEN_COLORS = ['#1e1e1e', '#e03131', '#1971c2', '#2f9e44', '#f08c00'] as const

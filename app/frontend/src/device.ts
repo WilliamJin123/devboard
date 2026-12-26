@@ -12,10 +12,12 @@ import {
   keep,
   kept,
   keptKeys,
+  peekReplica,
   pendingIn,
   type Replica,
   readFile,
   readReplica,
+  revOf,
   stamp,
   writeReplica,
 } from './store'
@@ -123,12 +125,13 @@ async function pushCopy(page: string): Promise<void> {
     const lost = new Set(r.data.rejected.map(e => e.id))
     const elements = copy.elements.filter(el => !lost.has(el.id) && !(el.isDeleted && acked[el.id] === stamp(el)))
     // rev 0: what the Mac holds now is this plus maybe more, so pull
-    await writeReplica(page, { ...copy, elements, acked, rev: 0 })
+    await writeReplica(page, { ...copy, elements, acked, rev: 0 }, true)
   }
   markWaiting(page, false)
 }
 
-async function pullCopy(n: PageNode): Promise<void> {
+/** True: the page changed there, so its picture is old. */
+async function pullCopy(n: PageNode): Promise<boolean> {
   const copy = await readReplica(n.id)
   const acked = copy?.acked ?? {}
   const held = new Map((copy?.elements ?? []).filter(el => acked[el.id] === stamp(el)).map(el => [el.id, el]))
@@ -162,7 +165,7 @@ async function pullCopy(n: PageNode): Promise<void> {
     rev: r.rev,
     measured: changed.size || !copy ? measured : copy.measured,
   }
-  await writeReplica(n.id, next)
+  await writeReplica(n.id, next, true)
   if (pendingIn(next).length) markWaiting(n.id, true)
   const wanted = new Set(r.fileIds)
   const images = new Set(next.elements.flatMap(el => (el.type === 'image' && el.fileId ? [el.fileId] : [])))
@@ -173,8 +176,33 @@ async function pullCopy(n: PageNode): Promise<void> {
       if (!(await readFile(id))) await fetchFile(id, n.id)
     },
   )
-  // the page changed, or an agent made it and no device has drawn it yet: a new picture
-  if (changed.size && (copy || !n.thumb)) await thumbFromCopy(n.id, next.elements).catch(() => {})
+  return !!copy && changed.size > 0
+}
+const looked = new Set<string>() // an empty page has no picture: once is enough
+/** A new picture for a page that changed, or that an agent made and no device has drawn yet. */
+async function drawAgain(n: PageNode, changed: boolean): Promise<boolean> {
+  if (n.id === onScreen()) return false
+  if (!changed && (n.thumb || looked.has(n.id) || (await thumbOf(n.id)))) return false
+  looked.add(n.id)
+  await rest()
+  const copy = await peekReplica(n.id)
+  if (copy) await thumbFromCopy(n.id, copy.elements).catch(() => {})
+  return !!copy
+}
+// Apart from the sync: a picture waits until he rests, and edits of other pages must not wait with it.
+const toDraw = new Map<string, { n: PageNode; changed: boolean }>()
+let drawing = false
+async function drawLater(pages: readonly PageNode[], changed: ReadonlySet<string>): Promise<void> {
+  for (const n of pages) toDraw.set(n.id, { n, changed: changed.has(n.id) || !!toDraw.get(n.id)?.changed })
+  if (drawing) return
+  drawing = true
+  let drew = false
+  for (const [id, next] of toDraw) {
+    toDraw.delete(id)
+    if (await drawAgain(next.n, next.changed).catch(() => false)) drew = true
+  }
+  drawing = false
+  if (drew) syncSoon() // it takes them to the Mac
 }
 
 // Thumbnails: kept as {v, blob}; v is the Mac's file time, or 0 for one drawn here that has yet to go up.
@@ -236,9 +264,24 @@ let busyPen: () => boolean = () => false
 export const setPen = (down: () => boolean) => {
   busyPen = down
 }
-const calm = async () => {
+export const calm = async (): Promise<void> => {
   do await new Promise(r => setTimeout(r, busyPen() ? 300 : 30))
   while (busyPen())
+}
+const REST_MS = 700
+let used = Number.NEGATIVE_INFINITY
+for (const type of ['pointerdown', 'pointerup', 'click', 'wheel', 'keydown'])
+  window.addEventListener(
+    type,
+    () => {
+      used = performance.now()
+    },
+    { capture: true, passive: true },
+  )
+/** For work nobody waits for, such as pictures: he has touched nothing for a moment. */
+export const rest = async (): Promise<void> => {
+  do await calm()
+  while (performance.now() - used < REST_MS)
 }
 
 // The Mac is a long round trip away: `n` at a time, the next one as soon as one is done.
@@ -295,9 +338,9 @@ export function syncDevice(): Promise<void> {
           .sort((a, b) => b.rev - a.rev)
         let have = 0
         const old: PageNode[] = []
+        const changed = new Set<string>()
         for (const n of pages) {
-          const copy = n.id === onScreen() ? { rev: n.rev } : await readReplica(n.id)
-          if (copy?.rev === n.rev) have++
+          if (n.id === onScreen() || (await revOf(n.id)) === n.rev) have++
           else old.push(n)
         }
         set({ kept: have, total: pages.length })
@@ -305,10 +348,11 @@ export function syncDevice(): Promise<void> {
         await together(8, pages, n => syncThumb(n).catch(() => {}))
         await together(4, old, async n => {
           await calm()
-          if (n.id !== onScreen()) await pullCopy(n)
+          if (n.id !== onScreen() && (await pullCopy(n))) changed.add(n.id)
           set({ kept: ++have })
         })
         for (const n of pages) await syncThumb(n).catch(() => {})
+        void drawLater(pages, changed) // all pages are here; their pictures take longer
         // copies of pages that are gone, and have nothing unsent
         const live = new Set(pages.map(n => n.id))
         for (const key of await keptKeys('page:')) {

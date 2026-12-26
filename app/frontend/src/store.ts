@@ -109,12 +109,28 @@ export const readReplica = async (page: string): Promise<Replica | undefined> =>
   if (r) remember(page, r)
   return r
 }
-export const writeReplica = (page: string, r: Replica) => {
-  remember(page, r)
-  return keep(replicaKey(page), r)
+/** For the sync: it looks at many pages, and must not push the ones he uses out of memory. */
+export const peekReplica = async (page: string): Promise<Replica | undefined> =>
+  recent.get(page) ?? (await kept<Replica>(replicaKey(page)))
+// The rev of each copy on this device. A sync asks for all of them, and a copy is slow to read only for its rev.
+const revs = new Map<string, number>()
+export const revOf = async (page: string): Promise<number | undefined> => {
+  const known = revs.get(page)
+  if (known !== undefined) return known
+  const rev = (await peekReplica(page))?.rev
+  if (rev !== undefined && !revs.has(page)) revs.set(page, rev)
+  return rev
+}
+/** `behind`: written by the sync, not by him. It takes no other page's place in memory. */
+export const writeReplica = async (page: string, r: Replica, behind = false): Promise<void> => {
+  if (!behind || recent.has(page)) remember(page, r)
+  revs.delete(page) // not known until it is on the device
+  await keep(replicaKey(page), r)
+  revs.set(page, r.rev)
 }
 export const dropReplica = (page: string) => {
   recent.delete(page)
+  revs.delete(page)
   return forget(replicaKey(page))
 }
 // Image data once per file, apart from the replica: it never changes, and it is the bulk of the bytes.

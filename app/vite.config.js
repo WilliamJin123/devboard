@@ -37,6 +37,29 @@ const crowFeetEnds = () => {
   }
 }
 
+// Local patch: Excalidraw makes a second drawing canvas per shape for the words on an arrow. On a page with 2,000
+// shapes that is a quarter of the wait after each zoom, so only arrows get one.
+const arrowWords = () => {
+  let done = false
+  return {
+    name: 'arrow-words',
+    apply: 'build',
+    transform(code, id) {
+      if (!id.includes('@excalidraw/excalidraw')) return null
+      const out = code.replace(
+        /([\w$]+)=([\w$]+)\.getContext\("2d"\);if\(([\w$]+\([\w$]+\))&&([\w$]+)\)\{let\[/,
+        '$1=$3&&$2.getContext("2d");if($3&&$4){let[',
+      )
+      if (out === code) return null
+      done = true
+      return { code: out, map: null }
+    },
+    buildEnd(error) {
+      if (!error && !done) throw new Error('arrow-words: element canvas code not found')
+    },
+  }
+}
+
 // Local patch: the canvas is clear, so the paper (frontend/src/Paper.tsx) shows through. A picture of a page
 // still gets white behind it.
 const whiteExport = () => {
@@ -170,6 +193,7 @@ export default defineConfig({
     react(),
     markerPen(),
     crowFeetEnds(),
+    arrowWords(),
     whiteExport(),
     ownFonts(),
     launchScreens(),

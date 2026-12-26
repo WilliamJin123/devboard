@@ -7,6 +7,7 @@ import { Bar } from './Bar'
 import { type Board, BoardContext } from './board'
 import { Colors } from './Colors'
 import { Cover } from './Cover'
+import { rest } from './device'
 import { useVisit } from './folds'
 import { inkState } from './ink'
 import { keysToCanvas } from './keys'
@@ -35,11 +36,23 @@ import { Touch } from './Touch'
 import { Turn, type TurnHandle } from './Turn'
 import { useTheme } from './theme'
 import { say } from './toast'
+import { LIBRARY_AFTER_MS } from './tune'
 import { press } from './useCanvas'
 import { useScene } from './useScene'
 import { Voice } from './Voice'
 import { Write } from './Write'
 import { Zoom } from './Zoom'
+
+// Unpacking the icon library holds the page for a moment: that comes once the page is up and the pen is not down.
+let settled: Promise<void> | null = null
+const lateLibrary: typeof libraryAdapter = {
+  ...libraryAdapter,
+  load: async from => {
+    settled ??= new Promise(r => setTimeout(r, LIBRARY_AFTER_MS)).then(rest)
+    await settled
+    return libraryAdapter.load(from)
+  },
+}
 
 export default function App(): JSX.Element {
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null)
@@ -91,7 +104,7 @@ export default function App(): JSX.Element {
   // Local patch: also accept libraries served by this canvas (/lib/), next to the public repository.
   useHandleLibrary({
     excalidrawAPI: api,
-    adapter: libraryAdapter,
+    adapter: lateLibrary,
     validateLibraryUrl: url => {
       const u = new URL(url, window.location.href)
       return (

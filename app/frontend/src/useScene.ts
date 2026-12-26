@@ -7,6 +7,7 @@ import type { MermaidConfig } from '@excalidraw/mermaid-to-excalidraw'
 import { useEffect, useRef, useState } from 'react'
 import { onGate, probeGate, setShownPage } from './api'
 import {
+  calm,
   loadDevice,
   markTouched,
   markWaiting,
@@ -16,8 +17,10 @@ import {
   setPen,
   syncDevice,
   syncSoon,
+  thumbOf,
 } from './device'
 import { type ExportImageOptions, exportForServer } from './export'
+import { hand } from './hand'
 import { dayName } from './names'
 import { act, bookOf, flush, loadPages, noteRev, orderAfter, pullPages, tree } from './pages'
 import {
@@ -73,6 +76,7 @@ export type Showing = 'page' | 'opening' | 'absent'
 const PUSH_AFTER_MS = 1200
 const THUMB_AFTER_MS = 1500
 const LOAD_AGAIN_MS = 5000
+const AHEAD_AFTER_MS = 600
 const SCENE_MUTATIONS = new Set([
   'element_created',
   'element_updated',
@@ -189,8 +193,10 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
     if (copyTimerRef.current) return
     copyTimerRef.current = setTimeout(() => {
       copyTimerRef.current = null
-      if (penRef.current) saveCopySoon()
-      else saveCopy()
+      if (penRef.current) return saveCopySoon()
+      saveCopy()
+      // with no Mac there is no push to ask for the picture
+      if (!canSync() && apiRef.current?.getSceneElementsIncludingDeleted().some(isPending)) thumbSoon()
     }, 400)
   }
   const thumbSoon = (): void => {
@@ -201,6 +207,11 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
       if (penRef.current) thumbSoon()
       else if (a && id) void thumbFromCanvas(a, id).catch(() => {})
     }, THUMB_AFTER_MS)
+  }
+
+  /** A page that came to this device while it was on screen has no picture yet. */
+  const firstThumb = async (id: string): Promise<void> => {
+    if (!tree().byId.get(id)?.thumb && !(await thumbOf(id)) && id === shownRef.current) thumbSoon()
   }
 
   // ---- put a page on the canvas
@@ -260,6 +271,7 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
     statusRef.current = 'ready'
     setSceneStatus('ready')
     if (lateFontsRef.current) repaintText()
+    if (shownRef.current) void firstThumb(shownRef.current)
   }
   // Text drawn before its font was there stays in the fallback font: size it again and draw it again.
   const repaintText = (): void => {
@@ -411,6 +423,19 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
     } else setShowing(socketRef.current?.readyState === WebSocket.OPEN ? 'opening' : 'absent')
     tell({ type: 'show', page: id })
     if (socketRef.current?.readyState === WebSocket.OPEN) void load() // on screen already: nobody waits for the Mac
+    void readAhead(id)
+  }
+
+  /** The pages beside this one, in memory before he turns: a big one is slow to read. */
+  const readAhead = async (id: string): Promise<void> => {
+    await new Promise(r => setTimeout(r, AHEAD_AFTER_MS)) // the turn has landed
+    const pages = bookOf(tree(), id)
+    const at = pages.findIndex(p => p.id === id)
+    for (const next of [pages[at + 1], pages[at - 1]]) {
+      await calm()
+      if (id !== shownRef.current) return
+      if (next) await readReplica(next.id)
+    }
   }
 
   /** A new page after `after` (or at the end of a notebook), on screen at once, with or without the Mac. */
@@ -702,7 +727,7 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
   // runs once at mount; the handlers read the latest state through refs
   useEffect(() => {
     setOnScreen(() => shownRef.current)
-    setPen(() => penRef.current)
+    setPen(() => penRef.current || hand.pinching())
     onGate(setSignedIn)
     const onVisibility = () => (document.visibilityState === 'hidden' ? leaveRef.current() : resumeRef.current())
     const onPageHide = () => leaveRef.current()

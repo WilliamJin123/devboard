@@ -795,6 +795,9 @@ export function mountElements(app: Express): void {
             lost.push(el)
             continue
           }
+          const box = el.type === 'text' && el.containerId ? board().elements.get(el.containerId) : undefined
+          // The box beat the tab's: its label may say something else now. The tab makes the text again from it.
+          if (box?.label && !el.isDeleted && lost.some(l => l.id === box.id)) continue
           applied.push({ id: el.id, version: el.version, versionNonce: nonce(el) })
           if (same) continue
           if (el.isDeleted) {
@@ -808,7 +811,6 @@ export function mountElements(app: Express): void {
           board().elements.set(el.id, next)
           changed.push(next)
           // A real label now exists: the container drops its skeleton label, or the next load makes it twice.
-          const box = el.type === 'text' && el.containerId ? board().elements.get(el.containerId) : undefined
           if (box?.label) {
             const { label: _label, ...rest } = box
             board().elements.set(box.id, rest)

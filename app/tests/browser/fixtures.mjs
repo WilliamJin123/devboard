@@ -162,3 +162,15 @@ export const pixelFile = {
   dataURL:
     'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=',
 }
+
+/** Where it is, once it has stopped sliding to its place. */
+export async function still(page, thing) {
+  let last
+  await expect(async () => {
+    const before = await thing.boundingBox()
+    await page.waitForTimeout(80)
+    last = await thing.boundingBox()
+    expect(last).toEqual(before)
+  }).toPass()
+  return last
+}

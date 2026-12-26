@@ -237,6 +237,50 @@ test('a shape sized from its label is saved with that size', async ({ page, requ
     .toBe(true)
 })
 
+for (const [socket, name] of [
+  [true, 'an open tab'],
+  [false, 'a tab that misses the update'],
+]) {
+  test(`an agent's edit made while ${name} sizes a new shape is kept`, async ({ page, request }) => {
+    await seed(request, [{ id: 'box', type: 'rectangle', x: 100, y: 100, version: 1, label: { text: 'A long label' } }])
+    let release
+    const edited = new Promise(resolve => {
+      release = resolve
+    })
+    let held = 0
+    await page.route('**/api/elements/push', async route => {
+      held++
+      await edited
+      await route.continue()
+    })
+    if (!socket) {
+      await page.routeWebSocket('**', ws => {
+        const server = ws.connectToServer()
+        server.onMessage(m => {
+          if (JSON.parse(m).type !== 'element_updated') ws.send(m)
+        })
+      })
+    }
+    await page.goto('/')
+    await expect.poll(() => held).toBeGreaterThan(0)
+    const put = await request.put('/api/elements/box', {
+      data: { backgroundColor: '#ffc9c9', label: { text: 'Other much longer words' } },
+    })
+    expect(put.ok()).toBeTruthy()
+    release()
+    await saved(page)
+    await expect
+      .poll(async () => {
+        const scene = await serverScene(request)
+        const box = scene.find(e => e.id === 'box')
+        const labels = scene.filter(e => e.containerId === 'box')
+        const words = labels.map(e => e.originalText)
+        return { colour: box.backgroundColor, words, fits: box.width > labels[0]?.width }
+      })
+      .toEqual({ colour: '#ffc9c9', words: ['Other much longer words'], fits: true })
+  })
+}
+
 test('a dropped image uploads its file once and survives reload', async ({ page, request }) => {
   const uploads = []
   page.on('request', r => {

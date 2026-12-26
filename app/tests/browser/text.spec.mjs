@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { openBlank, take } from './fixtures.mjs'
+import { openBlank, still, take } from './fixtures.mjs'
 
 // The text tool places a text box on a tap: mouse, and a finger on a touch screen (frontend/src/Touch.tsx).
 
@@ -94,7 +94,7 @@ test('the size slider is one undo, and a box goes back with its words', async ({
   await page.getByRole('button', { name: 'Style', exact: true }).click()
   const slider = page.getByRole('slider', { name: 'Text size' })
   const from = await slider.inputValue()
-  const at = await slider.boundingBox()
+  const at = await still(page, slider) // the panel slides in
   const y = at.y + at.height / 2
   const height = async () => (await saved(request)).find(e => e.id === 'box').height
   await page.mouse.move(at.x + 24, y)

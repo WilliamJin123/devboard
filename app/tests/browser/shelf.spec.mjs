@@ -1,5 +1,6 @@
 import { randomUUID as uuid } from 'node:crypto'
 import { expect, test } from '@playwright/test'
+import { still } from './fixtures.mjs'
 
 // Notebooks, chapters and pages in the library and on the pager. What he does is checked against the server's own tree.
 const tree = async request => (await (await request.get('/api/tree')).json()).nodes
@@ -45,17 +46,6 @@ async function shelf(page, request) {
     tile: name =>
       lib.locator('.tile[data-node]', { has: page.getByRole('button', { name: `Open ${name}`, exact: true }) }),
   }
-}
-/** Where it is, once it has stopped sliding to its place. */
-async function still(page, tile) {
-  let last
-  await expect(async () => {
-    const before = await tile.boundingBox()
-    await page.waitForTimeout(80)
-    last = await tile.boundingBox()
-    expect(last).toEqual(before)
-  }).toPass()
-  return last
 }
 /** Hold one and let it go over another, at this part of its width. */
 async function drag(page, from, to, across) {

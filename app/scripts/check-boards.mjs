@@ -132,14 +132,19 @@ const tests = {
     const a = uuid(),
       b = uuid(),
       c = uuid(),
-      d = uuid()
+      d = uuid(),
+      e = uuid(),
+      f = uuid()
     const r = await ops(
       { do: 'create', id: a, kind: 'page', name: 'Sketch', parent: null },
       { do: 'create', id: b, kind: 'page', name: 'sketch', parent: null },
       { do: 'create', id: c, kind: 'page', name: "What's next? 日本 🚀", parent: null },
       { do: 'create', id: d, kind: 'page', name: '../out', parent: null },
+      { do: 'create', id: e, kind: 'page', name: 'Caf\u00e9', parent: null },
+      { do: 'create', id: f, kind: 'page', name: 'Cafe\u0301', parent: null },
     )
     assert.equal(find(r, b).name, 'sketch 2')
+    assert.equal(find(r, f).name.normalize('NFC'), 'Caf\u00e9 2') // one name, two ways to write the accent
     assert.equal(find(r, c).name, "What's next? 日本 🚀")
     assert.equal(r.results[3].ok, false)
     const w = await call('/api/elements', { method: 'POST', board: "What's next? 日本 🚀", body: rect('n1') })

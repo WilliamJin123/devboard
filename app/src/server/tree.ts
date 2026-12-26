@@ -99,15 +99,12 @@ const ops = (): Set<string> => {
 // the same way before the Mac answers (frontend/src/names.ts).
 function freePath(parent: string, name: string, self?: string): string {
   const at = (n: string) => (parent ? `${parent}/${n}` : n)
-  // by hand, not existsSync: names are looked up without case, and a Linux disk would hold both
+  // by hand, not existsSync: names are looked up without case or accent form, and a Linux disk would hold both
+  const same = (n: string) => n.normalize('NFC').toLowerCase()
   const taken = (p: string) => {
     const dir = path.dirname(projectDir(p))
-    const leaf = path.basename(p).toLowerCase()
-    return (
-      p.toLowerCase() !== self?.toLowerCase() &&
-      fs.existsSync(dir) &&
-      fs.readdirSync(dir).some(entry => entry.toLowerCase() === leaf)
-    )
+    const leaf = same(path.basename(p))
+    return same(p) !== same(self ?? '') && fs.existsSync(dir) && fs.readdirSync(dir).some(entry => same(entry) === leaf)
   }
   if (!taken(at(name))) return at(name)
   for (let i = 2; ; i++) {

@@ -482,13 +482,18 @@ export const prepareServerScene = (
   // Conversion makes new shapes with version 1 and a random nonce. Offline sync compares the stored
   // version with the one the server confirmed, so every element keeps the version it came with.
   const source = new Map(elements.map(el => [el.id, el]))
+  // Expanding a shorthand label sizes its shape and writes the bound text: an edit of both, so they go back to
+  // the server. They take the highest nonce, so they lose a tie: an agent's edit made in the same moment stays.
+  const expanded = (id: unknown) => {
+    const shape = source.get(id as string) as Labelled | undefined
+    return shape?.type !== 'text' && !!shape?.label?.text
+  }
   for (const el of restored as ElementRecord[]) {
     const from = source.get(el.id)
     if (from && Number.isFinite(from.version)) {
-      // Expanding a shorthand label sized the shape and bound the text: an edit, so it goes back to the server.
-      el.version =
-        (from.version as number) + ((from as Labelled).label?.text && generatedText.has(el.id as string) ? 1 : 0)
-      el.versionNonce = from.versionNonce ?? 0
+      const edit = expanded(el.type === 'text' ? el.containerId : el.id)
+      el.version = (from.version as number) + (edit ? 1 : 0)
+      el.versionNonce = edit ? 2 ** 31 - 1 : (from.versionNonce ?? 0)
     }
   }
   return restored

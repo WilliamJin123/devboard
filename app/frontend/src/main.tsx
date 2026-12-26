@@ -6,6 +6,7 @@ import '@excalidraw/excalidraw/index.css'
 import '@fontsource-variable/figtree'
 import './look.css'
 import './notebook.css'
+import './panels.css'
 
 const rootElement = document.getElementById('root')
 if (!rootElement) {

@@ -4,6 +4,7 @@ import { Menu } from '@base-ui/react/menu'
 import { Popover } from '@base-ui/react/popover'
 import type { AppState, ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { type RefObject, useEffect, useRef, useState } from 'react'
+import { Eraser } from './Eraser'
 import { restyle } from './edits'
 import { focusCanvas, hand, lent, type ToolType } from './hand'
 import {
@@ -11,7 +12,6 @@ import {
   Arrow,
   Circle,
   Diamond,
-  Eraser,
   EyeOff,
   Frame,
   Hand,
@@ -132,6 +132,11 @@ export function Tools(props: {
     window.addEventListener('resize', place)
     return () => window.removeEventListener('resize', place)
   }, [props.styleOpen])
+  // Find takes its place
+  const { styleOpen, setStyleOpen } = props
+  useEffect(() => {
+    if (styleOpen) return api.onChange((_, s) => s.openSidebar && setStyleOpen(false))
+  }, [api, styleOpen, setStyleOpen])
   if (!c) return null
 
   const { tool } = c
@@ -200,16 +205,7 @@ export function Tools(props: {
       >
         <Highlighter size={20} />
       </button>
-      <button
-        type="button"
-        className="bar-btn"
-        aria-label="Eraser"
-        aria-pressed={!!is('eraser')}
-        title="Eraser  E"
-        onClick={() => pick('eraser')}
-      >
-        <Eraser size={20} />
-      </button>
+      <Eraser api={api} on={!!is('eraser')} take={() => pick('eraser')} />
       <hr />
       <Popover.Root
         open={shapesOpen}

@@ -42,7 +42,7 @@
       "formatter": { "lineWidth": 200 }
     },
     {
-      "includes": ["app/frontend/src/look.css", "app/frontend/src/notebook.css"],
+      "includes": ["app/frontend/src/look.css", "app/frontend/src/notebook.css", "app/frontend/src/panels.css"],
       "linter": {
         "rules": {
           "correctness": {

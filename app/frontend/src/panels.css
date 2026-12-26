@@ -1,0 +1,94 @@
+/* Excalidraw's two panels in finger size, the style panel and Find; and the eraser. This file loads last and lies over look.css. */
+/* Sizes to tune: --cell is one button, --ink-dot the color in it, --style-w the style panel, --find-w and --find-h Find. */
+:root { --cell: 44px; --ink-dot: 28px; --style-w: 336px; --find-w: 344px; --find-h: min(340px, calc(100dvh - var(--find-top) - 12px)); --find-top: calc(max(12px, env(safe-area-inset-top)) + 58px); }
+
+/* ---- The style panel: short groups stand side by side */
+.excalidraw .selected-shape-actions > .App-menu__left, .excalidraw .App-mobile-menu { left: clamp(12px, calc(var(--style-x, 50vw) - var(--style-w) / 2), calc(100vw - var(--style-w) - 12px)); width: var(--style-w); padding: 14px 12px; } /* seven cells and a thin scrollbar */
+.excalidraw :is(.selected-shape-actions, .App-mobile-menu) .panelColumn { display: flex; flex-flow: row wrap; gap: 14px 20px; }
+.excalidraw .panelColumn > :is(div, label, fieldset:has(> :is(.sw-slot, .ts-slot, .ae-slot, .FontPicker__container))) { flex: 1 0 100%; min-width: 0; }
+.excalidraw .panelColumn .buttonList { gap: 6px; padding: 0; }
+.excalidraw .panelColumn .buttonList > div:empty { flex-basis: 100%; }
+.excalidraw .panelColumn .buttonList .iconRow { margin-top: 0; }
+.excalidraw .panelColumn :is(.buttonList > :is(label, button), .buttonList div button, .FontPicker__container button) { width: var(--cell); height: var(--cell); border: 0; border-radius: var(--control); background: var(--fill); color: var(--ink); transition: background .15s, color .15s, transform .12s var(--out); }
+.excalidraw .panelColumn :is(.buttonList > .active, .buttonList .active, .FontPicker__container button.active) { background: var(--tint); }
+.excalidraw .panelColumn .buttonList :is(label, button) svg { width: 20px; height: 20px; }
+.excalidraw .panelColumn .FontPicker__container { display: flex; gap: 6px; max-width: none; }
+.excalidraw .panelColumn .FontPicker__container > div:not([class]) { flex: none; margin: 0 4px !important; }
+.excalidraw .panelColumn .sw-custom { min-height: var(--cell); margin-top: 2px; }
+.excalidraw .panelColumn .sw-custom .sw-val { height: var(--cell); border-radius: var(--control); }
+.excalidraw .panelColumn :is(.text-styles, .end-sides) button { height: var(--cell); }
+.excalidraw .panelColumn .end-sides .end-swap { width: var(--cell); }
+.excalidraw .panelColumn :is(.sw-presets, .text-styles, .end-sides) button { transition: background .15s, color .15s, transform .12s var(--out); }
+.excalidraw .panelColumn :is(.sw-presets, .text-styles) button[aria-pressed="true"] { box-shadow: none; }
+.excalidraw .panelColumn button:active:not(:disabled), .excalidraw .panelColumn :is(.buttonList label, .cp-custom):active { transform: scale(.93); }
+
+/* A swatch is a dot in a cell; the chosen one gets a soft fill behind it. Dark mode turns the dot, not the fill. */
+.excalidraw .panelColumn .cp-row { padding: 0; gap: 0; }
+.excalidraw .panelColumn .cp-row .color-picker__button { flex: 0 1 var(--cell); min-width: 0; width: var(--cell); height: var(--cell); border: 0; border-radius: var(--control); background: none; filter: none; transition: transform .12s var(--out); }
+.excalidraw .panelColumn .cp-row .color-picker__button::before { content: ""; position: absolute; z-index: 1; inset: 0; width: min(var(--ink-dot), 74%); aspect-ratio: 1; margin: auto; border-radius: 50%; background: var(--swatch-color); box-shadow: inset 0 0 0 1px rgb(28 27 34 / .14); filter: var(--theme-filter); }
+.excalidraw .panelColumn .cp-row .is-transparent::before { background: repeating-conic-gradient(#d9d8de 0 25%, #fff 0 50%) 50% / 14px 14px; }
+.excalidraw .panelColumn .cp-row .cp-custom::before { background: radial-gradient(circle, var(--swatch-color) 0 42%, transparent 44%), conic-gradient(#e03131, #f08c00, #f2d000, #2f9e44, #1971c2, #9c36b5, #e03131); box-shadow: none; }
+.excalidraw .panelColumn .cp-row .cp-custom input { z-index: 2; }
+.excalidraw .panelColumn .cp-row .color-picker__button-outline { position: absolute; inset: 0; z-index: 0; border-radius: var(--control); box-shadow: none; filter: none; background: transparent; transition: background .15s; }
+.excalidraw .panelColumn .cp-row .active .color-picker__button-outline { display: block; background: var(--tint); }
+.excalidraw .panelColumn .cp-row .color-picker__button:hover::after { display: none; }
+.excalidraw .panelColumn .cp-row .color-picker__button:focus-visible::after { display: block; inset: 0; border: 2px solid var(--accent); border-radius: var(--control); }
+
+/* It leaves as it came. On the phone Excalidraw takes the panel out of the page itself. */
+.excalidraw .selected-shape-actions { transition: opacity .11s var(--out), display .11s allow-discrete; }
+.excalidraw .selected-shape-actions > .App-menu__left { transition: transform .11s var(--out); }
+:root[data-style-hidden="1"] .excalidraw .selected-shape-actions { opacity: 0; pointer-events: none; }
+:root[data-style-hidden="1"] .excalidraw .selected-shape-actions > .App-menu__left { transform: scale(.97); pointer-events: none; }
+/* the panel lies over the bar of what is picked, not under it */
+:root[data-style-hidden="0"] .sel-bar { z-index: 2; }
+.sel-bar { transition: opacity .15s var(--out), display .15s allow-discrete; }
+
+/* ---- Find: Excalidraw's side panel, where our shapes panel stands */
+.excalidraw .default-sidebar.default-sidebar { position: fixed; z-index: 21; top: var(--find-top); right: 12px; bottom: auto; left: auto; width: var(--find-w); height: var(--find-h); border: 0; border-radius: var(--panel); background: var(--paper); box-shadow: var(--lift); animation: from-right .24s cubic-bezier(.32, .72, 0, 1) backwards; }
+.excalidraw .default-sidebar .sidebar-tabs-root { min-height: 0; padding: 8px 0 12px; }
+.excalidraw .default-sidebar .sidebar__header { padding: 0 8px 0 12px; }
+.excalidraw .default-sidebar .sidebar__header::after { display: none; }
+.excalidraw .default-sidebar .sidebar-triggers { margin: 0; padding: 0; gap: 2px; border: 0; background: none; }
+.excalidraw .default-sidebar .sidebar-triggers .sidebar-tab-trigger { width: var(--cell); height: var(--cell); border-radius: var(--control); background: none; color: var(--ink-2); }
+.excalidraw .default-sidebar .sidebar-triggers .sidebar-tab-trigger[data-state="active"] { background: var(--tint); color: var(--accent-ink); }
+.excalidraw .default-sidebar .sidebar__header__buttons button { width: var(--cell); height: var(--cell); border-radius: var(--control); color: var(--ink-2); }
+.excalidraw .default-sidebar .layer-ui__search { min-height: 0; padding-top: 6px; }
+.excalidraw .default-sidebar .ExcTextField__input { height: var(--cell); border-radius: var(--control); background: var(--fill); }
+.excalidraw .default-sidebar .ExcTextField__input input { font-size: 16px; }
+.excalidraw .default-sidebar .layer-ui__search-count { margin: 0 12px; padding: 0 0 0 4px; font-size: 14px; color: var(--ink-2); }
+.excalidraw .default-sidebar .result-nav .result-nav-btn { width: var(--cell); height: var(--cell); border-radius: var(--control); background: none; }
+.excalidraw .default-sidebar .layer-ui__search-result-container { overscroll-behavior: contain; }
+.excalidraw .default-sidebar .layer-ui__result-item { min-height: var(--cell); border: 0; border-radius: var(--control); }
+.excalidraw .default-sidebar .layer-ui__result-item.active { background: var(--tint); }
+
+/* ---- The eraser (Eraser.tsx): its two kinds and three sizes; the ring and the trail when it takes part of a stroke */
+.menu.erase-menu { min-width: 0; padding: 8px; display: grid; gap: 8px; }
+.erase-kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 2px; border-radius: 14px; background: var(--fill); }
+.erase-kinds button { min-height: var(--cell); border: 0; border-radius: var(--control); background: none; color: var(--ink-2); font-size: 15px; font-weight: 530; transition: background .15s, color .15s; }
+.erase-kinds button[aria-pressed="true"] { background: var(--tint); color: var(--accent-ink); }
+.erase-sizes { display: flex; gap: 6px; }
+.erase-sizes button { display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border: 0; border-radius: var(--control); background: none; color: var(--ink-3); transition: background .15s, color .15s, opacity .15s, transform .12s var(--out); }
+.erase-sizes button[aria-pressed="true"] { background: var(--tint); color: var(--accent-ink); }
+.erase-sizes button:active:not(:disabled) { transform: scale(.93); }
+.erase-sizes span { border-radius: 50%; background: currentColor; }
+.erase-ring { position: fixed; z-index: 3; top: 0; left: 0; border: 1.5px solid var(--ink-3); border-radius: 50%; opacity: 0; pointer-events: none; transition: opacity .1s; }
+.erase-ring.on { opacity: 1; }
+.erase-trail { position: fixed; inset: 0; z-index: 3; width: 100%; height: 100%; pointer-events: none; }
+.erase-trail polyline { fill: none; stroke: color-mix(in srgb, var(--ink) 16%, transparent); stroke-linecap: round; stroke-linejoin: round; }
+.canvas-container:has(.erase-ring.on) canvas.interactive { cursor: none !important; }
+
+@media (max-width: 1103px) { :root { --find-top: calc(max(12px, env(safe-area-inset-top)) + 114px); } }
+@media (max-width: 720px) {
+  :root { --style-w: min(366px, calc(100vw - 16px)); --find-top: calc(max(12px, env(safe-area-inset-top)) + 58px); }
+  .excalidraw .App-mobile-menu { left: 50%; }
+  /* Excalidraw reads the room for a found word from the left edge of .sidebar and the foot of .App-toolbar. So the first
+     stands empty at the right edge, its content is the panel, and the second (unseen) ends where the panel ends. */
+  .excalidraw .default-sidebar.default-sidebar { top: 0; right: auto; left: 100vw; width: 0; height: 0; overflow: visible; box-shadow: none; animation: none; }
+  .excalidraw .default-sidebar .sidebar-tabs-root { position: fixed; top: var(--find-top); left: 8px; right: 8px; height: var(--find-h); overflow: hidden; border-radius: var(--panel); background: var(--paper); box-shadow: var(--lift); animation: pop .17s var(--out) backwards; }
+  .excalidraw:has(.default-sidebar) .App-toolbar-container { display: block !important; }
+  .excalidraw:has(.default-sidebar) .App-toolbar-container .App-toolbar { display: block !important; position: fixed; top: 0; left: 0; width: 1px; height: calc(var(--find-top) + var(--find-h)); visibility: hidden; pointer-events: none; }
+}
+@media (max-width: 720px), (max-height: 500px) { :root[data-style-hidden="0"] .sel-bar { opacity: 0; pointer-events: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .excalidraw .panelColumn :is(button, label), .excalidraw .selected-shape-actions > .App-menu__left, .erase-sizes button { transform: none !important; }
+}

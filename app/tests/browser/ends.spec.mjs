@@ -105,3 +105,30 @@ test('only the arrows of a selection change', async ({ page, request }) => {
   const { elements } = await (await request.get('/api/elements')).json()
   expect(elements.find(e => e.type === 'line').endArrowhead ?? null).toBeNull()
 })
+
+test('a line and a route picked in the panel, for this arrow and the next', async ({ page, request }) => {
+  const lines = async () => {
+    const { elements } = await (await request.get('/api/elements')).json()
+    return elements.filter(e => e.type === 'arrow').map(e => [e.strokeStyle, !!e.elbowed, !!e.roundness])
+  }
+  await openBlank(page, request)
+  await arrow(page, 300)
+  await page.getByRole('button', { name: 'Style', exact: true }).click()
+  // Excalidraw's own radios have no names: by their place
+  const pick = (group, at) => page.getByRole('group', { name: group }).locator('label').nth(at).click()
+  const [dashed, dotted] = [1, 2]
+  const [straight, curved, elbow] = [0, 1, 2]
+  await pick('Stroke style', dashed)
+  await pick('Arrow type', curved)
+  await expect.poll(lines).toEqual([['dashed', false, true]])
+  await pick('Arrow type', straight)
+  await expect.poll(lines).toEqual([['dashed', false, false]])
+  await pick('Stroke style', dotted)
+  await pick('Arrow type', elbow)
+  await expect.poll(lines).toEqual([['dotted', true, false]])
+  await arrow(page, 420)
+  await expect.poll(lines).toEqual([
+    ['dotted', true, false],
+    ['dotted', true, false],
+  ])
+})

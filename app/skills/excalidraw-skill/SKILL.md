@@ -77,7 +77,7 @@ The canvas uses a 2D coordinate grid: **(0, 0) is the origin**, **x increases ri
 | Messaging | `queue` `stream` `topic` `message` `event` `bell` `chat` |
 | Files | `document` `ghost` `file` `files` `folder` `code` `video` `image` `audio` `chart` `repo` |
 | Flow | `step` `start` `decision` `circle` `hexagon` `data` `stage` `report` `triangle` `retry` `clock` |
-| Security | `lock` `key` `shield` `auth` |
+| Security | `lock` `key` `shield` `gate` `auth` |
 | Things | `pin` `car` `cart` `parcel` `ticket` `calendar` `coin` `heart` |
 | Notes and groups | `zone` `area` `lane` `badge` `sticky` `speech` `brace` `check` `cross` `flag` |
 

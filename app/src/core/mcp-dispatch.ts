@@ -2,7 +2,12 @@ import fs from 'node:fs'
 import type { CallToolResult } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import logger from '../logger.js'
-import { EXCALIDRAW_ELEMENT_TYPES, type ExcalidrawElementType, type ServerElement } from '../types.js'
+import {
+  EXCALIDRAW_ELEMENT_TYPES,
+  type ExcalidrawElementType,
+  HELD_ELEMENT_TYPES,
+  type ServerElement,
+} from '../types.js'
 import {
   type ApiResponse,
   batchCreateElementsOnCanvas,
@@ -112,9 +117,7 @@ const DistributeElementsSchema = z.object({
 })
 
 const QuerySchema = z.object({
-  type: z
-    .enum(Object.values(EXCALIDRAW_ELEMENT_TYPES) as [ExcalidrawElementType, ...ExcalidrawElementType[]])
-    .optional(),
+  type: z.enum(HELD_ELEMENT_TYPES).optional(),
   filter: z.record(z.any()).optional(),
   bbox: z
     .object({

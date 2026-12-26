@@ -1,0 +1,26 @@
+name: ci
+on: push
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24' # as app/Dockerfile and "engines"
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: npm run gates
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:canvas
+      - run: npm run test:door
+      # WebKit and the handwriting reader are left to the Mac
+      - run: node scripts/check-offline.mjs chromium

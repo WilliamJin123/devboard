@@ -14,6 +14,7 @@ import {
   EXCALIDRAW_ELEMENT_TYPES,
   type ExcalidrawElementType,
   generateId,
+  HELD_ELEMENT_TYPES,
   normalizeFontFamily,
   type ServerElement,
 } from '../types.js'
@@ -115,20 +116,24 @@ const elementType = z.enum(
 const point = z.union([z.tuple([z.number(), z.number()]), z.object({ x: z.number(), y: z.number() })])
 
 // A drawn shape (core/shapes.ts) needs no type: {"shape": "bucket", "x": 0, "y": 0, "label": {"text": "Photos"}}
-const CreateElementSchema = z.preprocess(
-  el => (el && typeof el === 'object' && 'shape' in el ? { ...el, type: 'rectangle' } : el),
-  z
-    .object({
-      id: z.string().optional(), // Allow passing ID for MCP sync
-      type: elementType,
-      shape: z.enum(SHAPE_NAMES).optional(),
-      x: z.number(),
-      y: z.number(),
-      points: z.any().optional(),
-      ...elementFields,
-    })
-    .passthrough(),
-)
+const createSchema = (types: typeof elementType) =>
+  z.preprocess(
+    el => (el && typeof el === 'object' && 'shape' in el ? { ...el, type: 'rectangle' } : el),
+    z
+      .object({
+        id: z.string().optional(), // Allow passing ID for MCP sync
+        type: types,
+        shape: z.enum(SHAPE_NAMES).optional(),
+        x: z.number(),
+        y: z.number(),
+        points: z.any().optional(),
+        ...elementFields,
+      })
+      .passthrough(),
+  )
+const CreateElementSchema = createSchema(elementType)
+// elements that come back from a saved board or file
+const LoadedElementSchema = createSchema(z.enum(HELD_ELEMENT_TYPES))
 
 const UpdateElementSchema = z
   .object({
@@ -589,7 +594,7 @@ export function mountElements(app: Express): void {
   // Batch create elements
   app.post('/api/elements/batch', (req: Request, res: Response) => {
     try {
-      const { elements: elementsToCreate, replace = false } = req.body ?? {}
+      const { elements: elementsToCreate, replace = false, loaded = false } = req.body ?? {}
 
       if (!Array.isArray(elementsToCreate)) {
         return fail(res, 400, 'Expected an array of elements')
@@ -599,9 +604,11 @@ export function mountElements(app: Express): void {
       }
 
       const createdElements: ServerElement[] = []
+      // only a restore or an import replaces a board
+      const schema = replace || loaded === true ? LoadedElementSchema : CreateElementSchema
 
       elementsToCreate.forEach(elementData => {
-        const params = CreateElementSchema.parse(elementData)
+        const params = schema.parse(elementData)
         // Prioritize passed ID (for MCP sync), otherwise generate new ID
         const id = params.id || generateId()
         createdElements.push(...asStored({ id, ...params, fontFamily: normalizeFontFamily(params.fontFamily) }))

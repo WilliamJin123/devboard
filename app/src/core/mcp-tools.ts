@@ -1,5 +1,5 @@
 import type { Tool } from '@modelcontextprotocol/server'
-import { EXCALIDRAW_ELEMENT_TYPES } from '../types.js'
+import { EXCALIDRAW_ELEMENT_TYPES, HELD_ELEMENT_TYPES } from '../types.js'
 import { SHAPE_NAMES } from './shapes.js'
 
 const SHAPE_PROPERTY = {
@@ -153,7 +153,7 @@ export const tools: Tool[] = [
       properties: {
         type: {
           type: 'string',
-          enum: Object.values(EXCALIDRAW_ELEMENT_TYPES),
+          enum: HELD_ELEMENT_TYPES,
         },
         filter: {
           type: 'object',

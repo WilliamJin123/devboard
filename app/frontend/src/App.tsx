@@ -136,6 +136,7 @@ export default function App(): JSX.Element {
             className="canvas-hold"
             onPointerDownCapture={() => scene.touch(true)}
             onKeyDownCapture={() => scene.touch(false)}
+            onDropCapture={() => scene.touch(false)} // a dropped file is an edit with no press before it
           >
             <Excalidraw
               viewModeEnabled={scene.showing !== 'page'}

@@ -184,7 +184,7 @@ async function seedUnsupportedSnapshot(name) {
   await request('/api/elements/clear', { method: 'DELETE' })
   await request('/api/elements/sync', {
     method: 'POST',
-    ...json({ elements: [{ id: 'web', type: 'iframe', x: 0, y: 0, width: 300, height: 200 }] }),
+    ...json({ elements: [{ id: 'web', type: 'future-element', x: 0, y: 0, width: 300, height: 200 }] }),
   })
   await request('/api/snapshots', { method: 'POST', ...json({ name }) })
   await request('/api/elements/clear', { method: 'DELETE' })
@@ -215,6 +215,39 @@ async function checkMcpSnapshotRestore(callTool) {
   const rejected = await callTool('restore_snapshot', { name: 'mcp-bad' })
   assert(rejected.isError, 'restore of an unsupported snapshot reported success')
   assert(JSON.stringify(await sceneIds()) === '["keep"]', 'rejected restore changed the canvas')
+}
+
+// A tab can hold kinds an agent may not create; a board with one must still be read back.
+async function checkBoardsWithEveryType(callTool, importScene) {
+  const held = ['iframe', 'magicframe'].map(type => ({ id: type, type, x: 0, y: 0, width: 300, height: 200 }))
+  await request('/api/elements/sync', { method: 'POST', ...json({ elements: held }) })
+
+  const queried = await callTool('query_elements', { type: 'iframe' })
+  assert(!queried.isError, `query by type failed: ${JSON.stringify(queried.content)}`)
+
+  await request('/api/snapshots', { method: 'POST', ...json({ name: 'every-type' }) })
+  await request('/api/elements/clear', { method: 'DELETE' })
+  const restored = await callTool('restore_snapshot', { name: 'every-type' })
+  assert(!restored.isError, `restore failed: ${JSON.stringify(restored.content)}`)
+  assert(JSON.stringify(await sceneIds()) === '["iframe","magicframe"]', 'restore lost elements')
+
+  for (const mode of ['replace', 'merge']) {
+    await request('/api/elements/clear', { method: 'DELETE' })
+    await importScene({ data: JSON.stringify(held), mode })
+    assert(JSON.stringify(await sceneIds()) === '["iframe","magicframe"]', `${mode} import lost elements`)
+  }
+
+  for (const { type } of held) {
+    const made = await callTool('create_element', { type, x: 0, y: 0 })
+    assert(made.isError, `an agent created a ${type}`)
+    const posted = await request('/api/elements', { method: 'POST', ...json({ type, x: 0, y: 0 }) })
+    assert(posted.status === 400, `the server created a ${type}`)
+    const batched = await request('/api/elements/batch', {
+      method: 'POST',
+      ...json({ elements: [{ type, x: 0, y: 0 }] }),
+    })
+    assert(batched.status !== 200, `the server batch-created a ${type}`)
+  }
 }
 
 async function checkMcpTypedFilters(callTool) {
@@ -333,6 +366,7 @@ try {
     ['saved snapshots are immutable', checkSnapshotsAreImmutable],
     ['CLI snapshot restore is atomic and keeps frames', checkCliSnapshotRestore],
     ['MCP snapshot restore is atomic and keeps frames', () => checkMcpSnapshotRestore(callExcalidrawTool)],
+    ['boards with any Excalidraw type are read back', () => checkBoardsWithEveryType(callExcalidrawTool, importScene)],
   ]
 
   let failed = 0

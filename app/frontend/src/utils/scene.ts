@@ -485,7 +485,9 @@ export const prepareServerScene = (
   for (const el of restored as ElementRecord[]) {
     const from = source.get(el.id)
     if (from && Number.isFinite(from.version)) {
-      el.version = from.version
+      // Expanding a shorthand label sized the shape and bound the text: an edit, so it goes back to the server.
+      el.version =
+        (from.version as number) + ((from as Labelled).label?.text && generatedText.has(el.id as string) ? 1 : 0)
       el.versionNonce = from.versionNonce ?? 0
     }
   }

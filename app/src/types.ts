@@ -107,7 +107,7 @@ export interface ExcalidrawBinding {
   mode?: string
 }
 
-// The kinds an agent may create (EXCALIDRAW_ELEMENT_TYPES) plus magicframe, which a tab can draw and sync.
+// Every kind Excalidraw keeps in a scene. An agent may create only EXCALIDRAW_ELEMENT_TYPES; reads take all.
 export type ExcalidrawElementType =
   | 'rectangle'
   | 'ellipse'
@@ -120,6 +120,7 @@ export type ExcalidrawElementType =
   | 'embeddable'
   | 'frame'
   | 'magicframe'
+  | 'iframe'
 
 // Excalidraw element types
 export const EXCALIDRAW_ELEMENT_TYPES: Record<string, ExcalidrawElementType> = {
@@ -134,6 +135,9 @@ export const EXCALIDRAW_ELEMENT_TYPES: Record<string, ExcalidrawElementType> = {
   EMBEDDABLE: 'embeddable',
   FRAME: 'frame',
 } as const
+
+const held: ExcalidrawElementType[] = [...Object.values(EXCALIDRAW_ELEMENT_TYPES), 'magicframe', 'iframe']
+export const HELD_ELEMENT_TYPES = held as [ExcalidrawElementType, ...ExcalidrawElementType[]]
 
 // An element as it travels: JSON from a tab, an agent or a file, with the server's own metadata. The fields
 // the server reads are declared; every other Excalidraw field passes through the index signature untouched.

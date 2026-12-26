@@ -64,6 +64,15 @@ export async function syncToCanvas(operation: string, data: SyncPayload): Promis
         }
         break
 
+      case 'import_elements':
+        url = `${EXPRESS_SERVER_URL}/api/elements/batch`
+        options = {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ elements: data, loaded: true }),
+        }
+        break
+
       case 'replace_elements':
         url = `${EXPRESS_SERVER_URL}/api/elements/batch`
         options = {
@@ -129,6 +138,13 @@ export async function deleteElementOnCanvas(elementId: string): Promise<SyncResp
 export async function batchCreateElementsOnCanvas(elementsData: ServerElement[]): Promise<ServerElement[] | null> {
   if (!ENABLE_CANVAS_SYNC) return elementsData
   const result = await syncToCanvas('batch_create', elementsData)
+  return result?.elements ?? null
+}
+
+// Elements from a file, added to the board: any kind Excalidraw holds is taken.
+export async function importElementsToCanvas(elementsData: ServerElement[]): Promise<ServerElement[] | null> {
+  if (!ENABLE_CANVAS_SYNC) return elementsData
+  const result = await syncToCanvas('import_elements', elementsData)
   return result?.elements ?? null
 }
 

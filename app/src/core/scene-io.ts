@@ -1,9 +1,9 @@
 import fs from 'node:fs'
 import { type ExcalidrawFile, generateId, type ServerElement } from '../types.js'
 import {
-  batchCreateElementsOnCanvas,
   getElements,
   getFiles,
+  importElementsToCanvas,
   isDurableCanvasStateEnabled,
   postFiles,
   replaceElementsOnCanvas,
@@ -119,7 +119,7 @@ export async function importScene(options: {
   const created =
     options.mode === 'replace'
       ? await replaceElementsOnCanvas(elementsToCreate)
-      : await batchCreateElementsOnCanvas(elementsToCreate)
+      : await importElementsToCanvas(elementsToCreate)
   if (!created) {
     throw new Error('Import failed: canvas rejected the batch create')
   }

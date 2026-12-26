@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test'
 import { extractPngScene } from '../../dist/core/png-scene.js'
-import { frameScene, mixedScene, pixelFile } from './fixtures.mjs'
+import { drawn, frameScene, mixedScene, pixelFile, take } from './fixtures.mjs'
 
-const syncButton = page => page.getByRole('button', { name: 'Sync to Backend', exact: true })
-const warning = page => page.getByRole('alert').filter({ hasText: 'Sync is paused' })
+const saveState = page => page.locator('.save-state')
+const saved = page => expect(saveState(page)).toHaveAttribute('aria-label', 'Saved')
+const failed = page => expect(saveState(page)).toHaveAttribute('aria-label', 'Not saved to the Mac')
 
 async function serverScene(request) {
   const response = await request.get('/api/elements')
@@ -12,17 +13,88 @@ async function serverScene(request) {
 }
 
 async function seed(request, elements) {
+  // an image is refused before its file is there
+  if (elements.some(e => e.fileId === pixelFile.id)) {
+    expect((await request.post('/api/files', { data: [pixelFile] })).ok()).toBeTruthy()
+  }
   const response = await request.post('/api/elements/sync', { data: { elements } })
   expect(response.ok()).toBeTruthy()
 }
 
-async function sync(page, request) {
-  await expect(syncButton(page)).toBeEnabled()
-  const completed = page.waitForResponse(r => r.url().endsWith('/api/elements/sync') && r.request().method() === 'POST')
-  await syncButton(page).click()
-  expect((await completed).ok()).toBeTruthy()
+/** The page open, its scene back from the server and on the canvas. */
+async function open(page, load = () => page.goto('/')) {
+  const loaded = page.waitForResponse(r => r.url().endsWith('/api/projects/scene') && r.ok())
+  await load()
+  await loaded
+  await drawn(page)
+  await saved(page)
+}
+const reopen = page => open(page, () => page.reload())
+
+/** The shapes of the tab's own copy of the page, as it keeps them on the device. */
+const onDevice = page =>
+  page.evaluate(
+    () =>
+      new Promise((resolve, reject) => {
+        const db = indexedDB.open('excalidraw-canvas', 1)
+        db.onerror = () => reject(db.error)
+        db.onsuccess = () => {
+          const kv = db.result.transaction('kv').objectStore('kv')
+          const copies = kv.getAll(IDBKeyRange.bound('page:', 'page:\uffff'))
+          copies.onsuccess = () => resolve((copies.result[0]?.elements ?? []).filter(e => !e.isDeleted))
+        }
+      }),
+  )
+const holds = (page, count) => expect.poll(async () => (await onDevice(page)).length).toBe(count)
+
+/** Move every shape there and back, so the tab writes its whole scene to the server. */
+async function writeBack(page, request) {
+  const before = new Map((await serverScene(request)).map(e => [e.id, e.version ?? 0]))
+  await page.mouse.click(850, 650) // keyboard shortcuts are scoped to the editor
+  await page.keyboard.press('v')
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowLeft')
+  await expect
+    .poll(async () => (await serverScene(request)).filter(e => (e.version ?? 0) <= (before.get(e.id) ?? 0)))
+    .toEqual([])
+  await page.keyboard.press('Escape')
+  await saved(page)
   return serverScene(request)
 }
+
+/** The tab's requests that save shapes. */
+function watchWrites(page) {
+  const writes = []
+  page.on('request', r => {
+    if (r.method() === 'POST' && /\/api\/elements\/(push|sync)$/.test(r.url())) writes.push(r)
+  })
+  return writes
+}
+
+async function drag(page, from, to) {
+  await page.mouse.move(...from)
+  await page.mouse.down()
+  await page.mouse.move(...to, { steps: 5 })
+  await page.mouse.up()
+}
+
+/** A file let go over the canvas, as a drag from another app ends. */
+const drop = (page, data, name) =>
+  page.evaluate(
+    ([data, name]) => {
+      const bytes = Uint8Array.from(atob(data), character => character.charCodeAt(0))
+      const transfer = new DataTransfer()
+      transfer.items.add(new File([bytes], name, { type: 'image/png' }))
+      const target = document.querySelector('canvas.interactive')
+      for (const type of ['dragenter', 'dragover', 'drop']) {
+        target.dispatchEvent(
+          new DragEvent(type, { bubbles: true, cancelable: true, clientX: 500, clientY: 400, dataTransfer: transfer }),
+        )
+      }
+    },
+    [data, name],
+  )
 
 function expectFrame(elements) {
   expect(elements.find(e => e.id === 'frame-repro-1')).toMatchObject({
@@ -40,16 +112,13 @@ function expectFrame(elements) {
 
 // Use the real backend except where a specific corrupt/delayed wire message is
 // injected. No Excalidraw mocks or production-only test API are involved.
-async function interceptSocket(page, { forwardInitial = true } = {}) {
+async function interceptSocket(page) {
   let client
   let upstream
   await page.routeWebSocket('**', socket => {
     client = socket
     upstream = socket.connectToServer()
-    upstream.onMessage(message => {
-      if (!forwardInitial && JSON.parse(String(message)).type === 'initial_elements') return
-      socket.send(message)
-    })
+    upstream.onMessage(message => socket.send(message))
   })
   return {
     send: message => client.send(JSON.stringify(message)),
@@ -64,55 +133,32 @@ test.beforeEach(async ({ request }) => {
   await seed(request, [])
 })
 
-test('native frame survives real WebSocket load, repeated reload and sync', async ({ page, request }) => {
+test('native frame survives loading, repeated reload and writing back', async ({ page, request }) => {
   await seed(request, frameScene())
-  await page.goto('/')
+  await open(page)
   for (let i = 0; i < 3; i++) {
     await expect(page.getByText('repro-frame', { exact: true })).toBeVisible()
-    const scene = await sync(page, request)
+    const scene = await writeBack(page, request)
     expect(scene).toHaveLength(3)
     expectFrame(scene)
-    if (i < 2) await page.reload()
+    if (i < 2) await reopen(page)
   }
 })
 
-test('HTTP fallback restores frames when the initial WebSocket scene is missed', async ({ page, request }) => {
-  await seed(request, frameScene())
-  await interceptSocket(page, { forwardInitial: false })
-  await page.goto('/')
-  expectFrame(await sync(page, request))
-})
-
-test('a frame drawn with the UI survives sync, reload and another edit', async ({ page, request }) => {
-  await page.goto('/')
-  await expect(syncButton(page)).toBeEnabled()
+test('a frame drawn with the UI survives saving, reload and another edit', async ({ page, request }) => {
+  await open(page)
   await page.mouse.click(850, 650) // keyboard shortcuts are scoped to the editor
   await page.keyboard.press('f')
-  await page.mouse.move(350, 250)
-  await page.mouse.down()
-  await page.mouse.move(750, 550, { steps: 8 })
-  await page.mouse.up()
-  const original = await sync(page, request)
-  const frame = original.find(e => e.type === 'frame')
-  expect(frame).toBeDefined()
-  await page.reload()
-  await expect(syncButton(page)).toBeEnabled()
-  await page.mouse.click(850, 650)
-  await page.keyboard.press('r')
-  await expect(page.getByRole('radio', { name: 'Rectangle', exact: true })).toBeChecked()
-  await page.mouse.move(450, 350)
-  await page.mouse.down()
-  await page.mouse.move(550, 450, { steps: 5 })
-  await page.mouse.up()
-  const result = await sync(page, request)
-  expect(result.find(e => e.id === frame.id)).toMatchObject({
-    type: 'frame',
-    x: frame.x,
-    y: frame.y,
-    width: frame.width,
-    height: frame.height,
-  })
-  expect(result.some(e => e.type === 'rectangle' && e.frameId === frame.id)).toBeTruthy()
+  await drag(page, [350, 250], [750, 550])
+  const made = async type => (await serverScene(request)).find(e => e.type === type)
+  await expect.poll(() => made('frame')).toBeDefined()
+  await saved(page)
+  const frame = await made('frame')
+  await reopen(page)
+  await take(page, 'Box')
+  await drag(page, [450, 350], [550, 450])
+  await expect.poll(async () => (await made('rectangle'))?.frameId).toBe(frame.id)
+  expect(await made('frame')).toMatchObject({ x: frame.x, y: frame.y, width: frame.width, height: frame.height })
 })
 
 // Excalidraw's fonts come from a CDN. Delay them, as a slow network would, so
@@ -131,7 +177,7 @@ const fontCases = [
   { id: 'auto-box', type: 'rectangle', x: 400, y: 100, label: { text: 'Agent label' } },
 ]
 
-async function expectMeasuredWithRealFonts(page, request) {
+async function expectMeasuredWithRealFonts(page) {
   // Width each text needs with whatever font the browser ended up with
   const expected = await page.evaluate(async () => {
     await document.fonts.ready
@@ -147,7 +193,7 @@ async function expectMeasuredWithRealFonts(page, request) {
     }
   })
   await expect(async () => {
-    const scene = await sync(page, request)
+    const scene = await onDevice(page)
     for (const [id, width] of Object.entries(expected)) {
       const element = scene.find(e => e.id === id)
       expect(Math.abs(element.width - width), `${id} width`).toBeLessThan(1)
@@ -165,19 +211,30 @@ test('text in the first scene is measured with its real font', async ({ page, re
   await seed(request, [])
   expect((await request.post('/api/elements/batch', { data: { elements: fontCases } })).ok()).toBeTruthy()
   await slowFonts(page)
-  await page.goto('/')
-  await expect(syncButton(page)).toBeEnabled()
-  await expectMeasuredWithRealFonts(page, request)
+  await open(page)
+  await expectMeasuredWithRealFonts(page)
 })
 
 test('text an agent adds to an open tab is measured with its real font', async ({ page, request }) => {
   await seed(request, [])
   await slowFonts(page)
-  await page.goto('/')
-  await expect(syncButton(page)).toBeEnabled()
+  await open(page)
   expect((await request.post('/api/elements/batch', { data: { elements: fontCases } })).ok()).toBeTruthy()
   await expect.poll(async () => page.evaluate(() => document.querySelectorAll('canvas').length)).toBeGreaterThan(0)
-  await expectMeasuredWithRealFonts(page, request)
+  await expectMeasuredWithRealFonts(page)
+})
+
+test('a shape sized from its label is saved with that size', async ({ page, request }) => {
+  await open(page)
+  expect((await request.post('/api/elements/batch', { data: { elements: fontCases } })).ok()).toBeTruthy()
+  // without it, another device sizes the shape anew and wraps the label
+  await expect
+    .poll(async () => {
+      const scene = await serverScene(request)
+      const label = scene.find(e => e.containerId === 'auto-box')
+      return scene.find(e => e.id === 'auto-box')?.width > label?.width
+    })
+    .toBe(true)
 })
 
 test('a dropped image uploads its file once and survives reload', async ({ page, request }) => {
@@ -185,42 +242,32 @@ test('a dropped image uploads its file once and survives reload', async ({ page,
   page.on('request', r => {
     if (r.url().endsWith('/api/files') && r.method() === 'POST') uploads.push(r.postDataJSON())
   })
-  await page.goto('/')
-  await expect(syncButton(page)).toBeEnabled()
-  await page.evaluate(async () => {
+  await open(page)
+  // A new colour per run gives a new file id: the server keeps files, and a
+  // file it already holds is (correctly) not uploaded again
+  const png = await page.evaluate(() => {
     const canvas = document.createElement('canvas')
     canvas.width = canvas.height = 40
     const ctx = canvas.getContext('2d')
-    // A new colour per run gives a new file id: the server keeps files, and a
-    // file it already holds is (correctly) not uploaded again
     ctx.fillStyle = `#${Math.floor(Math.random() * 0xffffff)
       .toString(16)
       .padStart(6, '0')}`
     ctx.fillRect(0, 0, 40, 40)
-    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'))
-    const transfer = new DataTransfer()
-    transfer.items.add(new File([blob], 'square.png', { type: 'image/png' }))
-    const target = document.querySelector('canvas.interactive') || document.querySelector('.excalidraw canvas')
-    for (const type of ['dragenter', 'dragover', 'drop']) {
-      target.dispatchEvent(
-        new DragEvent(type, { bubbles: true, cancelable: true, clientX: 500, clientY: 400, dataTransfer: transfer }),
-      )
-    }
+    return canvas.toDataURL('image/png').split(',')[1]
   })
-  let image
-  await expect(async () => {
-    image = (await sync(page, request)).find(e => e.type === 'image')
-    expect(image?.fileId).toBeTruthy()
-  }).toPass()
+  await drop(page, png, 'square.png')
+  const serverImage = async () => (await serverScene(request)).find(e => e.type === 'image')
+  await expect.poll(async () => (await serverImage())?.fileId).toBeTruthy()
+  const image = await serverImage()
   const stored = (await (await request.get('/api/files')).json()).files
   expect(stored[image.fileId]?.dataURL).toMatch(/^data:image\/png;base64,/)
   expect(uploads.flatMap(u => u.files.map(f => f.id))).toEqual([image.fileId])
 
-  // A later sync does not upload it again; after a reload the tab loads it back
-  await sync(page, request)
+  // A later save does not upload it again; after a reload the tab loads it back
+  await writeBack(page, request)
   expect(uploads).toHaveLength(1)
-  await page.reload()
-  const reloaded = await sync(page, request)
+  await reopen(page)
+  const reloaded = await writeBack(page, request)
   expect(reloaded.find(e => e.id === image.id)).toMatchObject({ type: 'image', fileId: image.fileId })
   expect(uploads).toHaveLength(1)
 })
@@ -228,28 +275,24 @@ test('a dropped image uploads its file once and survives reload', async ({ page,
 test('reconnect and server incremental updates preserve an existing frame', async ({ page, request }) => {
   await seed(request, frameScene())
   const socket = await interceptSocket(page)
-  await page.goto('/')
-  await expect(syncButton(page)).toBeEnabled()
+  await open(page)
   socket.reconnect()
-  await expect(page.getByText('Disconnected', { exact: true })).toBeVisible()
-  await expect(syncButton(page)).toBeDisabled()
-  await expect(syncButton(page)).toBeEnabled({ timeout: 15000 })
+  await expect(saveState(page)).toHaveText('Offline')
+  await saved(page)
   const created = await request.post('/api/elements', {
     data: { id: 'server-added', type: 'rectangle', x: 500, y: 350, width: 120, height: 80 },
   })
   expect(created.ok()).toBeTruthy()
-  // Allow the WebSocket event to run before sending a full-scene writeback.
-  await page.waitForTimeout(150)
-  expect((await sync(page, request)).map(e => e.id)).toContain('server-added')
+  await holds(page, 4)
+  expect((await writeBack(page, request)).map(e => e.id)).toContain('server-added')
   expectFrame(await serverScene(request))
 })
 
 test('successful Mermaid import and SVG export retain the frame scene', async ({ page, request }) => {
   await seed(request, frameScene())
-  await page.goto('/')
-  await expect(syncButton(page)).toBeEnabled()
+  await open(page)
   const completion = page.waitForResponse(
-    r => r.url().endsWith('/api/elements/sync') && r.request().method() === 'POST',
+    r => r.url().endsWith('/api/elements/push') && r.request().method() === 'POST',
   )
   const imported = await request.post('/api/elements/from-mermaid', {
     data: { mermaidDiagram: 'flowchart LR; A[One]-->B[Two]' },
@@ -277,7 +320,6 @@ test('successful Mermaid import and SVG export retain the frame scene', async ({
 
 test('image export renders headless with no browser tab', async ({ request }) => {
   await seed(request, mixedScene())
-  expect((await request.post('/api/files', { data: [pixelFile] })).ok()).toBeTruthy()
 
   const png = await request.post('/api/export/image', { data: { format: 'png', scale: 2 } })
   expect(png.ok()).toBeTruthy()
@@ -302,26 +344,29 @@ test('image export renders headless with no browser tab', async ({ request }) =>
   )
 })
 
-test('HTTP failure pauses sync and a successful retry recovers the scene', async ({ page, request }) => {
+test('a failed load pauses saving and a successful retry recovers the scene', async ({ page, request }) => {
   await seed(request, frameScene())
-  await interceptSocket(page, { forwardInitial: false })
-  await page.route('**/api/elements', route => route.fulfill({ status: 503, json: { success: false } }))
+  const writes = watchWrites(page)
+  await page.route('**/api/projects/scene', route => route.fulfill({ status: 503, json: { success: false } }))
   await page.goto('/')
-  await expect(warning(page)).toBeVisible()
-  await expect(syncButton(page)).toBeDisabled()
-  await page.unroute('**/api/elements')
-  await page.getByRole('button', { name: 'Retry loading' }).click()
-  expectFrame(await sync(page, request))
+  await failed(page)
+  expect(writes).toHaveLength(0)
+  await page.unroute('**/api/projects/scene')
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await saved(page)
+  await holds(page, 3)
+  expectFrame(await writeBack(page, request))
 })
 
 test('mixed native elements retain stacking order, bindings and shorthand labels', async ({ page, request }) => {
-  await request.post('/api/files', { data: { files: [pixelFile] } })
   const original = mixedScene()
   await seed(request, original)
-  await page.goto('/')
-  const result = await sync(page, request)
+  await open(page)
+  await holds(page, original.length + 1)
+  const result = await writeBack(page, request)
   expectFrame(result)
-  expect(result.filter(e => original.some(source => source.id === e.id)).map(e => e.id)).toEqual(
+  const device = await onDevice(page)
+  expect(device.filter(e => original.some(source => source.id === e.id)).map(e => e.id)).toEqual(
     original.map(e => e.id),
   )
   expect(result.find(e => e.id === 'label').containerId).toBe('shape')
@@ -339,99 +384,104 @@ for (const [name, badElement] of [
   ['unknown element type', { id: 'bad', type: 'future-element', x: 0, y: 0, width: 100, height: 100 }],
   ['silently filtered tiny frame', { id: 'bad', type: 'frame', x: 0, y: 0, width: 0, height: 0 }],
 ]) {
-  test(`${name} blocks manual, automatic and Mermaid sync without changing server data`, async ({ page, request }) => {
+  test(`${name} blocks saving, by hand or by Mermaid, without changing server data`, async ({ page, request }) => {
     await seed(request, [...frameScene(), badElement])
     const before = await serverScene(request)
-    const writes = []
-    page.on('request', r => {
-      if (r.method() === 'POST' && r.url().endsWith('/api/elements/sync')) writes.push(r)
-    })
+    const writes = watchWrites(page)
     await page.goto('/')
-    await expect(warning(page)).toBeVisible()
-    await expect(syncButton(page)).toBeDisabled()
-    await expect(page.getByRole('button', { name: 'Clear Canvas', exact: true })).toBeDisabled()
+    await failed(page)
     await page.mouse.click(500, 400)
     await page.keyboard.press('Delete')
+    await take(page, 'Box')
+    await drag(page, [750, 450], [850, 550])
     await request.post('/api/elements/from-mermaid', { data: { mermaidDiagram: 'flowchart LR; A-->B' } })
-    await page.waitForTimeout(1600) // cover the actual 1200 ms autosync debounce
+    await page.waitForTimeout(1600) // cover the actual 1200 ms autosave debounce
     expect(writes).toHaveLength(0)
     expect(await serverScene(request)).toEqual(before)
     await seed(request, frameScene())
-    await page.getByRole('button', { name: 'Retry loading' }).click()
-    expectFrame(await sync(page, request))
+    await saved(page)
+    await holds(page, 3)
+    expectFrame(await writeBack(page, request))
   })
 }
 
-test('failed remote restore preserves visible scene and cancels a pending autosync', async ({ page, request }) => {
+test('failed remote restore preserves visible scene and cancels a pending autosave', async ({ page, request }) => {
   await seed(request, frameScene())
   const socket = await interceptSocket(page)
-  await page.goto('/')
-  await expect(syncButton(page)).toBeEnabled()
+  await open(page)
+  await holds(page, 3)
   const before = await serverScene(request)
-  const writes = []
-  page.on('request', r => {
-    if (r.method() === 'POST' && r.url().endsWith('/api/elements/sync')) writes.push(r)
-  })
-  await page.mouse.click(850, 650)
-  await page.keyboard.press('r')
-  await expect(page.getByRole('radio', { name: 'Rectangle', exact: true })).toBeChecked()
-  await page.mouse.move(750, 450)
-  await page.mouse.down()
-  await page.mouse.move(850, 550, { steps: 5 })
-  await page.mouse.up()
+  const writes = watchWrites(page)
+  await take(page, 'Box')
+  await drag(page, [750, 450], [850, 550])
   socket.send({ type: 'initial_elements', elements: [...frameScene(), { id: 'broken', type: 'frame', x: null, y: 0 }] })
-  await expect(warning(page)).toBeVisible()
+  await failed(page)
   await expect(page.getByText('repro-frame', { exact: true })).toBeVisible()
   await page.waitForTimeout(1600)
   expect(writes).toHaveLength(0)
   expect(await serverScene(request)).toEqual(before)
 })
 
-test('an older HTTP success cannot unlock sync after a newer WebSocket failure', async ({ page, request }) => {
-  await seed(request, frameScene())
-  const socket = await interceptSocket(page, { forwardInitial: false })
+// Holds each scene load, with the answer the server gave when it was asked.
+async function holdLoads(page) {
   const pending = []
-  await page.route('**/api/elements', route => pending.push(route))
+  await page.route('**/api/projects/scene', async route => pending.push({ route, response: await route.fetch() }))
+  return pending
+}
+
+test('an older HTTP success cannot unlock saving after a newer WebSocket failure', async ({ page, request }) => {
+  await seed(request, frameScene())
+  const socket = await interceptSocket(page)
+  const pending = await holdLoads(page)
   await page.goto('/')
   await expect.poll(() => pending.length).toBeGreaterThan(0)
   socket.send({ type: 'initial_elements', elements: [{ id: 'bad', type: 'frame', x: 0, y: 0, width: 0, height: 0 }] })
-  await expect(warning(page)).toBeVisible()
-  for (const route of pending) await route.fulfill({ json: { success: true, elements: frameScene() } })
+  await failed(page)
+  for (const { route, response } of pending) await route.fulfill({ response })
   await page.waitForTimeout(300)
-  await expect(warning(page)).toBeVisible()
-  await expect(syncButton(page)).toBeDisabled()
+  await failed(page)
   expectFrame(await serverScene(request))
 })
 
 test('a newer empty WebSocket scene wins over an older HTTP scene', async ({ page, request }) => {
   await seed(request, frameScene())
-  const socket = await interceptSocket(page, { forwardInitial: false })
-  const pending = []
-  await page.route('**/api/elements', route => pending.push(route))
+  const socket = await interceptSocket(page)
+  const pending = await holdLoads(page)
   await page.goto('/')
   await expect.poll(() => pending.length).toBeGreaterThan(0)
+  const asked = pending.length
   await seed(request, [])
+  await expect.poll(() => pending.length).toBeGreaterThan(asked) // the overwrite asks again
   socket.send({ type: 'initial_elements', elements: [] })
-  await expect(syncButton(page)).toBeEnabled()
-  for (const route of pending) await route.fulfill({ json: { success: true, elements: frameScene() } })
+  await drawn(page)
+  for (const { route } of pending) await route.fulfill({ response: pending[0].response }) // all get the old scene
+  await saved(page)
   await page.waitForTimeout(300)
-  expect(await sync(page, request)).toEqual([])
+  await expect(page.getByText('repro-frame', { exact: true })).toHaveCount(0)
+  expect(await serverScene(request)).toEqual([])
 })
+
+async function clearPage(page) {
+  await page.getByRole('button', { name: /^Page menu for / }).click()
+  await page.getByRole('menuitem', { name: 'Clear page' }).click()
+}
 
 test('explicit clear succeeds after loading and remains empty on reload', async ({ page, request }) => {
   await seed(request, frameScene())
-  await page.goto('/')
-  await expect(syncButton(page)).toBeEnabled()
-  await page.getByRole('button', { name: 'Clear Canvas', exact: true }).click()
+  await open(page)
+  await holds(page, 3)
+  await clearPage(page)
   await expect.poll(() => serverScene(request)).toEqual([])
-  await page.reload()
-  expect(await sync(page, request)).toEqual([])
+  await saved(page)
+  await reopen(page)
+  expect(await onDevice(page)).toEqual([])
+  expect(await serverScene(request)).toEqual([])
 })
 
-test('normal select-all deletion can still autosync an empty scene', async ({ page, request }) => {
+test('normal select-all deletion can still autosave an empty scene', async ({ page, request }) => {
   await seed(request, frameScene())
-  await page.goto('/')
-  await expect(syncButton(page)).toBeEnabled()
+  await open(page)
+  await holds(page, 3)
   await page.mouse.click(850, 650)
   await page.keyboard.press('v')
   await page.keyboard.press('ControlOrMeta+a')
@@ -440,20 +490,30 @@ test('normal select-all deletion can still autosync an empty scene', async ({ pa
   // children. A second Delete removes those children as well.
   await page.keyboard.press('Delete')
   await expect.poll(() => serverScene(request)).toEqual([])
-  await page.reload()
-  expect(await sync(page, request)).toEqual([])
+  await saved(page)
+  await reopen(page)
+  expect(await onDevice(page)).toEqual([])
 })
 
-test('failed clear keeps the visible and saved scene protected', async ({ page, request }) => {
+test('a clear that fails to save leaves the saved scene, and Undo brings the shapes back', async ({
+  page,
+  request,
+}) => {
   await seed(request, frameScene())
-  await page.goto('/')
-  await expect(syncButton(page)).toBeEnabled()
+  await open(page)
+  await holds(page, 3)
   const before = await serverScene(request)
-  await page.route('**/api/elements/clear', route => route.fulfill({ status: 503, json: { error: 'unavailable' } }))
-  await page.getByRole('button', { name: 'Clear Canvas', exact: true }).click()
-  await expect(warning(page)).toBeVisible()
-  await expect(page.getByText('repro-frame', { exact: true })).toBeVisible()
+  await page.route('**/api/elements/push', route => route.fulfill({ status: 503, json: { error: 'unavailable' } }))
+  const refused = page.waitForResponse(r => r.url().endsWith('/api/elements/push'))
+  await clearPage(page)
+  await refused
+  await expect(saveState(page)).toHaveText('Saving')
   expect(await serverScene(request)).toEqual(before)
+  await page.unroute('**/api/elements/push')
+  await page.getByRole('button', { name: 'Undo' }).last().click()
+  await expect(page.getByText('repro-frame', { exact: true })).toBeVisible()
+  await saved(page)
+  expectFrame(await serverScene(request))
 })
 
 function expectEditableMixedScene(elements) {
@@ -498,9 +558,10 @@ function expectEditableMixedScene(elements) {
 
 test('browser PNG export embeds native editable metadata and respects frame scope', async ({ page, request }) => {
   await seed(request, mixedScene())
-  expect((await request.post('/api/files', { data: { files: [pixelFile] } })).ok()).toBeTruthy()
-  await page.goto('/')
-  expectEditableMixedScene(await sync(page, request))
+  await open(page)
+  // the tab saves the label it made from the shorthand
+  await expect.poll(() => serverScene(request)).toHaveLength(mixedScene().length + 1)
+  expectEditableMixedScene(await serverScene(request))
 
   const fullResponse = await request.post('/api/export/image', {
     data: { format: 'png', renderer: 'browser', embedScene: true },
@@ -533,12 +594,11 @@ test('browser PNG export embeds native editable metadata and respects frame scop
   expect(childScene.elements[0]).toMatchObject({ text: 'Hello inside frame', frameId: null })
   // Every non-frame fixture element lies outside this frame. Exporting it
   // must not include those editable elements or flatten the frame to an image.
-  expectEditableMixedScene(await sync(page, request))
+  expectEditableMixedScene(await writeBack(page, request))
 })
 
 test('headless embedded PNG opens as an editable native scene through a file drop', async ({ page, request }) => {
   await seed(request, mixedScene())
-  expect((await request.post('/api/files', { data: { files: [pixelFile] } })).ok()).toBeTruthy()
   // No tab has connected to the canvas server when this PNG is rendered.
   const response = await request.post('/api/export/image', {
     data: { format: 'png', renderer: 'node', embedScene: true },
@@ -550,27 +610,12 @@ test('headless embedded PNG opens as an editable native scene through a file dro
   // Remove the source before opening the editor: the imported editable
   // elements must come from the file, not the server's initial scene.
   await seed(request, [])
-  await page.goto('/')
-  expect(await sync(page, request)).toEqual([])
-  await page.evaluate(data => {
-    const bytes = Uint8Array.from(atob(data), character => character.charCodeAt(0))
-    const transfer = new DataTransfer()
-    transfer.items.add(new File([bytes], 'editable-scene.png', { type: 'image/png' }))
-    const target = document.querySelector('canvas.interactive') || document.querySelector('.excalidraw canvas')
-    for (const type of ['dragenter', 'dragover', 'drop']) {
-      target.dispatchEvent(
-        new DragEvent(type, {
-          bubbles: true,
-          cancelable: true,
-          clientX: 500,
-          clientY: 400,
-          dataTransfer: transfer,
-        }),
-      )
-    }
-  }, result.data)
+  await open(page)
+  expect(await onDevice(page)).toEqual([])
+  await drop(page, result.data, 'editable-scene.png')
   // Embedded-PNG loading is asynchronous. The native frame-name DOM node
-  // proves it completed before a manual sync reads the imported elements.
+  // proves it completed; then the tab saves what it opened.
   await expect(page.getByText('repro-frame', { exact: true })).toBeVisible()
-  expectEditableMixedScene(await sync(page, request))
+  await expect.poll(() => serverScene(request)).toHaveLength(mixedScene().length + 1)
+  expectEditableMixedScene(await serverScene(request))
 })

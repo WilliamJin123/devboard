@@ -1,9 +1,13 @@
 import { expect } from '@playwright/test'
 
+/** The page is on the canvas. */
+export const drawn = page => page.waitForFunction(() => performance.getEntriesByName('devboard:scene').length > 0)
 /** The page on screen, empty and in step with the server. */
 export async function openBlank(page, request) {
   expect((await request.post('/api/elements/sync', { data: { elements: [] } })).ok()).toBeTruthy()
   await page.goto('/')
+  // "Saved" shows before the page is on the canvas, and ink drawn then is lost
+  await drawn(page)
   await expect(page.locator('.save-state')).toHaveAttribute('aria-label', 'Saved')
 }
 /** A tool from the toolbar, by its name there. Box, Circle, Diamond and Line are in Shapes. */

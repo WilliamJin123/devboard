@@ -99,7 +99,16 @@ const ops = (): Set<string> => {
 // the same way before the Mac answers (frontend/src/names.ts).
 function freePath(parent: string, name: string, self?: string): string {
   const at = (n: string) => (parent ? `${parent}/${n}` : n)
-  const taken = (p: string) => p !== self && p.toLowerCase() !== self?.toLowerCase() && fs.existsSync(projectDir(p))
+  // by hand, not existsSync: names are looked up without case, and a Linux disk would hold both
+  const taken = (p: string) => {
+    const dir = path.dirname(projectDir(p))
+    const leaf = path.basename(p).toLowerCase()
+    return (
+      p.toLowerCase() !== self?.toLowerCase() &&
+      fs.existsSync(dir) &&
+      fs.readdirSync(dir).some(entry => entry.toLowerCase() === leaf)
+    )
+  }
   if (!taken(at(name))) return at(name)
   for (let i = 2; ; i++) {
     const tail = /\d$/.test(name) ? `(${i})` : String(i)

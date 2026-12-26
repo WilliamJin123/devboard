@@ -551,13 +551,96 @@ test('a clear that fails to save leaves the saved scene, and Undo brings the sha
   const refused = page.waitForResponse(r => r.url().endsWith('/api/elements/push'))
   await clearPage(page)
   await refused
-  await expect(saveState(page)).toHaveText('Saving')
+  await failed(page)
   expect(await serverScene(request)).toEqual(before)
   await page.unroute('**/api/elements/push')
   await page.getByRole('button', { name: 'Undo' }).last().click()
   await expect(page.getByText('repro-frame', { exact: true })).toBeVisible()
   await saved(page)
   expectFrame(await serverScene(request))
+})
+
+/** Requests to `url` wait for `release`; later ones pass. */
+async function hold(page, url) {
+  const held = []
+  let open = false
+  await page.route(url, route => (open ? route.continue() : held.push(route)))
+  const release = async () => {
+    open = true
+    for (const route of held) await route.continue()
+  }
+  return { held, release }
+}
+const refuse = route => route.fulfill({ status: 503, json: { error: 'unavailable' } })
+
+test('a refused save says so and goes up again with no new edit', async ({ page, request }) => {
+  await seed(request, [])
+  await open(page)
+  await page.route('**/api/elements/push', refuse)
+  await take(page, 'Box')
+  await drag(page, [300, 300], [450, 400])
+  await failed(page)
+  await page.unroute('**/api/elements/push')
+  await expect.poll(async () => (await serverScene(request)).length).toBe(1)
+  await saved(page)
+})
+
+test('a refused save of a page that is turned away goes up again too', async ({ page, request }) => {
+  await seed(request, [])
+  await open(page)
+  const first = new URL(page.url()).hash.slice('#page='.length)
+  await page.route('**/api/elements/push', refuse)
+  await take(page, 'Box')
+  await drag(page, [300, 300], [450, 400])
+  await failed(page)
+  const refused = page.waitForResponse(r => r.url().endsWith('/api/elements/push'))
+  await page.getByRole('button', { name: 'New page', exact: true }).first().click()
+  await refused
+  await expect.poll(() => new URL(page.url()).hash).not.toContain(first)
+  await page.waitForTimeout(2500) // the run that follows the turn is refused as well
+  await page.unroute('**/api/elements/push')
+  const there = async () => {
+    const r = await request.get('/api/elements', { headers: { 'x-canvas-project': first } })
+    return (await r.json()).elements?.length
+  }
+  await expect.poll(there, { timeout: 15000 }).toBe(1)
+})
+
+test('"Saved" waits for the page to be on the canvas', async ({ page, request }) => {
+  await seed(request, frameScene())
+  await page.addInitScript(() => {
+    const look = () => {
+      const label = document.querySelector('.save-state')?.getAttribute('aria-label')
+      if (performance.getEntriesByName('devboard:scene').length) return
+      if (label === 'Saved') window.savedEarly = true
+      requestAnimationFrame(look)
+    }
+    look()
+  })
+  const loads = await hold(page, '**/api/projects/scene')
+  await page.goto('/')
+  await expect.poll(() => loads.held.length).toBeGreaterThan(0)
+  await expect(saveState(page)).toHaveAttribute('aria-label', 'Syncing')
+  await loads.release()
+  await drawn(page)
+  await saved(page)
+  expect(await page.evaluate(() => window.savedEarly)).toBeUndefined()
+})
+
+test('a shape drawn while an image of the page comes in stays', async ({ page, request }) => {
+  // the file is there first: one that comes while the tab is open arrives over its socket
+  await seed(request, mixedScene())
+  await seed(request, frameScene())
+  await open(page)
+  const images = await hold(page, `**/api/files/${pixelFile.id}*`)
+  expect((await request.post('/api/elements/sync', { data: { elements: mixedScene() } })).ok()).toBeTruthy()
+  await expect.poll(() => images.held.length).toBeGreaterThan(0)
+  await take(page, 'Box')
+  await drag(page, [900, 500], [1000, 600])
+  await images.release()
+  const boxes = async () => (await serverScene(request)).filter(e => e.type === 'rectangle').length
+  await expect.poll(boxes).toBe(mixedScene().filter(e => e.type === 'rectangle').length + 1)
+  await saved(page)
 })
 
 function expectEditableMixedScene(elements) {

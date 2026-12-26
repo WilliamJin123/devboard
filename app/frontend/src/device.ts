@@ -300,6 +300,7 @@ export const setOnScreen = (f: () => string | null) => {
 
 setUnsentIn(page => state.waiting.has(page))
 
+const SYNC_AGAIN_MS = 10_000 // after a stop with edits still here
 let running: Promise<void> | null = null
 let again = false
 /** Bring this device and the Mac level. Safe to call at any time; calls during a run make one more run. */
@@ -362,17 +363,23 @@ export function syncDevice(): Promise<void> {
       } while (again)
     } catch (error) {
       console.log('Sync stopped; it starts again when the Mac answers:', error)
+      // the Mac may be there and have refused: pages with edits do not wait for the next edit or connect
+      if (state.waiting.size && navigator.onLine) syncSoon(SYNC_AGAIN_MS)
     }
   })().finally(() => {
     running = null
   })
   return running
 }
-let soon: ReturnType<typeof setTimeout> | null = null
+let soon: { timer: ReturnType<typeof setTimeout>; at: number } | null = null
+/** One run is planned at a time; a sooner call moves it up. */
 export const syncSoon = (ms = 1500): void => {
-  if (soon) return
-  soon = setTimeout(() => {
+  const at = Date.now() + ms
+  if (soon && soon.at <= at) return
+  if (soon) clearTimeout(soon.timer)
+  const timer = setTimeout(() => {
     soon = null
     void syncDevice()
   }, ms)
+  soon = { timer, at }
 }

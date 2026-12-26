@@ -3,7 +3,14 @@ import { useDevice } from './device'
 import { Check, CloudAlert, CloudDownload, CloudOff, CloudUpload } from './icons'
 import { usePages } from './pages'
 
-export function SaveState(props: { connected: boolean; signedIn: boolean; unsent: number; failed: boolean }) {
+export function SaveState(props: {
+  connected: boolean
+  signedIn: boolean
+  /** The page asked for is not on the canvas yet. */
+  opening: boolean
+  unsent: number
+  failed: boolean
+}) {
   const device = useDevice()
   const actions = usePages().waiting
   const pages = device.waiting.size
@@ -15,7 +22,7 @@ export function SaveState(props: { connected: boolean; signedIn: boolean; unsent
       ? (['failed', CloudAlert, 'Not saved to the Mac'] as const)
       : props.unsent || pages || actions
         ? (['saving', CloudUpload, 'Saving'] as const)
-        : device.total > device.kept
+        : props.opening || device.total > device.kept
           ? (['getting', CloudDownload, ''] as const) // first copies come in; the library counts them
           : (['saved', Check, ''] as const)
   return (

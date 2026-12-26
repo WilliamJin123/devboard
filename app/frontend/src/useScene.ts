@@ -74,6 +74,8 @@ export type SceneStatus = 'loading' | 'ready' | 'failed'
 /** What the canvas shows for the page asked for. */
 export type Showing = 'page' | 'opening' | 'absent'
 const PUSH_AFTER_MS = 1200
+const PUSH_AGAIN_MS = 3000 // after a refused save; doubles up to the limit
+const PUSH_AGAIN_MAX_MS = 30_000
 const THUMB_AFTER_MS = 1500
 const LOAD_AGAIN_MS = 5000
 const AHEAD_AFTER_MS = 600
@@ -106,6 +108,7 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
   const [signedIn, setSignedIn] = useState(() => !window.location.hash.startsWith('#join='))
   const [sceneStatus, setSceneStatus] = useState<SceneStatus>('loading')
   const [unsent, setUnsent] = useState(0)
+  const [refused, setRefused] = useState(false) // the Mac answered the last save with an error
   const [notice, setNotice] = useState<string | null>(null)
 
   const wantRef = useRef<string | null>(null) // the page asked for
@@ -122,6 +125,7 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
   const pushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const pushingRef = useRef(false)
   const pushAgainRef = useRef(false)
+  const refusalsRef = useRef(0) // refused saves in a row
   const quietRef = useRef(0) // > 0: a scene we put up ourselves is no edit
   const touchedRef = useRef(false) // the person acted on the canvas
   const penRef = useRef(false)
@@ -175,6 +179,7 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
     copyVersionRef.current = version
     const pending = all.filter(isPending).length
     setUnsent(pending)
+    if (!pending) setRefused(false)
     markWaiting(id, pending > 0)
     writeReplica(id, {
       elements: all.filter(el => !el.isDeleted || isPending(el)),
@@ -255,6 +260,8 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
       throw error
     }
     if (turned) {
+      refusalsRef.current = 0
+      setRefused(false)
       a.history.clear() // its undo steps would replay the old page's shapes here
       shownRef.current = id
       setShownPage(id)
@@ -301,6 +308,9 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
     const same = shownRef.current === id
     const copy = same ? undefined : await readReplica(id)
     if (!a || generation !== generationRef.current) return
+    // Images first: the pen is live while they come, so what is on screen is read after the last wait.
+    await loadFiles([...(incoming as readonly ExcalidrawElement[]), ...(copy ? pendingIn(copy) : [])], id)
+    if (generation !== generationRef.current) return
     const base = same ? a.getSceneElementsIncludingDeleted() : (copy?.elements ?? [])
     const local = same ? base.filter(isPending) : copy ? pendingIn(copy) : []
     const measured = canvasFontsLoaded()
@@ -314,8 +324,6 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
           a.getAppState(),
         )
       : prepared
-    await loadFiles(merged, id)
-    if (generation !== generationRef.current) return
     show(id, merged, generation, files)
     // Acked: what the Mac holds. Labels made here from an agent's shape are not on the Mac yet: they go up.
     const fromMac = new Map(incoming.map(el => [el.id, stamp(el)]))
@@ -524,10 +532,18 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
       if (shownRef.current !== id) return syncSoon(0) // turned meanwhile: the copy syncs on its own
       for (const x of r.data.applied) ackedRef.current.set(x.id, stamp(x))
       if (r.data.rejected.length) mergeRemote(r.data.rejected.map(cleanElementForExcalidraw))
+      refusalsRef.current = 0
+      setRefused(false)
       saveCopy(true)
       thumbSoon()
     } catch (error) {
       console.warn('Push failed; the edits wait on this device:', error)
+      if (shownRef.current !== id) syncSoon()
+      else if (canSync()) {
+        // still connected: nothing else would send them again until the next edit
+        setRefused(true)
+        pushSoon(Math.min(PUSH_AGAIN_MAX_MS, PUSH_AGAIN_MS * 2 ** refusalsRef.current++))
+      }
     } finally {
       pushingRef.current = false
       if (pushAgainRef.current) {
@@ -536,13 +552,13 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
       }
     }
   }
-  const pushSoon = (): void => {
+  const pushSoon = (ms = PUSH_AFTER_MS): void => {
     if (!canSync()) return
     if (pushTimerRef.current) clearTimeout(pushTimerRef.current)
     pushTimerRef.current = setTimeout(() => {
       pushTimerRef.current = null
       void push()
-    }, PUSH_AFTER_MS)
+    }, ms)
   }
 
   // ---- the socket
@@ -804,6 +820,7 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
     signedIn,
     sceneStatus,
     unsent,
+    refused,
     notice,
     clearNotice: () => setNotice(null),
     openPage,

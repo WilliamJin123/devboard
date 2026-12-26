@@ -198,7 +198,8 @@ export default function App(): JSX.Element {
                   connected={scene.connected}
                   signedIn={scene.signedIn}
                   unsent={scene.unsent}
-                  failed={scene.sceneStatus === 'failed'}
+                  opening={scene.showing !== 'page'}
+                  failed={scene.sceneStatus === 'failed' || (scene.refused && scene.unsent > 0)}
                 />
               }
               claude={<Notify api={api} flush={scene.flush} />}

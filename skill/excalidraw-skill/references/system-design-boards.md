@@ -28,7 +28,7 @@ One script for each page. `scripts/redraw.sh <page.py> <board>` draws it and sav
 
 A chapter (a notebook) for each system, and few pages. A page for each part is too many: William turned down 7 for a project of about 10 code files.
 
-1. **Main diagram.** What it must do, what must hold, the whole system in one picture. Each part shows only its promise: `can_leave(file) -> yes or why not`, or one PRE and one AFTER. No DO, no numbered patterns, no tables.
+1. **Main diagram.** What it must do, what must hold, the entities by name with one line each, the whole system in one picture. Each part shows only its promise: `can_leave(file) -> yes or why not`, or one PRE and one AFTER. No DO, no numbered patterns, no tables.
 2. **The hard parts, opened.** A zoom-in only for a part that is a problem of its own, with several conditions or a design somebody could do another way (in Uber: geohash, matching a driver). Mostly 1 to 3. The simple parts get one row of steps each. The patterns are at the end, since their dots are here.
 3. **Tables,** to look things up: API and routes, code, settings, key decisions with what was not picked and why, what happens when a part fails.
 
@@ -43,7 +43,7 @@ Each fact is on one page only, except a promise, which is on the main diagram an
 - **A trigger is a clock (W).** Everything that starts by itself gets a `clock` with its time under it: `every 15 min`. A check inside a job that is due once a day gets a small clock in its row, and one line that says it is no job of its own.
 - **Open the main job (W).** Never one box with the name of the job. Show its steps in order, a row each: `PRE` and `AFTER`. `DO` goes to the zoom-in.
 - **A check that decides is a `gate` (W).** Between the posts: one line on the main diagram, all conditions with numbers at the zoom-in. Say what a "no" does, who calls it, and if there is another way.
-- **An entity stands beside the part that holds it (W),** never in a list of its own at the top.
+- **An entity box with its fields stands beside the part that uses it (W),** on page 2. The main diagram lists only the names, so nobody has to search for them.
 - **Link the health check (W).** Show what it reads, how often, when it alerts and where the alert goes.
 - **Draw each way back, and where the bytes come from.** A file that returns from a store has an arrow from that store.
 - **Say why a strange part exists (W),** beside it: a link that stays, a file that only looks like a queue.

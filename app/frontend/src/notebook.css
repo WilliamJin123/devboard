@@ -51,6 +51,14 @@ div.place-name { flex: 1 1 210px; min-width: 0; }
 .zoom { position: absolute; z-index: 3; left: max(12px, env(safe-area-inset-left)); bottom: calc(14px + env(safe-area-inset-bottom)); height: 44px; min-width: 62px; justify-content: center; padding: 0 12px; font-size: 14px; font-weight: 530; font-variant-numeric: tabular-nums; color: var(--ink-2); transition: transform .12s var(--out); }
 .zoom:active { transform: scale(.96); }
 
+/* nothing of the page in sight: the way back, clear of the pager. Excalidraw's own lies on it. */
+.excalidraw .scroll-back-to-content { display: none; }
+.lost { position: absolute; z-index: 3; left: 50%; bottom: calc(68px + env(safe-area-inset-bottom)); height: 44px; gap: 9px; padding: 0 16px 0 13px; font-size: 15px; font-weight: 530; white-space: nowrap; transform: translate(-50%, 6px); opacity: 0; visibility: hidden; transition: opacity .11s var(--out), transform .11s var(--out), visibility 0s .11s; }
+.lost[data-on] { transform: translate(-50%, 0); opacity: 1; visibility: visible; transition-duration: .17s, .17s, 0s; transition-delay: 0s; }
+.lost[data-on]:active { transform: translate(-50%, 0) scale(.97); }
+.sel-bar { transition: opacity .15s var(--out); }
+.app:has(.lost[data-on]) .sel-bar { opacity: 0; pointer-events: none; transition-duration: .11s; }
+
 /* ---- paper: under the canvas, in the thumbnails, in the menu */
 .paper { background-color: var(--sheet); --step: 32px; --px: 0px; --py: 0px; background-position: var(--px) var(--py); background-size: var(--step) var(--step); }
 .paper.dots { background-image: radial-gradient(circle at 1.5px 1.5px, var(--paper-ink) 0 1.2px, transparent 1.7px); }
@@ -117,6 +125,13 @@ div.place-name { flex: 1 1 210px; min-width: 0; }
 .menu-row small { display: block; font-size: 13px; color: var(--ink-2); }
 .menu-row.inside { padding-left: 40px; }
 .menu-row .menu-more { margin-left: auto; }
+.menu-row .menu-end { margin-left: auto; }
+.menu-row svg.menu-end { color: var(--accent-ink); }
+.menu-row kbd { padding-left: 16px; font: inherit; font-size: 13px; color: var(--ink-3); white-space: nowrap; }
+.tick { transition: opacity .15s var(--out), transform .15s var(--out); }
+.menu-row:not([data-checked]) > .tick { opacity: 0; transform: scale(.75); }
+/* the canvas's menu is ours (CanvasMenu.tsx); it clicks the rows of Excalidraw's */
+.excalidraw .popover:has(> .context-menu) { display: none; }
 .menu-row[data-highlighted], .menu-row[data-popup-open] { background: var(--fill); }
 .menu-row[data-disabled], .lib-top .kebab[data-disabled] { opacity: .4; cursor: default; }
 .menu-row.bad, .menu-row.bad svg { color: var(--bad); }
@@ -401,7 +416,7 @@ body:has(.strip) .cover { align-items: start; padding-top: calc(env(safe-area-in
 @keyframes pen { 0% { stroke-dashoffset: 100; } 55% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -100; } }
 
 @media (hover: hover) and (pointer: fine) {
-  .bar-btn:not([aria-pressed="true"]):hover:not(:disabled), .place-name:not(div):hover, .zoom:hover, .kebab:hover, .lib-close:hover, .pager button:hover:not(:disabled), .papers button:not([aria-checked="true"]):hover { background: color-mix(in srgb, var(--ink) 6%, var(--paper)); }
+  .bar-btn:not([aria-pressed="true"]):hover:not(:disabled), .place-name:not(div):hover, .zoom:hover, .lost:hover, .kebab:hover, .lib-close:hover, .pager button:hover:not(:disabled), .papers button:not([aria-checked="true"]):hover { background: color-mix(in srgb, var(--ink) 6%, var(--paper)); }
   .lib-row:hover:not([aria-current], [aria-current] *) { background: var(--fill); }
   .lib-crumb button:hover { color: var(--ink); }
   .tile-open:hover:not(:active) .book-cover { transform: rotateY(-9deg); }
@@ -433,6 +448,7 @@ body:has(.strip) .cover { align-items: start; padding-top: calc(env(safe-area-in
   @media not (pointer: coarse) { .tools .bar-btn { width: min(40px, (100vw - 24px) / 9); } }
   .zoom, .redo { display: none; }
   .pager { bottom: calc(118px + env(safe-area-inset-bottom)); }
+  .lost { bottom: calc(172px + env(safe-area-inset-bottom)); }
   .toasts { bottom: calc(174px + env(safe-area-inset-bottom)); }
   /* a picker takes the lower half, so what it places stays in sight */
   .icon-panel { top: auto; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); width: auto; max-width: none; height: 56dvh; animation-name: from-below; }
@@ -466,6 +482,8 @@ body:has(.strip) .cover { align-items: start; padding-top: calc(env(safe-area-in
   .menu[data-starting-style], .menu[data-ending-style], .strip[data-starting-style], .strip[data-ending-style], .lib[data-starting-style], .lib[data-ending-style],
   .past[data-starting-style], .past[data-ending-style], .toast[data-starting-style], .toast[data-ending-style] { transform: none; filter: none; }
   .book-cover.book-cover { transform: none; }
+  .lost, .lost[data-on] { transform: translate(-50%, 0); }
+  .tick, .menu-row:not([data-checked]) > .tick { transform: none; }
   .bar-btn, .dot span, .dot::after, .tile-act svg, .lib-fold svg, .toc-fold, .fast-thumb { transition-property: opacity, background, color; }
   /* each entrance keeps its fade, without the blur and the move */
   @keyframes soft { from { opacity: .25; } } @keyframes count { from { opacity: .25; } }

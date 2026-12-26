@@ -15,7 +15,7 @@ import { type Point, scenePoint, toScene } from './view'
 export type Drop = Point
 
 const MIN_PX = 120
-const COPY_PX = 24 // how far a copy lands from its original
+const COPY_PX = 24 // between a copy and its original
 
 const newId = () => Math.random().toString(36).slice(2, 12) + Date.now().toString(36).slice(-4)
 // Fresh ids for a set of old ones: the same old id maps to the same new one.
@@ -188,6 +188,27 @@ export function placeOnCanvas(api: ExcalidrawImperativeAPI, elements: readonly E
   add(api, restoreElements(cloneAt(live, c.x, c.y, k), null))
 }
 
+// How far a copy moves: to the right of its original, else below, left or above, where that is in sight and in its frame.
+// With no such room it lies a little off, over the original.
+function besides(api: ExcalidrawImperativeAPI, old: readonly ExcalidrawElement[]): Point {
+  const gap = COPY_PX / api.getAppState().zoom.value
+  const { x, y, w, h } = boxOf(old)
+  const goes = new Set(old.map(e => e.id))
+  const frames = new Set(old.flatMap(e => (e.frameId && !goes.has(e.frameId) ? e.frameId : [])))
+  const room = [inSight(api), ...api.getSceneElements().flatMap(e => (frames.has(e.id) ? boxOf([e]) : []))]
+  const fits = (by: Point) =>
+    room.every(r =>
+      by.x ? x + by.x >= r.x && x + by.x + w <= r.x + r.w : y + by.y >= r.y && y + by.y + h <= r.y + r.h,
+    )
+  const ways = [
+    { x: w + gap, y: 0 },
+    { x: 0, y: h + gap },
+    { x: -w - gap, y: 0 },
+    { x: 0, y: -h - gap },
+  ]
+  return ways.find(fits) ?? { x: gap, y: gap }
+}
+
 /** What is picked, once more beside itself, with its labels and what a frame holds. */
 export function copyPicked(api: ExcalidrawImperativeAPI): void {
   const goes = withPicked(api)
@@ -195,8 +216,8 @@ export function copyPicked(api: ExcalidrawImperativeAPI): void {
   const made = cloneAt(old, 0, 0, 1)
   const [a, b] = [old[0], made[0]]
   if (!a || !b) return
-  const by = COPY_PX / api.getAppState().zoom.value
-  const [dx, dy] = [a.x - b.x + by, a.y - b.y + by]
+  const by = besides(api, old)
+  const [dx, dy] = [a.x - b.x + by.x, a.y - b.y + by.y]
   add(
     api,
     // a copy of one thing in a frame stays in that frame

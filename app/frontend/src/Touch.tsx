@@ -7,15 +7,17 @@
 // pointerdown; the person's tool comes back when the Pencil lands.
 // Palm rejection: a touch while the Pencil is down or just lifted is the writing hand, and so is a touch still
 // down when the Pencil lands. What such a touch moved goes back.
+// With Select in hand on an iPad, taps of a finger or the Pencil gather: each adds a thing to what is picked, or drops it.
 import { CaptureUpdateAction } from '@excalidraw/excalidraw'
 import type { AppState, ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { useEffect } from 'react'
 import { flushSync } from 'react-dom'
-import { hand, lent, type ToolType } from './hand'
+import { hand, inHand, lent, type ToolType } from './hand'
 import { penNow } from './ink'
 import { DEVICE } from './names'
 import { pinching } from './pinch'
 import { type Hit, hitAt, holdPoint, onSelection, wholeOf } from './reach'
+import { Tie } from './Tie'
 import { DRAG_PX, REGRET_MS } from './tune'
 import { press } from './useCanvas'
 import { type Point, scenePoint, toScreen } from './view'
@@ -26,9 +28,18 @@ const TAP_MS = 300,
   TWICE_PX = 24,
   PAN_MS = 500, // two fingers this long on the page meant to move it: a palm is quicker
   SLOP = 12, // screen px of grace around the selection, for its handles
-  PALM_MS = 500 // after the Pencil lifts or hovers, a new touch is still the writing hand
+  PALM_MS = 500, // after the Pencil lifts or hovers, a new touch is still the writing hand
+  HOLD_MS = 450 // just before Excalidraw's menu opens (500), which acts on what is picked
 
 type Finger = Point & { from: Point }
+// The line with its dots counts too: left out, a two-finger tap undid its loss and not the arrow
+type Picked = Pick<AppState, 'selectedElementIds' | 'selectedGroupIds' | 'editingGroupId' | 'selectedLinearElement'>
+const NOTHING: Picked = {
+  selectedElementIds: {},
+  selectedGroupIds: {},
+  editingGroupId: null,
+  selectedLinearElement: null,
+}
 // The one finger Excalidraw follows
 type Lead = {
   id: number
@@ -38,8 +49,13 @@ type Lead = {
   held: boolean // Excalidraw has not heard of it yet
   hit: Hit | null
   shift: Point // from the finger to where Excalidraw is told it is, so it takes hold of what we hit
-  before: Pick<AppState, 'selectedElementIds' | 'selectedGroupIds' | 'editingGroupId'>
+  before: Picked
+  gathers: boolean // its tap adds or drops
+  alone: (() => void) | null // leaves only what it is on, of all that was gathered
+  timer: number
 }
+// A press of the mouse, or of the Pencil with Select in hand
+type Press = { id: number; at: Point; before: Picked; gathers: boolean }
 
 export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
   useEffect(() => {
@@ -64,6 +80,34 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
     const set = (type: ToolType) =>
       flushSync(() => api.setActiveTool({ type } as Parameters<ExcalidrawImperativeAPI['setActiveTool']>[0]))
     const show = (appState: unknown) => api.updateScene({ appState: appState as AppState })
+    const picked = (): Picked => {
+      const { selectedElementIds, selectedGroupIds, editingGroupId, selectedLinearElement } = api.getAppState()
+      return { selectedElementIds, selectedGroupIds, editingGroupId, selectedLinearElement }
+    }
+    /** What was picked and this thing too, or without it when all of it was picked. */
+    const gathered = (before: Picked, el: Hit['el']): Picked => {
+      const it = wholeOf(api, el)
+      const ids = Object.keys(it.selectedElementIds)
+      // a line picked alone shows its dots, set by Excalidraw at the lift
+      const line = api.getAppState().selectedLinearElement
+      const dots = (all: object) => (Object.keys(all).join() === line?.elementId ? line : null)
+      if (!ids.every(id => before.selectedElementIds[id]))
+        return {
+          selectedElementIds: { ...before.selectedElementIds, ...it.selectedElementIds },
+          selectedGroupIds: { ...before.selectedGroupIds, ...it.selectedGroupIds },
+          editingGroupId: it.editingGroupId,
+          selectedLinearElement: dots({ ...before.selectedElementIds, ...it.selectedElementIds }),
+        }
+      const without = <T,>(all: Record<string, T>, gone: object) =>
+        Object.fromEntries(Object.entries(all).filter(([id]) => !(id in gone)))
+      return {
+        selectedElementIds: without(before.selectedElementIds, it.selectedElementIds) as Picked['selectedElementIds'],
+        selectedGroupIds: without(before.selectedGroupIds, it.selectedGroupIds),
+        editingGroupId: before.editingGroupId,
+        selectedLinearElement: null,
+      }
+    }
+    let pressed: Press | null = null
     const borrow = () => {
       if (tool() === 'selection') return
       hand.held = tool()
@@ -103,8 +147,9 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
     // Excalidraw's finger ends here, though it may still be on the glass. putBack: as if it had never landed.
     const release = (putBack: boolean) => {
       if (!lead) return
-      const { id, shift, dragged, before, picks, held } = lead
+      const { id, shift, dragged, before, picks, held, timer } = lead
       const f = fingers.get(id)
+      clearTimeout(timer)
       lead = null
       if (!f || held) return
       // a held finger opens Excalidraw's menu, unless it has moved
@@ -148,18 +193,47 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
       Object.defineProperty(e, 'clientY', { value: y })
     }
 
+    // Excalidraw takes a picked line by its dot only after a hover, which a finger has not: it would stretch the line.
+    const dotUnder = (p: Point): Point | null => {
+      const { selectedLinearElement: line, zoom } = api.getAppState()
+      const el = line && api.getSceneElements().find(e => e.id === line.elementId)
+      if (!el || !('points' in el) || el.angle || ('elbowed' in el && el.elbowed)) return null
+      const dots = el.points.map(([x, y]) => ({ x: el.x + x, y: el.y + y }))
+      const far = dots.map(d => Math.hypot(d.x - p.x, d.y - p.y))
+      const near = Math.min(...far)
+      const hoverPointIndex = near <= SLOP / zoom.value ? far.indexOf(near) : -1
+      if (line.hoverPointIndex !== hoverPointIndex)
+        flushSync(() => show({ selectedLinearElement: { ...line, hoverPointIndex } }))
+      return dots[hoverPointIndex] ?? null
+    }
+
     // What the finger landed on is picked before Excalidraw reads the event, so its own drag moves it.
     const aim = (e: PointerEvent, it: Lead) => {
       const s = api.getAppState()
       const p = scenePoint(api, { x: e.clientX, y: e.clientY })
       it.hit = hitAt(api, p)
+      const dot = dotUnder(p)
+      if (dot) {
+        const at = toScreen(api, { ...dot, w: 0, h: 0 })
+        it.shift = { x: at.x - e.clientX, y: at.y - e.clientY }
+        return nudge(e, it.shift)
+      }
       if (onSelection(api, p, SLOP / s.zoom.value)) return
       if (it.hit?.backdrop) {
         // with this key Excalidraw draws its box from on top of a shape
         for (const key of ['metaKey', 'ctrlKey']) Object.defineProperty(e, key, { value: true })
       } else if (it.hit) {
         const { el } = it.hit
-        flushSync(() => show({ ...wholeOf(api, el), selectedLinearElement: null }))
+        const only = () => flushSync(() => show({ ...wholeOf(api, el), selectedLinearElement: null }))
+        if (it.gathers && Object.keys(it.before.selectedElementIds).length) {
+          // the rest stays picked under a tap; a drag or the menu is for this one
+          flushSync(() => show(gathered(it.before, el)))
+          it.alone = () => {
+            it.alone = null
+            only()
+          }
+          it.timer = window.setTimeout(() => lead === it && it.alone?.(), HOLD_MS)
+        } else only()
         const hold = toScreen(api, { ...holdPoint(api, p), w: 0, h: 0 })
         it.shift = { x: hold.x - e.clientX, y: hold.y - e.clientY }
         nudge(e, it.shift)
@@ -174,11 +248,37 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
         (document.activeElement as HTMLElement | null)?.blur()
       restore()
       even(e)
+      if (tool() === 'selection') dotUnder(scenePoint(api, { x: e.clientX, y: e.clientY }))
+      note(e, DEVICE === 'iPad')
+    }
+
+    // The mouse and the Pencil keep Excalidraw's own pick; `settle` adds to it after the lift.
+    const note = (e: PointerEvent, gathers: boolean) => {
+      const plain = e.button === 0 && !e.metaKey && !e.ctrlKey && !e.altKey
+      if (!plain || tool() !== 'selection' || (e.pointerType === 'pen' && !gathers)) return
+      pressed = { id: e.pointerId, at: { x: e.clientX, y: e.clientY }, before: picked(), gathers }
+    }
+    const settle = (e: PointerEvent, it: Press) => {
+      const s = api.getAppState()
+      if (s.editingTextElement || s.editingLinearElement || s.croppingElementId || s.contextMenu || s.viewModeEnabled)
+        return
+      const p = scenePoint(api, it.at)
+      if (it.gathers) {
+        const hit = hitAt(api, p)
+        return show(hit ? gathered(it.before, hit.el) : NOTHING)
+      }
+      // only the inside of a clear shape is left to us: what Excalidraw picked or dropped itself stands
+      const [was, now] = [it.before.selectedElementIds, s.selectedElementIds]
+      const none = !Object.keys(now).length
+      const kept = Object.keys(now).length === Object.keys(was).length && Object.keys(now).every(id => was[id])
+      const hit = (none || (e.shiftKey && kept)) && hitAt(api, p, 0)
+      if (hit) show(e.shiftKey ? gathered(it.before, hit.el) : wholeOf(api, hit.el))
     }
 
     const down = (e: PointerEvent) => {
       if (ours) return
       twice = false
+      pressed = null
       if (e.pointerType === 'pen') {
         pens.add(e.pointerId)
         penAt = e.timeStamp
@@ -192,7 +292,7 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
       if (hand.held !== null && tool() !== 'selection') hand.held = null // another tool was picked on the bar
       if (e.pointerType === 'pen') return penDown(e)
       even(e)
-      if (e.pointerType !== 'touch') return
+      if (e.pointerType !== 'touch') return note(e, false)
       pinch.stop()
       const at = { x: e.clientX, y: e.clientY }
       if (!fingers.size) {
@@ -214,7 +314,6 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
         two()
         return swallow(e)
       }
-      const s = api.getAppState()
       // on a phone there is no Pencil: the finger draws
       const picks = tool() === 'selection' || (DEVICE !== 'iPhone' && (tool() === 'freedraw' || tool() === 'eraser'))
       lead = {
@@ -226,16 +325,15 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
         held: ['line', 'arrow', 'text', 'eraser'].includes(tool()) && !picks,
         hit: null,
         shift: { x: 0, y: 0 },
-        before: {
-          selectedElementIds: s.selectedElementIds,
-          selectedGroupIds: s.selectedGroupIds,
-          editingGroupId: s.editingGroupId,
-        },
+        before: picked(),
+        gathers: DEVICE === 'iPad' && inHand(tool()) === 'selection' && !twice,
+        alone: null,
+        timer: 0,
       }
       if (lead.held) return swallow(e)
       if (!picks) return
       borrow()
-      if (!s.editingTextElement) aim(e, lead)
+      if (!api.getAppState().editingTextElement) aim(e, lead)
     }
 
     const two = () => {
@@ -273,6 +371,7 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
       // a tap that trembles moves nothing
       if ((lead.picks || lead.held) && !lead.dragged && far < DRAG_PX) return swallow(e)
       land()
+      lead.alone?.()
       lead.dragged = true
       nudge(e, lead.shift)
     }
@@ -280,6 +379,11 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
     const up = (e: PointerEvent) => {
       if (ours) return
       even(e)
+      const click = pressed?.id === e.pointerId ? pressed : null
+      if (click) {
+        pressed = null
+        if (Math.hypot(e.clientX - click.at.x, e.clientY - click.at.y) < DRAG_PX) setTimeout(() => settle(e, click))
+      }
       if (pens.delete(e.pointerId)) penAt = e.timeStamp
       if (palms.delete(e.pointerId)) return swallow(e)
       const f = fingers.get(e.pointerId)
@@ -304,24 +408,34 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
       const it = lead
       if (it?.id !== e.pointerId) return
       lead = null
+      clearTimeout(it.timer)
       if (!it.dragged && !twice) tapped = { t: it.began, ...f.from }
       nudge(e, it.shift)
       // Excalidraw keeps one move a frame, the first: without this a thing stops short of the finger
       if (it.dragged) tell('pointermove', it.id, { x: e.clientX, y: e.clientY })
       if (!it.picks || it.dragged) return
-      // After Excalidraw's own pointerup, which picks by its own rule.
+      const menu = api.getAppState().contextMenu && picked()
+      // After Excalidraw's own pointerup, which picks by its own rule. An open menu acts on what it opened with.
       setTimeout(() => {
-        const s = api.getAppState()
-        if (s.editingTextElement || s.contextMenu || lead) return
-        show(it.hit ? wholeOf(api, it.hit.el) : { selectedElementIds: {}, selectedGroupIds: {}, editingGroupId: null })
+        if (api.getAppState().editingTextElement || lead) return
+        if (menu) show(menu)
+        else if (!it.hit) show(NOTHING)
+        else show(it.gathers ? gathered(it.before, it.hit.el) : wholeOf(api, it.hit.el))
       })
     }
 
     // The system took the touch: a palm, or its own swipe
     const cancel = (e: PointerEvent) => {
-      pens.delete(e.pointerId)
+      // Excalidraw is not told: a shape or an arrow half drawn would hang, and the next one would not start
+      if (pens.delete(e.pointerId) && ![null, 'freedraw'].includes(api.getAppState().newElement?.type ?? null))
+        tell('pointerup', e.pointerId, { x: e.clientX, y: e.clientY })
+      pressed = null
       if (palms.delete(e.pointerId)) return swallow(e)
-      if (lead?.id === e.pointerId) release(true)
+      if (lead?.id === e.pointerId) {
+        const menu = !lead.dragged && api.getAppState().contextMenu && picked()
+        release(true)
+        if (menu) show(menu) // Safari may end a long press this way
+      }
       if (!fingers.delete(e.pointerId)) return
       moved = true // no tap, whatever the others do
       if (fingers.size > 1) return two()
@@ -367,5 +481,5 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
       for (const [type, f] of on) window.removeEventListener(type, f as EventListener, opts)
     }
   }, [api])
-  return null
+  return <Tie api={api} />
 }

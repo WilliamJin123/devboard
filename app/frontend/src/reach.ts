@@ -26,7 +26,7 @@ const within = (b: Bounds, p: Point, pad: number) =>
   p.x >= b.x1 - pad && p.x <= b.x2 + pad && p.y >= b.y1 - pad && p.y <= b.y2 + pad
 
 // The point as the element sees it, before the element was turned (`by` -1), or back (1).
-function turned(el: El, p: Point, by: 1 | -1): Point {
+export function turned(el: El, p: Point, by: 1 | -1): Point {
   if (!el.angle) return p
   const b = bounds(el)
   const [cx, cy] = [(b.x1 + b.x2) / 2, (b.y1 + b.y2) / 2]
@@ -36,7 +36,7 @@ function turned(el: El, p: Point, by: 1 | -1): Point {
 }
 
 const SOLID = ['image', 'embeddable', 'iframe'] // whatever their background says
-const clear = (el: El) => el.opacity === 0 || (el.backgroundColor === 'transparent' && !SOLID.includes(el.type))
+export const clear = (el: El) => el.opacity === 0 || (el.backgroundColor === 'transparent' && !SOLID.includes(el.type))
 const isPath = (el: El): el is Extract<El, { points: unknown }> => 'points' in el && el.points.length > 0
 const isFrame = (el: El) => el.type === 'frame' || el.type === 'magicframe'
 
@@ -79,7 +79,7 @@ const onBorder = (el: El, at: Point, reach: number) => {
 
 const labelOf = (e: El) => (e.type === 'text' ? e.containerId : null)
 /** Other things lie inside this shape: it is a backdrop as much as a thing. */
-function holds(all: readonly El[], el: El): boolean {
+export function holds(all: readonly El[], el: El): boolean {
   if (isPath(el) || el.type === 'text') return false
   const b = bounds(el)
   const own = new Set(el.groupIds)
@@ -92,10 +92,10 @@ function holds(all: readonly El[], el: El): boolean {
 
 export type Hit = { el: El; backdrop: boolean } // backdrop: a drag from here draws a box around what it holds
 
-/** The top thing a finger means at a point. What a clear shape holds comes before the shape. */
-export function hitAt(api: ExcalidrawImperativeAPI, p: Point): Hit | null {
+/** The top thing a finger means at a point. What a clear shape holds comes before the shape. px: how near counts. */
+export function hitAt(api: ExcalidrawImperativeAPI, p: Point, px = REACH_PX): Hit | null {
   const all = api.getSceneElements()
-  const reach = REACH_PX / api.getAppState().zoom.value
+  const reach = px / api.getAppState().zoom.value
   let behind: Hit | null = null
   for (let i = all.length - 1; i >= 0; i--) {
     const el = all[i]

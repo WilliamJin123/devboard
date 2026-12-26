@@ -42,7 +42,7 @@ Each fact is on one page only, except a promise, which is on the main diagram an
 
 - **A trigger is a clock (W).** Everything that starts by itself gets a `clock` with its time under it: `every 15 min`. A check inside a job that is due once a day gets a small clock in its row, and one line that says it is no job of its own.
 - **Open the main job (W).** Never one box with the name of the job. Show its steps in order, a row each: `PRE` and `AFTER`. `DO` goes to the zoom-in.
-- **A check that decides is a `gate` (W).** Between the posts: one line on the main diagram, all conditions with numbers at the zoom-in. Say what a "no" does, who calls it, and if there is another way.
+- **A check that decides is a `gate` (W).** Keep it a small icon that the arrows run through, never a big box: `gate()` in `board.py`. The conditions are plain text under its name: one line on the main diagram, all of them with numbers at the zoom-in. Say what a "no" does, who calls it, and if there is another way.
 - **An entity box with its fields stands beside the part that uses it (W),** on page 2. The main diagram lists only the names, so nobody has to search for them.
 - **Link the health check (W).** Show what it reads, how often, when it alerts and where the alert goes.
 - **Draw each way back, and where the bytes come from.** A file that returns from a store has an arrow from that store.

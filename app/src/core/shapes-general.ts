@@ -258,30 +258,14 @@ export const GENERAL = {
     ],
     'protect policy auth guard safe',
   ),
-  gate: {
-    group: 'Security',
-    is: 'a gate that lets something through only when every condition holds; its name goes on top, write the conditions between the posts',
-    also: 'condition precondition guard check barrier policy',
-    words: 'can_pass()',
-    w: 320,
-    h: 260,
-    room: [80, 130],
-    text: 'top',
-    parts: (w, h) => {
-      const [post, rail, low] = [16, h - 46, h - 12]
-      const bars = Math.max(4, Math.round((w - post * 2) / 34))
-      return [
-        ...[0, w - post].flatMap(x => [box(x, 12, post, h - 12, 3), dot(x + post / 2, 6, 6)]),
-        line([post, 38], [w - post, 38]),
-        line([post, rail], [w - post, rail]),
-        line([post, low], [w - post, low]),
-        ...Array.from({ length: bars - 1 }, (_, i): Part => {
-          const x = post + ((w - post * 2) * (i + 1)) / bars
-          return line([x, rail - 8], [x, h - 4])
-        }),
-      ]
-    },
-  },
+  gate: picture(
+    'Security',
+    'can_pass()',
+    'a check that lets something through only when every condition holds; write the conditions under its name',
+    [84, 60],
+    (w, h) => [box(0, 0, 9, h, 3), box(w - 9, 0, 9, h, 3), line([9, h * 0.25], [w - 9, h * 0.25]), line([9, h * 0.75], [w - 9, h * 0.75]), line([9, h * 0.75], [w - 9, h * 0.25])],
+    'condition precondition guard check barrier policy',
+  ),
   auth: marked('shield', 'Security', 'Auth service', 'a service that signs people in', 'login oauth identity sso cognito'),
   payment: marked('card', 'Compute', 'Payment service', 'a service that takes money', 'stripe billing checkout card'),
   monitor: marked('chart', 'Compute', 'Monitoring', 'a service that watches the others', 'metrics logs observability grafana alarms'),

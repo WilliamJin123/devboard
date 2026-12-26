@@ -23,6 +23,8 @@ def line(x, y, w): E.append(dict(id=f'l{len(E)}', type='line', x=x, y=y, points=
 def dot(n, x, y): shape(f'n{n}-{len(E)}', 'badge', x, y, str(n))  # the number of a pattern, beside the place that uses it
 def clock(x, y, t=''): shape(f'k{len(E)}', 'clock', x, y, '', width=44, height=56); t and text(x + 58, y + 11, t); return E[-2 if t else -1]['id']
 def entity(id, x, y, name, *fields, width=300): shape(id, 'entity', x + 8, y + 8, '\n'.join((name, *fields)), width=width - 16)
+def gate(id, cx, cy, name, conditions, size=20):  # a small gate with its middle at cx, cy, so arrows run through it. The conditions are plain text under its name
+    shape(id, 'gate', cx - 42, cy - 44, name); w = max(map(len, conditions.split('\n'))) * size * WIDE; text(round(cx - w / 2), cy + 58, conditions, size)
 def head(y, t, sub=''): text(0, y, t, 32); sub and text(0, y + 48, sub)
 def table(x, y, cols, rows, top, step=34):  # cols: widths. returns the y below it
     for i, t in enumerate(top): text(x + sum(cols[:i]), y, t, 16)

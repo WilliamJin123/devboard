@@ -21,6 +21,9 @@ jobs:
       - run: npm test
       - run: npx playwright install --with-deps chromium
       - run: npm run test:canvas
-      - run: npm run test:door
+      # this and the offline check run after a failure too: one must not hide another
+      - if: ${{ !cancelled() }}
+        run: npm run test:door
       # WebKit and the handwriting reader are left to the Mac
-      - run: node scripts/check-offline.mjs chromium
+      - if: ${{ !cancelled() }}
+        run: node scripts/check-offline.mjs chromium

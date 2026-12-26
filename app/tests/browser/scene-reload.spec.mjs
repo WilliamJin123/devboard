@@ -467,9 +467,16 @@ test('failed remote restore preserves visible scene and cancels a pending autosa
 })
 
 // Holds each scene load, with the answer the server gave when it was asked.
+/** Loads of the open page wait; the sync may fetch the pages other tests left. */
 async function holdLoads(page) {
   const pending = []
-  await page.route('**/api/projects/scene', async route => pending.push({ route, response: await route.fetch() }))
+  let open // it is asked for first
+  await page.route('**/api/projects/scene', async route => {
+    const asked = route.request().postDataJSON().page
+    open ??= asked
+    if (asked !== open) return route.continue()
+    pending.push({ route, response: await route.fetch() })
+  })
   return pending
 }
 

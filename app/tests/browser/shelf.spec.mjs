@@ -257,6 +257,7 @@ test('a chapter picked with a page in it goes whole, and Undo puts both back', a
   await expect.poll(kids(request, one, 'page')).toBe('One 1')
   // picked in any order and dragged, they land as they are read, and are picked no more
   await pick('Two 1', 'One 1', 'B')
+  await lib.locator('.lib-main').evaluate(m => m.scrollTo(0, 0)) // Playwright's click on the sticky bar scrolled it
   await drag(page, row('B'), row('A'), 0.4)
   await expect.poll(async () => (await kids(request, book, 'page')()).split(', ').sort().join()).toBe('A,B,One 1,Two 1')
   expect((await kids(request, book, 'page')()).replace(/A, |, A/, '')).toBe('B, One 1, Two 1')

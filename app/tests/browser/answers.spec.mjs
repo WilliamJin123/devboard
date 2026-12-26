@@ -13,9 +13,9 @@ for (const tool of ['Select', 'Eraser'])
     await button(page, 'Style').click()
     await expect(button(page, 'Pen')).toHaveAttribute('aria-pressed', 'true')
     await page.waitForTimeout(300) // it closed again at once
-    await expect(page.getByLabel('Stroke width')).toBeVisible()
+    await expect(page.getByRole('slider', { name: 'Stroke width' })).toBeVisible()
     await button(page, 'Hand').click()
-    await expect(page.getByLabel('Stroke width')).toBeHidden()
+    await expect(page.getByRole('slider', { name: 'Stroke width' })).toBeHidden()
   })
 
 test('two quick taps send a note once', async ({ page, request }) => {

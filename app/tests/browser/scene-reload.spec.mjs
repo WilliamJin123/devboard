@@ -40,8 +40,8 @@ const onDevice = page =>
         db.onerror = () => reject(db.error)
         db.onsuccess = () => {
           const kv = db.result.transaction('kv').objectStore('kv')
-          const copies = kv.getAll(IDBKeyRange.bound('page:', 'page:\uffff'))
-          copies.onsuccess = () => resolve((copies.result[0]?.elements ?? []).filter(e => !e.isDeleted))
+          const copy = kv.get(`page:${localStorage.getItem('devboard-page')}`) // other tests leave pages too
+          copy.onsuccess = () => resolve((copy.result?.elements ?? []).filter(e => !e.isDeleted))
         }
       }),
   )

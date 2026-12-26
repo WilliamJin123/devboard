@@ -46,7 +46,7 @@ export interface ExcalidrawNodeModule {
   }) => ServerElement[]
   FONT_FAMILY: Record<string, number>
   // The canvas tab's own scene preparation (frontend/src/utils/scene.ts)
-  prepareServerScene: (elements: readonly ServerElement[]) => ServerElement[]
+  prepareServerScene: (elements: readonly ServerElement[], opts?: { refreshDimensions?: boolean }) => ServerElement[]
   cleanElementForExcalidraw: (element: ServerElement) => ServerElement
 }
 

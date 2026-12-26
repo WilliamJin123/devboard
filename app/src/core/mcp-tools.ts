@@ -9,6 +9,9 @@ const SHAPE_PROPERTY = {
     'A drawn shape that says what a part is (bucket, database, queue, ...). Give it in place of `type`, with `text` for its label. Arrows bind to its id; update, move and delete it by its id. Sizes itself to the label.',
 }
 
+const ENDS_AT = (end: 'start' | 'end') =>
+  `The ${end} of an arrow: arrow, triangle, circle, diamond (each but arrow also as triangle_outline, ...), bar, or null for none. In a database diagram, how many rows: cardinality_one, cardinality_exactly_one, cardinality_zero_or_one, cardinality_many, cardinality_one_or_many, cardinality_zero_or_many.`
+
 // Shared by export_to_image and get_canvas_screenshot. Rendering happens
 // headless inside the canvas server by default; no browser tab is needed.
 const IMAGE_RENDER_PROPERTIES = {
@@ -93,8 +96,8 @@ export const tools: Tool[] = [
           type: 'string',
           description: 'For arrows: ID of the element to bind the arrow end to. Arrow auto-routes to element edge.',
         },
-        endArrowhead: { type: 'string', description: 'Arrowhead style at end: arrow, bar, dot, triangle, or null' },
-        startArrowhead: { type: 'string', description: 'Arrowhead style at start: arrow, bar, dot, triangle, or null' },
+        endArrowhead: { type: ['string', 'null'], description: ENDS_AT('end') },
+        startArrowhead: { type: ['string', 'null'], description: ENDS_AT('start') },
       },
       required: ['x', 'y'],
     },
@@ -349,12 +352,12 @@ export const tools: Tool[] = [
               startElementId: { type: 'string', description: 'For arrows: ID of element to bind arrow start to' },
               endElementId: { type: 'string', description: 'For arrows: ID of element to bind arrow end to' },
               endArrowhead: {
-                type: 'string',
-                description: 'Arrowhead style at end: arrow, bar, dot, triangle, or null',
+                type: ['string', 'null'],
+                description: ENDS_AT('end'),
               },
               startArrowhead: {
-                type: 'string',
-                description: 'Arrowhead style at start: arrow, bar, dot, triangle, or null',
+                type: ['string', 'null'],
+                description: ENDS_AT('start'),
               },
             },
             required: ['x', 'y'],

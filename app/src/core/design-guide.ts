@@ -29,6 +29,7 @@ ${shapeList()}
 - Label an arrow with what goes over it, in one to four words: "PUT /photos", "new upload". Skip the label when it is obvious.
 - Solid is a call that waits for its answer. \`"strokeStyle": "dashed"\` is an event or background work.
 - \`"startArrowhead": "arrow"\` as well, for data that goes both ways.
+- Between tables, say how many: \`"startArrowhead": "cardinality_one", "endArrowhead": "cardinality_many"\`. The \`_exactly_one\`, \`_zero_or_one\`, \`_one_or_many\` and \`_zero_or_many\` ends say it to the letter.
 - To go round a shape, give middle points: \`"x": 0, "y": 0, "points": [[0,0],[600,-80],[0,0]]\`. The middle ones are places on the canvas; the ends snap to the shapes, and the arrow bends.
 
 ## Place things

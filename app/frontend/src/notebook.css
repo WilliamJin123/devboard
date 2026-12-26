@@ -412,7 +412,7 @@ body:has(.strip) .cover { align-items: start; padding-top: calc(env(safe-area-in
 @media (max-width: 1103px) {
   .bar { grid-template-columns: minmax(0, 1fr) auto; }
   .tools { grid-row: 2; grid-column: 1 / -1; justify-self: center; }
-  .excalidraw .selected-shape-actions > .App-menu__left { top: calc(max(12px, env(safe-area-inset-top)) + 114px); }
+  .excalidraw .selected-shape-actions > .App-menu__left, .excalidraw .App-mobile-menu { top: calc(max(12px, env(safe-area-inset-top)) + 114px); max-height: calc(100dvh - 138px - env(safe-area-inset-top)); }
   .icon-panel { top: calc(max(12px, env(safe-area-inset-top)) + 114px); }
   .turn-look img.whole { top: 140px; height: calc(100% - 220px); }
   .lib, .past { grid-template-columns: 244px minmax(0, 1fr); }
@@ -437,7 +437,9 @@ body:has(.strip) .cover { align-items: start; padding-top: calc(env(safe-area-in
   .icon-panel { top: auto; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); width: auto; max-width: none; height: 56dvh; animation-name: from-below; }
   .tools { transition: opacity .16s, translate .2s var(--out); }
   .app:has(.icon-panel) .tools { opacity: 0; translate: 0 16px; pointer-events: none; }
-  .excalidraw .App-mobile-menu { top: auto; bottom: calc(112px + env(safe-area-inset-bottom)); left: 50%; translate: -50% 0; transform-origin: 50% 100%; }
+  .pager { transition: opacity .16s; }
+  .app:has(.App-mobile-menu) .pager { opacity: 0; pointer-events: none; }
+  .excalidraw .App-mobile-menu { top: auto; bottom: calc(112px + env(safe-area-inset-bottom)); left: 50%; translate: -50% 0; transform-origin: 50% 100%; width: min(304px, calc(100vw - 24px)); max-height: calc(100dvh - 200px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
   .lib { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .lib-side { flex-direction: row; gap: 2px; overflow-x: auto; padding: 8px; scrollbar-width: none; }
   .lib > .lib-side > .lib-row { flex: none; width: 44px; justify-content: center; padding: 0; } .lib > .lib-side > .lib-row span { display: none; } /* Starred, Deleted */

@@ -1,12 +1,14 @@
 // Local patch: a bar over the selection. Words get their font and size; everything gets a copy and the bin, each one
 // undo step. Hidden while a shape is drawn, moved, resized or rotated. While words are typed only the font and size stay.
+import { Popover } from '@base-ui/react/popover'
 import { CaptureUpdateAction, getCommonBounds, newElementWith } from '@excalidraw/excalidraw'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { useEffect, useState } from 'react'
 import { CopyPlus, Minus, Plus, Trash } from './icons'
 import { FONTS, nextSize, setLetters, wordsPicked } from './letters'
 import { copyPicked, withPicked } from './place'
-import { ONE_ROW, PHONE } from './tune'
+import { Typed } from './Slide'
+import { ONE_ROW, PHONE, TEXT_MAX, TEXT_MIN, TEXT_STYLES } from './tune'
 import { fontName } from './utils/fonts'
 import { type Box, toScreen } from './view'
 
@@ -59,7 +61,7 @@ function placeOf({ box, low, ends, typing, words }: Bar) {
   const w = window.innerWidth
   const rows = words && !typing && w < NARROW
   const height = rows ? TWO_ROWS : ROW
-  const half = Math.min(w / 2 - 8, typing || rows ? 144 : words ? 198 : 50)
+  const half = Math.min(w / 2 - 8, typing || rows ? 148 : words ? 198 : 50)
   const left = Math.min(w - 8 - half, Math.max(8 + half, box.x + box.w / 2))
   const roof = w >= ONE_ROW || w <= PHONE ? 76 : 132
   const near = typing ? GAP : ends ? LINE_GAP : null
@@ -72,6 +74,7 @@ function placeOf({ box, low, ends, typing, words }: Bar) {
 
 export function SelectionBar({ api, flush }: { api: ExcalidrawImperativeAPI | null; flush: () => Promise<void> }) {
   const [bar, setBar] = useState<Bar | null>(null)
+  const [sizing, setSizing] = useState(false)
 
   useEffect(() => {
     if (!api) return
@@ -128,7 +131,7 @@ export function SelectionBar({ api, flush }: { api: ExcalidrawImperativeAPI | nu
       style={placeOf(bar)}
       onPointerDown={e => e.stopPropagation()}
       // the words being typed keep the keyboard
-      onMouseDown={e => e.preventDefault()}
+      onMouseDown={e => e.target instanceof HTMLInputElement || e.preventDefault()}
     >
       {bar.words && (
         <>
@@ -148,7 +151,53 @@ export function SelectionBar({ api, flush }: { api: ExcalidrawImperativeAPI | nu
           ))}
           <hr />
           {step(-1)}
-          <span className="size">{size ?? '–'}</span>
+          <Popover.Root open={sizing} onOpenChange={setSizing}>
+            <Popover.Trigger
+              className={`bar-btn size${size === null ? ' differs' : ''}`}
+              aria-label={`Text size, ${size ?? 'mixed'}`}
+              title="Text size"
+            >
+              {size ?? 'Mixed'}
+            </Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Positioner className="over" side="top" sideOffset={10} collisionPadding={12}>
+                {/* the words being typed keep the keyboard */}
+                <Popover.Popup className="menu small text-menu" initialFocus={false} finalFocus={false}>
+                  {TEXT_STYLES.map(([name, at]) => (
+                    <button
+                      key={name}
+                      type="button"
+                      className="menu-row"
+                      aria-pressed={size === at}
+                      onClick={() => {
+                        setSizing(false)
+                        then(setLetters(api, { fontSize: at }))
+                      }}
+                    >
+                      <span className={`t-${name.toLowerCase()}`}>{name}</span>
+                      <small>{at}</small>
+                    </button>
+                  ))}
+                  {!bar.typing && (
+                    <div className="text-any">
+                      Size
+                      <Typed
+                        label="Text size"
+                        value={size}
+                        min={TEXT_MIN}
+                        max={TEXT_MAX}
+                        step={1}
+                        // on a touch screen the keyboard would come up over the page
+                        autoFocus={window.matchMedia('(pointer: fine)').matches}
+                        done={fontSize => then(setLetters(api, { fontSize }))}
+                        onDone={() => setSizing(false)}
+                      />
+                    </div>
+                  )}
+                </Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
           {step(1)}
           {!bar.typing && <hr className="break" />}
         </>

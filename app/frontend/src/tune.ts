@@ -24,4 +24,13 @@ export const GLIDE = 0.99 // what is left of a pan's speed after each ms once th
 export const WRITE_REST_MS = 900 // the pen rests this long: what it wrote turns into text
 export const INK_TO_SIZE = 1.15 // font size for letters this many times as tall as the ink's
 export const INK_FADE_MS = 240 // the ink leaves over the text
-export const SIZES = [12, 14, 16, 20, 24, 28, 36, 48, 64, 96, 128] as const // the steps of − and + on words
+export const SIZES = [12, 14, 16, 20, 24, 28, 36, 48, 64, 96, 128] as const // the sizes handwriting may turn into
+// Words. Body is what the text tool starts with; Small is the size of Claude's labels.
+export const TEXT_STYLES = [
+  ['Title', 64],
+  ['Heading', 48],
+  ['Subheading', 36],
+  ['Body', 28],
+  ['Small', 20],
+] as const
+export const [TEXT_MIN, TEXT_SLIDE, TEXT_MAX] = [8, 96, 300] // the least, the slider's end, the most one may type

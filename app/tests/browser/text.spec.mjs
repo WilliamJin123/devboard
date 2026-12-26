@@ -34,3 +34,83 @@ test('a finger tap with the text tool places a text box', async ({ page, request
   await page.touchscreen.tap(500, 400)
   await typedAndSaved(page, request, 'by finger')
 })
+
+// Sizes: the styles by name, a step of one, a typed value and the slider (SelectionBar.tsx, TextSize.tsx).
+
+const saved = async request => (await (await request.get('/api/elements')).json()).elements.filter(e => !e.isDeleted)
+const words = async request => {
+  const text = (await saved(request)).find(e => e.type === 'text')
+  return text && [text.text, text.fontSize]
+}
+const bar = page => page.getByRole('toolbar', { name: 'Selection' })
+const undo = page => page.getByRole('button', { name: 'Undo', exact: true }).last()
+
+async function written(page, request, said = 'Notes') {
+  await textTool(page, request)
+  await page.mouse.click(500, 500)
+  await page.keyboard.type(said)
+}
+
+test('a size by name, one up, and typed', async ({ page, request }) => {
+  await written(page, request)
+  await page.keyboard.press('Escape')
+  await bar(page).getByRole('button', { name: 'Text size' }).click()
+  await page.getByRole('button', { name: /^Heading/ }).click()
+  await expect.poll(() => words(request)).toEqual(['Notes', 48])
+  await bar(page).getByRole('button', { name: 'Bigger' }).click()
+  await expect.poll(() => words(request)).toEqual(['Notes', 49])
+  await bar(page).getByRole('button', { name: 'Text size' }).click()
+  await page.getByRole('textbox', { name: 'Text size, typed' }).fill('33')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => words(request)).toEqual(['Notes', 33])
+})
+
+test('a size picked while typing keeps the keyboard', async ({ page, request }) => {
+  await written(page, request, 'Big')
+  await bar(page).getByRole('button', { name: 'Text size' }).click()
+  await page.getByRole('button', { name: 'Title' }).click()
+  await page.keyboard.type(' news')
+  await page.keyboard.press('Escape')
+  await expect.poll(() => words(request)).toEqual(['Big news', 64])
+})
+
+test('a size typed in the panel while words are typed is their size', async ({ page, request }) => {
+  await written(page, request)
+  await page.getByRole('button', { name: 'Style', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Text size, typed' }).click()
+  await page.keyboard.type('41')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => words(request)).toEqual(['Notes', 41])
+})
+
+test('the size slider is one undo, and a box goes back with its words', async ({ page, request }) => {
+  await openBlank(page, request)
+  const box = { type: 'rectangle', x: 300, y: 300, width: 200, height: 80, label: { text: 'Orders table' } }
+  await request.post('/api/elements/sync', { data: { elements: [{ id: 'box', ...box }] } })
+  await page.reload()
+  await expect(page.locator('.save-state')).toHaveAttribute('aria-label', 'Saved')
+  await take(page, 'Select')
+  await page.mouse.click(301, 340)
+  await page.getByRole('button', { name: 'Style', exact: true }).click()
+  const slider = page.getByRole('slider', { name: 'Text size' })
+  const from = await slider.inputValue()
+  const at = await slider.boundingBox()
+  const y = at.y + at.height / 2
+  const height = async () => (await saved(request)).find(e => e.id === 'box').height
+  await page.mouse.move(at.x + 24, y)
+  await page.mouse.down()
+  await page.mouse.move(at.x + at.width - 4, y, { steps: 8 })
+  await page.mouse.up()
+  await expect.poll(height).toBeGreaterThan(150)
+  await undo(page).click()
+  await expect(slider).toHaveValue(from)
+  await expect.poll(height).toBe(80)
+  // up and down again in one go: the box is not left big
+  await page.mouse.move(at.x + 24, y)
+  await page.mouse.down()
+  await page.mouse.move(at.x + at.width - 4, y, { steps: 8 })
+  await page.mouse.move(at.x + 2, y, { steps: 8 })
+  await page.mouse.up()
+  await expect(slider).not.toHaveValue(from)
+  await expect.poll(height).toBe(80)
+})

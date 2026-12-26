@@ -31,9 +31,12 @@ function withDeterministicSeeds(element: ServerElement): ServerElement {
 // This is the tab's own preparation code (frontend/src/utils/scene.ts:
 // convertToExcalidrawElements + bound-text centering + restore), bundled in,
 // so headless renders match what the user sees.
-export async function prepareScene(elements: ServerElement[]): Promise<ServerElement[]> {
+export async function prepareScene(
+  elements: ServerElement[],
+  opts: { refreshDimensions?: boolean } = {},
+): Promise<ServerElement[]> {
   const mod = await loadExcalidrawNode()
-  return mod.prepareServerScene(elements.map(withDeterministicSeeds))
+  return mod.prepareServerScene(elements.map(withDeterministicSeeds), opts)
 }
 
 export async function serializeSceneForPng(

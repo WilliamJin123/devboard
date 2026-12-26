@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { crowFeet } from './scripts/crow-feet.mjs'
 
 // Local patch: whiteboard-marker pen. Excalidraw hard-codes its freehand options; make the line
 // steadier (less pressure thinning) and smoother (more smoothing and streamline).
@@ -18,6 +19,23 @@ const markerPen = () => ({
     return { code: out, map: null }
   },
 })
+
+const crowFeetEnds = () => {
+  let done = false
+  return {
+    name: 'crow-feet',
+    apply: 'build',
+    transform(code, id) {
+      const out = id.includes('@excalidraw/excalidraw') ? crowFeet(code) : null
+      if (out === null) return null
+      done = true
+      return { code: out, map: null }
+    },
+    buildEnd(error) {
+      if (!error && !done) throw new Error('crow-feet: arrow end code not found')
+    },
+  }
+}
 
 // Local patch: the canvas is clear, so the paper (frontend/src/Paper.tsx) shows through. A picture of a page
 // still gets white behind it.
@@ -148,7 +166,16 @@ const MAC = process.env.DEVBOARD_SERVER ?? 'http://127.0.0.1:3000'
 
 export default defineConfig({
   root: 'frontend',
-  plugins: [react(), markerPen(), whiteExport(), ownFonts(), launchScreens(), findLate(), offlineShell()],
+  plugins: [
+    react(),
+    markerPen(),
+    crowFeetEnds(),
+    whiteExport(),
+    ownFonts(),
+    launchScreens(),
+    findLate(),
+    offlineShell(),
+  ],
   build: {
     outDir: '../dist/frontend',
     emptyOutDir: true,

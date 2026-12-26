@@ -83,8 +83,8 @@ const ElementSchema = z.object({
   elbowed: z.boolean().optional(),
   startElementId: z.string().optional(),
   endElementId: z.string().optional(),
-  endArrowhead: z.string().optional(),
-  startArrowhead: z.string().optional(),
+  endArrowhead: z.string().nullable().optional(),
+  startArrowhead: z.string().nullable().optional(),
 })
 
 const NewElementSchema = ElementSchema.refine(el => el.type || el.shape, 'Give a `type` or a `shape`')

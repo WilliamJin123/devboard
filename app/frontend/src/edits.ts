@@ -21,19 +21,21 @@ export const edited = <T extends ExcalidrawElement>(e: T, patch: Partial<T>): T 
 export function restyle(
   api: ExcalidrawImperativeAPI,
   appState: Partial<AppState>,
-  patch: Partial<ExcalidrawElement> | null,
+  patch: Partial<ExcalidrawElement> | ((e: ExcalidrawElement) => Partial<ExcalidrawElement>) | null,
   capture: 'EVENTUALLY' | 'IMMEDIATELY' = 'IMMEDIATELY',
+  only: (e: ExcalidrawElement) => boolean = () => true,
 ) {
   const picked = api.getAppState().selectedElementIds
   const hit = (e: ExcalidrawElement) =>
-    !e.isDeleted && (picked[e.id] || ('containerId' in e && e.containerId !== null && picked[e.containerId]))
+    !e.isDeleted && only(e) && (picked[e.id] || ('containerId' in e && e.containerId !== null && picked[e.containerId]))
+  const of = (e: ExcalidrawElement) => (typeof patch === 'function' ? patch(e) : (patch ?? {}))
   api.updateScene({
     appState: appState as AppState,
     ...(patch && {
       elements: api
         .getSceneElementsIncludingDeleted()
         .map(e =>
-          !hit(e) ? e : capture === 'IMMEDIATELY' ? edited(e, patch) : ({ ...e, ...patch } as ExcalidrawElement),
+          !hit(e) ? e : capture === 'IMMEDIATELY' ? edited(e, of(e)) : ({ ...e, ...of(e) } as ExcalidrawElement),
         ),
     }),
     captureUpdate: CaptureUpdateAction[capture],

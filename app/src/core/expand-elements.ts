@@ -197,7 +197,8 @@ export function expandElementsForExport(sourceElements: ServerElement[], options
         base.endBinding = null
       }
       base.startArrowhead = rest.startArrowhead ?? null
-      base.endArrowhead = rest.endArrowhead ?? (el.type === 'arrow' ? 'arrow' : null)
+      // null is an answer, no arrowhead; only an end nobody gave gets the default
+      base.endArrowhead = rest.endArrowhead === undefined && el.type === 'arrow' ? 'arrow' : (rest.endArrowhead ?? null)
       base.elbowed = rest.elbowed ?? false
     }
 

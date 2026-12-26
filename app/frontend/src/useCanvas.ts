@@ -2,8 +2,10 @@
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { useEffect, useState } from 'react'
 import { INK } from '../../src/core/shape-elements'
+import { headsNow } from './ends'
 import { inHand } from './hand'
 import { isMarker, type Pen, penNow } from './ink'
+import { wordsPicked } from './letters'
 import { PEN_COLORS } from './tune'
 
 const now = (api: ExcalidrawImperativeAPI) => {
@@ -15,6 +17,8 @@ const now = (api: ExcalidrawImperativeAPI) => {
   // Claude draws in a black of its own; on the bar that is black
   const inkOf = (e: { strokeColor: string }) =>
     e.strokeColor.toLowerCase() === INK.toLowerCase() ? PEN_COLORS[0] : e.strokeColor
+  const said = wordsPicked(api)
+  const size = Math.round(said[0]?.fontSize ?? s.currentItemFontSize)
   return {
     tool: inHand(s.activeTool.type),
     picked: el ? ids.length : 0,
@@ -23,6 +27,9 @@ const now = (api: ExcalidrawImperativeAPI) => {
     color: el ? inkOf(el) : s.currentItemStrokeColor,
     width: el ? el.strokeWidth : s.currentItemStrokeWidth,
     opacity: el ? el.opacity : s.currentItemOpacity,
+    // null: the picked words differ
+    size: said.every(w => Math.round(w.fontSize) === size) ? size : null,
+    ...headsNow(s, picked),
     zoom: Math.round(s.zoom.value * 100),
   }
 }

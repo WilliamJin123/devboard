@@ -258,6 +258,52 @@ async function checkMcpTypedFilters(callTool) {
   }
 }
 
+async function checkMcpPlainEnds(callTool, buildSceneFile) {
+  await request('/api/elements/clear', { method: 'DELETE' })
+  const line = {
+    type: 'arrow',
+    x: 0,
+    y: 0,
+    points: [
+      [0, 0],
+      [100, 0],
+    ],
+  }
+  const feet = { startArrowhead: 'cardinality_one', endArrowhead: 'cardinality_many' }
+  const ends = async () => {
+    const { body } = await request('/api/elements')
+    return Object.fromEntries(body.elements.map(e => [e.id, [e.startArrowhead, e.endArrowhead]]))
+  }
+  const calls = [
+    ['create_element', { ...line, id: 'plain', startArrowhead: null, endArrowhead: null }],
+    [
+      'batch_create_elements',
+      {
+        elements: [
+          { ...line, id: 'feet', ...feet },
+          { ...line, id: 'cleared', ...feet },
+        ],
+      },
+    ],
+    ['update_element', { id: 'cleared', startArrowhead: null, endArrowhead: null }],
+  ]
+  for (const [tool, args] of calls) {
+    const result = await callTool(tool, args)
+    assert(!result.isError, `${tool} refused the ends: ${JSON.stringify(result.content)}`)
+  }
+  const kept = await ends()
+  const expected = { plain: [null, null], feet: ['cardinality_one', 'cardinality_many'], cleared: [null, null] }
+  for (const [id, pair] of Object.entries(expected))
+    assert(JSON.stringify(kept[id]) === JSON.stringify(pair), `${id} has the ends ${JSON.stringify(kept[id])}`)
+
+  const { scene } = await buildSceneFile()
+  for (const e of scene.elements)
+    assert(
+      JSON.stringify([e.startArrowhead, e.endArrowhead]) === JSON.stringify(expected[e.id]),
+      `the saved file gives ${e.id} the ends ${JSON.stringify([e.startArrowhead, e.endArrowhead])}`,
+    )
+}
+
 const child = spawn(process.execPath, [serverPath], {
   cwd: repoRoot,
   env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', LOG_LEVEL: 'error' },
@@ -273,11 +319,15 @@ child.stderr.on('data', chunk => {
 
 try {
   await waitForHealth(child, () => output.trim())
-  const { importScene } = await import('../dist/core/scene-io.js')
+  const { buildSceneFile, importScene } = await import('../dist/core/scene-io.js')
   const { callExcalidrawTool } = await import('../dist/core/mcp-dispatch.js')
 
   const checks = [
     ['MCP queries preserve filter value types', () => checkMcpTypedFilters(callExcalidrawTool)],
+    [
+      'an arrow keeps the ends an agent gives it, none too',
+      () => checkMcpPlainEnds(callExcalidrawTool, buildSceneFile),
+    ],
     ['replace imports are atomic', () => checkReplaceImportIsAtomic(importScene)],
     ['sync input is validated before use', checkSyncValidatesBeforeUse],
     ['saved snapshots are immutable', checkSnapshotsAreImmutable],

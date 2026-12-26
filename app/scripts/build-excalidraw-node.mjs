@@ -7,17 +7,33 @@
 // src/core/render/excalidraw-node/dom.ts imports after installing jsdom
 // globals. Runs as part of `npm run build:server`.
 
+import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
+import { crowFeet } from './crow-feet.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const mermaidStub = path.join(root, 'scripts/mermaid-stub.mjs')
+
+let patched = false
+const crowFeetEnds = {
+  name: 'crow-feet',
+  setup(b) {
+    b.onLoad({ filter: /@excalidraw[\\/]excalidraw[\\/]dist[\\/].*\.js$/ }, async ({ path: file }) => {
+      const out = crowFeet(await readFile(file, 'utf8'))
+      if (out === null) return null
+      patched = true
+      return { contents: out, loader: 'js' }
+    })
+  },
+}
 
 await build({
   entryPoints: [path.join(root, 'scripts/excalidraw-node-entry.mjs')],
   outfile: path.join(root, 'dist/render/excalidraw-node.mjs'),
   bundle: true,
+  plugins: [crowFeetEnds],
   minify: true,
   platform: 'node',
   format: 'esm',
@@ -34,4 +50,5 @@ await build({
   logLevel: 'warning',
 })
 
+if (!patched) throw new Error('crow-feet: arrow end code not found')
 process.stderr.write('Built dist/render/excalidraw-node.mjs\n')

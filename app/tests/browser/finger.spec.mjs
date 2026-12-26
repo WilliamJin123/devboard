@@ -148,6 +148,11 @@ test('two fingers zoom and keep the selection; two taps undo, three redo', async
   expect(await at(request, 'a')()).toEqual([400, 350])
 })
 
+const heading = async page => {
+  await bar(page).getByRole('button', { name: 'Text size' }).tap()
+  await page.getByRole('button', { name: 'Heading 48' }).tap()
+}
+
 test('a double tap on empty paper types; the bar sets the font while the words stay open', async ({
   page,
   request,
@@ -166,7 +171,7 @@ test('a double tap on empty paper types; the bar sets the font while the words s
   const text = async () => (await live(request)).find(e => e.type === 'text')
   await expect.poll(async () => (await text())?.originalText).toBe('hello there you')
   expect((await text()).fontFamily).toBe(6)
-  expect((await text()).fontSize).toBe(36) // one step up from 28, the size new words start with
+  expect((await text()).fontSize).toBe(29) // one more than 28, the size new words start with
 })
 
 test('font and size of a picked text, each one undo; the words are measured again', async ({ page, request }) => {
@@ -188,10 +193,10 @@ test('font and size of a picked text, each one undo; the words are measured agai
   const code = await one(request, 't')
   expect(code.width).not.toBe(was.width)
   await bar(page).getByRole('button', { name: 'Bigger' }).tap()
-  await expect.poll(async () => (await one(request, 't')).fontSize).toBe(24)
+  await expect.poll(async () => (await one(request, 't')).fontSize).toBe(21)
   const big = await one(request, 't')
-  expect(big.width / code.width).toBeCloseTo(1.2, 1)
-  expect(big.height / code.height).toBeCloseTo(1.2, 1)
+  expect(big.width / code.width).toBeCloseTo(21 / 20, 2)
+  expect(big.height / code.height).toBeCloseTo(21 / 20, 2)
   await tap(page, [700, 600], [780, 600])
   await expect.poll(async () => (await one(request, 't')).fontSize).toBe(20)
   expect((await one(request, 't')).width).toBe(code.width)
@@ -203,7 +208,7 @@ test('font and size of a picked text, each one undo; the words are measured agai
 test('bigger words in a box stay in the middle and the box grows down', async ({ page, request }) => {
   await open(page, request, [{ ...box('b', 400, 300, 160, 60), label: { text: 'orders and payments' } }])
   await tap(page, [480, 330])
-  for (let i = 0; i < 4; i++) await bar(page).getByRole('button', { name: 'Bigger' }).tap()
+  await heading(page)
   const label = async () => (await live(request)).find(e => e.containerId === 'b')
   await expect.poll(async () => (await label()).fontSize).toBe(48)
   const [b, t] = [await one(request, 'b'), await label()]
@@ -369,7 +374,7 @@ test('a box that grows for bigger words takes its arrows along', async ({ page, 
     arrow,
   ])
   await tap(page, [430, 312])
-  for (let i = 0; i < 4; i++) await bar(page).getByRole('button', { name: 'Bigger' }).tap()
+  await heading(page)
   await expect.poll(async () => (await one(request, 'b')).height).toBeGreaterThan(100)
   const [b, r] = [await one(request, 'b'), await one(request, 'r')]
   expect(Math.abs(r.y - b.y - b.height)).toBeLessThan(12)

@@ -112,9 +112,15 @@ Each part follows a named product. When a question comes up, look there first.
 | Toolbar | Apple Freeform, Goodnotes | One floating row; at the thumb on a phone |
 | History | Google Docs, Figma | Days, a line per version, who edited, the page as it was |
 | Shapes | Hello Interview's diagrams | Real shapes for a queue, a cache, a database; thin lines, no coloured boxes |
+| Text size | Google Docs, Notion | Styles by name, one tap each; a slider and a typed value for the rest |
+| Arrow ends | Figma, Lucidchart | Both ends as pictures; six pairs in one tap; the crow's feet of a database diagram |
 
 - **Cover flight**: the cover moves from its tile to the title, and back. Only the cover is lifted off the page, so a tap lands at any moment.
 - **Shapes**: 17 drawn shapes in `core/shapes.ts`. An agent names one (`queue`, `cache`, ...), the iPad has them in the Icons panel under "Diagram shapes". One shape is one group: its lines follow when it is resized.
+- **Text size**: Title 64, Heading 48, Subheading 36, Body 28, Small 20 (`TEXT_STYLES`), in the style panel and behind the size on the bar over the words. A style sets the size only; nothing remembers which style was picked. Moving the slider is one Undo step.
+- **Arrow ends**: 15 ends for each side, a swap, six pairs. Excalidraw 0.18.1 draws three of the six crow's feet; `scripts/crow-feet.mjs` patches in the rest for the canvas and the Mac's pictures, under the names of its next version. Delete it at that upgrade.
+- **Things that differ** say "Mixed", and no choice is marked.
+- **Keys after a click**: a mouse click on a tool or in the panel gives the keyboard back to the page (`keys.ts`), so ⌘Z works at once.
 - **Pager**, bottom centre: the chapter, `3 / 12`, and a bar with one piece per chapter, filled up to this page (12-26). Pages before the first chapter show the notebook's name. No chapters: the count over one bar. Over 16 chapters (`PIECES`): three pieces, what is before, this chapter, what is after. Its width is the same on every page, so the arrows never move under the finger. Tap it: the strip of pages opens above it. On the last page `›` is `+`.
 - **Turn**: swipe along the pager, or from the left or right screen edge with one finger. One finger inside the page still pans. The page follows the finger; release commits by velocity.
 - **Strip**: thumbnails in order, drag to reorder, `+` at the end, a menu per page (rename, move, duplicate, delete with undo). It opens on pictures; a switch shows the contents.
@@ -155,10 +161,14 @@ Field ranking (ST-36). Page tile: picture, name, "changed by Claude" mark, time.
 | Several picked | Checks at the right of each name, the tiles stay; a bar with the count, Move and Delete. A page picked with its chapter goes with it | Select | done, moved or deleted: nothing stays picked | rises, leaves the same way |
 | Action refused by the Mac | Toast names it, the tree goes back | sync | synced | tile moves back |
 | Narrow (390) | Header icons only, Starred and Deleted too; the strip is full width | resize | wide | none: a resize |
+| Style panel, words picked | Five styles, a slider, the size | the style button | a style or a size set | the pick tints, 150 ms; the words follow the slider 1:1 |
+| Style panel, arrow picked | Six pairs, Start or End, 15 ends, line width | the style button | an end set | the pick tints; the ends turn round with the side at once: used often |
+| Picked things differ | "Mixed" | pick several | all the same after a pick | none: text in place |
+| Style panel on a phone | It scrolls; the pager is hidden. Sideways it sits under the toolbar and the bar over the words hides | open | closed | the pager fades |
 
 ## Values to tune
 
-`frontend/src/tune.ts`: turn spring (260 ms), edge zone (24 px), commit velocity (0.11 px/ms), paper step (32), paper ink (14 %), strip tile (132 px), hold to open (`HOLD_MS` in `shelf-drag.tsx`, 700 ms), name field stays (`LEAVES_MS` in `NewName.tsx`, 7 s), room above the keyboard (`GAP` in `aboveKeyboard.ts`, 72 px), history quiet time (3 min), session length (365 days).
+`frontend/src/tune.ts`: turn spring (260 ms), edge zone (24 px), commit velocity (0.11 px/ms), paper step (32), paper ink (14 %), strip tile (132 px), hold to open (`HOLD_MS` in `shelf-drag.tsx`, 700 ms), name field stays (`LEAVES_MS` in `NewName.tsx`, 7 s), room above the keyboard (`GAP` in `aboveKeyboard.ts`, 72 px), history quiet time (3 min), text styles and the sizes' ends (`TEXT_STYLES`, `TEXT_MIN`, `TEXT_SLIDE`, `TEXT_MAX`), session length (365 days).
 
 ## Failures run by hand
 

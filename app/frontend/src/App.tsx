@@ -2,12 +2,14 @@
 import { Excalidraw, useHandleLibrary } from '@excalidraw/excalidraw'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowEnds } from './ArrowEnds'
 import { Bar } from './Bar'
 import { type Board, BoardContext } from './board'
 import { Colors } from './Colors'
 import { Cover } from './Cover'
 import { useVisit } from './folds'
 import { inkState } from './ink'
+import { keysToCanvas } from './keys'
 import { Library } from './Library'
 import { openMedia, renderEmbeddable, validateEmbeddable } from './Media'
 import { NewName } from './NewName'
@@ -26,6 +28,7 @@ import { SignIn } from './SignIn'
 import { Snap } from './Snap'
 import { StrokeWidth } from './StrokeWidth'
 import { libraryAdapter } from './store'
+import { TextSize } from './TextSize'
 import { Toasts } from './Toasts'
 import { type Panel, Tools } from './Tools'
 import { Touch } from './Touch'
@@ -83,6 +86,8 @@ export default function App(): JSX.Element {
   }, [notice])
 
   // Takes the `#addLibrary=...` that libraries.excalidraw.com sends back, and loads and saves the library.
+  useEffect(keysToCanvas, [])
+
   // Local patch: also accept libraries served by this canvas (/lib/), next to the public repository.
   useHandleLibrary({
     excalidrawAPI: api,
@@ -120,6 +125,8 @@ export default function App(): JSX.Element {
             />
           )}
           {api && <StrokeWidth api={api} open={styling} close={closeStyle} />}
+          {api && <TextSize api={api} flush={scene.flush} />}
+          {api && <ArrowEnds api={api} />}
           {api && <Write api={api} flush={scene.flush} />}
           <Touch api={api} />
           <Snap api={api} />

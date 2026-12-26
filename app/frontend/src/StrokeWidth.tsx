@@ -4,6 +4,7 @@ import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { restyle } from './edits'
+import { Slide } from './Slide'
 import { useSlots } from './slots'
 import { MARKER_WIDTHS, WIDTHS } from './tune'
 import { useCanvas } from './useCanvas'
@@ -50,10 +51,8 @@ export function StrokeWidth({ api, open, close }: { api: ExcalidrawImperativeAPI
   }, [api, open, close])
 
   if (!slot || !c) return null
-  const apply = (w: number) => {
-    const value = Math.min(MAX, Math.max(MIN, Math.round(w * 100) / 100))
-    restyle(api, picked ? {} : { currentItemStrokeWidth: value }, { strokeWidth: value })
-  }
+  const apply = (value: number, capture: 'EVENTUALLY' | 'IMMEDIATELY' = 'IMMEDIATELY') =>
+    restyle(api, picked ? {} : { currentItemStrokeWidth: value }, { strokeWidth: value }, capture)
   const presets: readonly number[] = c.pen === 'marker' ? MARKER_WIDTHS : WIDTHS
   return createPortal(
     <div className="sw-row">
@@ -71,18 +70,15 @@ export function StrokeWidth({ api, open, close }: { api: ExcalidrawImperativeAPI
           </button>
         ))}
       </div>
-      <div className="sw-custom">
-        <input
-          type="range"
-          min={MIN}
-          max={MAX}
-          step={0.25}
-          value={c.width}
-          onChange={e => apply(Number(e.target.value))}
-          aria-label="Stroke width"
-        />
-        <span className="sw-val">{c.width}</span>
-      </div>
+      <Slide
+        label="Stroke width"
+        value={c.width}
+        min={MIN}
+        max={MAX}
+        step={0.25}
+        live={w => apply(w, 'EVENTUALLY')}
+        done={apply}
+      />
     </div>,
     slot,
   )

@@ -279,8 +279,10 @@ const preserveCallerGeometry = (
     if (!orig) return el
 
     // Shape labels are recentred afterwards; arrow labels keep their place.
+    // A text box sized by hand keeps its width too: the converter makes it as narrow as its longest line.
     if (el.type === 'text') {
-      return asElement({ ...el, x: orig.x, y: orig.y })
+      const wide = orig.autoResize === false && Number.isFinite(orig.width) ? { width: orig.width } : {}
+      return asElement({ ...el, x: orig.x, y: orig.y, ...wide })
     }
     if ((el.type === 'arrow' || el.type === 'line') && isPointList(orig.points)) {
       const xs = orig.points.map(p => p[0])
@@ -465,10 +467,10 @@ export const prepareServerScene = (
         const label = element as Partial<ExcalidrawElement> & {
           containerId?: string | null
           originalText?: string
+          autoResize?: boolean
         }
-        return label?.containerId && typeof label.originalText === 'string'
-          ? { ...element, text: label.originalText }
-          : element
+        const wraps = label.type === 'text' && (label.containerId || label.autoResize === false)
+        return wraps && typeof label.originalText === 'string' ? { ...element, text: label.originalText } : element
       })
     : ordered
 

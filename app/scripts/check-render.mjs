@@ -397,6 +397,41 @@ await check('scene prep: repeated passes keep text and arrow geometry', async ()
   assert.deepEqual(geometry(elements), first)
 })
 
+await check('scene prep: a text box sized by hand keeps its width', async () => {
+  const said = 'the quick brown fox jumps over the lazy dog and runs home again'
+  const box = { id: 'box', type: 'text', x: 10, y: 10, width: 300, height: 100, autoResize: false, fontSize: 20 }
+  let elements = [{ ...box, text: said, originalText: said }]
+  for (let i = 0; i < 3; i++) elements = await prepareScene(elements, { refreshDimensions: true })
+  assert.equal(elements[0].width, 300)
+  assert.ok(elements[0].text.includes('\n'), 'its words still wrap')
+  assert.equal(
+    elements[0].text.replaceAll('\n', ' '),
+    said,
+    'and break where they are wide, not where they broke before',
+  )
+})
+
+await check('svg: every crow foot is drawn, each its own way', async () => {
+  const kinds = ['one', 'exactly_one', 'zero_or_one', 'many', 'one_or_many', 'zero_or_many']
+  const drawn = await Promise.all(
+    kinds.map(async kind => {
+      const points = [
+        [0, 0],
+        [200, 0],
+      ]
+      const line = { id: 'a', type: 'arrow', x: 0, y: 0, width: 200, height: 0, points, seed: 1, roughness: 0 }
+      const { data } = await renderScene(
+        { elements: [{ ...line, startArrowhead: null, endArrowhead: `cardinality_${kind}` }], files: {} },
+        { format: 'svg' },
+      )
+      assert.ok(!data.includes('NaN'), kind)
+      return data.match(/<path/g).length
+    }),
+  )
+  // the line itself, then a path for each bar and each side of a foot, two for a ring (its paper and its rim)
+  assert.deepEqual(drawn, [2, 3, 4, 3, 4, 5])
+})
+
 // A server update merged onto the tab's element carries the label shorthand
 // and the bound text from the last conversion. Converting it again must
 // replace that label, not add another one beside it.

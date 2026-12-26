@@ -5,7 +5,7 @@ import type { ExcalidrawElement, ExcalidrawTextElement } from '@excalidraw/excal
 import type { AppState, ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { edited } from './edits'
 import { fitted, follow } from './ShapeLabel'
-import { SIZES } from './tune'
+import { SIZES, TEXT_MAX, TEXT_MIN } from './tune'
 import { fontsFor } from './utils/fonts'
 
 type El = ExcalidrawElement
@@ -23,9 +23,9 @@ export function wordsPicked(api: ExcalidrawImperativeAPI): ExcalidrawTextElement
   return all.filter((e): e is ExcalidrawTextElement => e.type === 'text' && chosen(e))
 }
 
-/** The next size up or down. */
+/** One up or down. */
 export const nextSize = (now: number, by: 1 | -1): number =>
-  (by > 0 ? SIZES.find(s => s > now + 0.5) : SIZES.findLast(s => s < now - 0.5)) ?? now
+  Math.min(TEXT_MAX, Math.max(TEXT_MIN, Math.round(now) + by))
 
 export const nearestSize = (size: number): number =>
   SIZES.reduce((a, b) => (Math.abs(b - size) < Math.abs(a - size) ? b : a), SIZES[0] as number)
@@ -40,7 +40,7 @@ const along = (align: string, from: number, space: number, size: number) =>
       ? from + space - size
       : from + (space - size) / 2
 
-type Change = { fontFamily: number } | { by: 1 | -1 } | { originalText: string }
+type Change = { fontFamily: number } | { fontSize: number } | { by: 1 | -1 } | { originalText: string }
 function lettered(text: ExcalidrawTextElement, change: Change, box: El | undefined): ExcalidrawTextElement {
   const next = 'by' in change ? { fontSize: nextSize(text.fontSize, change.by) } : change
   // no line height and no height: restore then takes the font's own
@@ -82,13 +82,31 @@ export function reworded(all: readonly El[], text: ExcalidrawTextElement, origin
   return box ? settled(all, now, box) : [now]
 }
 
-export async function setLetters(api: ExcalidrawImperativeAPI, change: Change): Promise<void> {
+/** The scene as it was when a slider began to move, and what the slider has changed since. */
+export type Slide = { from: Map<string, El>; touched: Set<string> }
+export const slideFrom = (api: ExcalidrawImperativeAPI): Slide => ({
+  from: new Map(api.getSceneElements().map(e => [e.id, e])),
+  touched: new Set(),
+})
+
+/** `slide`: every step counts from where the slider began, so a shape that grew for big words goes back with them.
+    `live`: the slider still moves; nothing is an edit yet (edits.ts says why the version stays). */
+export async function setLetters(
+  api: ExcalidrawImperativeAPI,
+  change: Change,
+  { slide, live }: { slide?: Slide; live?: boolean } = {},
+): Promise<void> {
   if ('fontFamily' in change) await fontsFor([{ type: 'text', ...change } as { type: string }])
-  const texts = wordsPicked(api)
+  const back = (e: El) => (slide?.touched.has(e.id) && slide.from.get(e.id)) || e
+  const texts = wordsPicked(api).map(t => back(t) as ExcalidrawTextElement)
   const [first] = texts
-  if (!first) return
+  // the text tool in hand: the next words get it
+  if (!first) {
+    if ('fontSize' in change) api.updateScene({ appState: { currentItemFontSize: change.fontSize } as AppState })
+    return
+  }
   const typing = !!api.getAppState().editingTextElement
-  let all: readonly El[] = api.getSceneElements()
+  let all: readonly El[] = api.getSceneElements().map(back)
   const next = new Map<string, El>()
   for (const text of texts) {
     const box = all.find(e => e.id === text.containerId)
@@ -99,10 +117,16 @@ export async function setLetters(api: ExcalidrawImperativeAPI, change: Change): 
     all = all.map(e => next.get(e.id) ?? e)
   }
   const to = next.get(first.id) as ExcalidrawTextElement
+  const shown = (e: El): El => {
+    const [was, now] = [back(e), next.get(e.id)]
+    if (!now) return was
+    slide?.touched.add(e.id)
+    return live ? { ...now, version: was.version, versionNonce: was.versionNonce } : now
+  }
   api.updateScene({
-    elements: api.getSceneElementsIncludingDeleted().map(e => next.get(e.id) ?? e),
+    elements: api.getSceneElementsIncludingDeleted().map(shown),
     // the next words start like these
     appState: { currentItemFontFamily: to.fontFamily, currentItemFontSize: to.fontSize } as AppState,
-    captureUpdate: typing ? CaptureUpdateAction.EVENTUALLY : CaptureUpdateAction.IMMEDIATELY,
+    captureUpdate: typing || live ? CaptureUpdateAction.EVENTUALLY : CaptureUpdateAction.IMMEDIATELY,
   })
 }

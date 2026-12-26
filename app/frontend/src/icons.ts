@@ -42,6 +42,7 @@ export const ChapterPlus = createLucideIcon('ChapterPlus', [
 export {
   AppWindow,
   ArrowDownWideNarrow as Arranged,
+  ArrowLeftRight as Swap,
   Check,
   ChevronDown,
   ChevronLeft,

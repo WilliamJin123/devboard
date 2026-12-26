@@ -3,7 +3,7 @@
 // clicks the one behind it. What it offers and we do not know shows under More in its own words.
 import { Menu } from '@base-ui/react/menu'
 import type { AppState, ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
-import { Fragment, type KeyboardEvent as Pressed, type ReactNode, useEffect, useLayoutEffect, useState } from 'react'
+import { Fragment, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useBoard } from './board'
 import { focusCanvas, hand } from './hand'
@@ -71,7 +71,7 @@ type Opened = {
   picked: Pick<AppState, 'selectedElementIds' | 'selectedGroupIds' | 'editingGroupId'>
 }
 
-const pickKeys = ({ key, code, metaKey, ctrlKey, altKey, shiftKey }: Pressed) => ({
+const pickKeys = ({ key, code, metaKey, ctrlKey, altKey, shiftKey }: KeyboardEvent) => ({
   key,
   code,
   metaKey,
@@ -178,6 +178,16 @@ export function CanvasMenu({ api }: { api: ExcalidrawImperativeAPI }) {
     }
   }, [api])
 
+  // On the window, from the moment the menu shows: the focus comes into it a little later, and a key pressed before that
+  // would go to the canvas under an open menu.
+  const pressed = useRef<((e: KeyboardEvent) => void) | null>(null)
+  useLayoutEffect(() => {
+    if (!open) return
+    const hear = (e: KeyboardEvent) => pressed.current?.(e)
+    window.addEventListener('keydown', hear, true)
+    return () => window.removeEventListener('keydown', hear, true)
+  }, [open])
+
   if (!it) return null
   const left = new Set(it.rows.map(r => r.name)) // what no row of ours has yet
   // The lift of the finger, and a press beside Excalidraw's hidden menu, may have changed both: put them back.
@@ -194,14 +204,26 @@ export function CanvasMenu({ api }: { api: ExcalidrawImperativeAPI }) {
     act('paste')
   }
   // The keys the rows name work here too: the canvas gets them, and the menu goes.
-  const key = (e: Pressed) => {
+  const leave = () => {
+    // at once, so the menu hears nothing of a key that is then sent to the canvas
+    flushSync(() => {
+      api.updateScene({ appState: { contextMenu: null } as AppState })
+      setOpen(false)
+    })
+    focusCanvas()
+  }
+  pressed.current = e => {
+    const inMenu = e.target instanceof Element && !!e.target.closest('.canvas-menu')
+    if (e.key === 'Escape' && !inMenu) {
+      e.preventDefault()
+      e.stopPropagation()
+      return leave()
+    }
     const chord = e.metaKey || e.ctrlKey || e.altKey || e.shiftKey
     if (!(e.key === 'Delete' || e.key === 'Backspace' || (chord && e.key.length === 1))) return
     e.stopPropagation()
     again()
-    flushSync(() => api.updateScene({ appState: { contextMenu: null } as AppState }))
-    setOpen(false)
-    focusCanvas()
+    leave()
     // the browser itself sends the canvas a copy, a cut or a paste
     if ((e.metaKey || e.ctrlKey) && 'cxv'.includes(e.key.toLowerCase())) return
     e.preventDefault()
@@ -328,7 +350,7 @@ export function CanvasMenu({ api }: { api: ExcalidrawImperativeAPI }) {
           sideOffset={OFF_PX}
           collisionPadding={EDGE_PX}
         >
-          <Menu.Popup className="menu" finalFocus={false} onKeyDownCapture={key}>
+          <Menu.Popup className="menu" finalFocus={false}>
             {body()}
           </Menu.Popup>
         </Menu.Positioner>

@@ -306,6 +306,26 @@ test('a key a row names works while the menu is open, on what the menu is for', 
   await expect.poll(async () => (await live(request)).length).toBe(2)
 })
 
+test('a key pressed before the focus is in the menu is for the menu too', async ({ page, request }) => {
+  await open(page, request, [box('a', 300, 300, FILLED), box('b', 600, 300, FILLED)])
+  const early = key =>
+    page.evaluate(key => {
+      const canvas = document.querySelector('.excalidraw-container')
+      canvas.focus({ preventScroll: true })
+      canvas.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true, cancelable: true }))
+    }, key)
+  await page.mouse.click(620, 320, { button: 'right' })
+  await expect(menu(page)).toBeVisible()
+  await early('Escape')
+  await expect(menu(page)).toHaveCount(0)
+  expect(await live(request)).toHaveLength(2)
+  await page.mouse.click(620, 320, { button: 'right' })
+  await expect(menu(page)).toBeVisible()
+  await early('Delete')
+  await expect(menu(page)).toHaveCount(0)
+  await expect.poll(async () => (await live(request)).map(e => e.id)).toEqual(['a'])
+})
+
 test('Paste lands where the menu was asked for', async ({ page, request }) => {
   await open(page, request, [])
   await page.evaluate(() =>

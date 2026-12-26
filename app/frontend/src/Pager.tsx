@@ -1,6 +1,7 @@
-// Where this page sits in its notebook: ‹ 3 / 12 ›. The count opens the strip of pages; past the last page the
-// arrow is a plus. A swipe along it turns the page. In a long notebook a slider under the strip runs through all of it, as in
-// Kindle: the strip follows the finger, the lift opens the page, and one tap goes back.
+// Where this page sits in its notebook: its chapter, 3 / 12, and a bar with a piece per chapter, filled up to this page,
+// as on YouTube. It opens the strip of pages; past the last page the arrow is a plus. A swipe along it turns the page.
+// In a long notebook a slider under the strip runs through all of it, as in Kindle: the strip follows the finger, the
+// lift opens the page, and one tap goes back.
 import { Popover } from '@base-ui/react/popover'
 import { Slider } from '@base-ui/react/slider'
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react'
@@ -16,16 +17,21 @@ import { bookOf, chapterNumber, isChapter, type PageNode, rootOf, type Tree, use
 import { keepInDrag, ShelfDrag } from './shelf-drag'
 import { Tile } from './Tile'
 import type { TurnHandle } from './Turn'
+import { PIECES } from './tune'
 
 export function Pager({ turner, history }: { turner: RefObject<TurnHandle | null>; history: (p: PageNode) => void }) {
   const board = useBoard()
   const t = usePages()
   const pages = useMemo(() => bookOf(t, board.page), [t, board.page])
+  const runs = useMemo(() => runsOf(t, pages), [t, pages])
   const [open, setOpen] = useState(false)
   const swiped = useRef(false)
   const at = pages.findIndex(p => p.id === board.page)
   if (at < 0) return null
   const last = at === pages.length - 1
+  const run = runs.findLast(r => r.at <= at)
+  const parted = runs.some(r => r.chapter)
+  const part = run?.chapter ? ` ${run.chapter.name}, page ${at - run.at + 1} of ${run.many}.` : ''
   return (
     <Popover.Root open={open} onOpenChange={keepInDrag(setOpen)}>
       <nav
@@ -48,10 +54,21 @@ export function Pager({ turner, history }: { turner: RefObject<TurnHandle | null
         <button type="button" aria-label="Page before" disabled={at === 0} onClick={() => turner.current?.turn(-1)}>
           <ChevronLeft size={20} />
         </button>
-        <Popover.Trigger className="pager-count" aria-label={`Page ${at + 1} of ${pages.length}. All pages`}>
-          <b key={at}>{at + 1}</b>
-          <i>/</i>
-          <span key={`n${pages.length}`}>{pages.length}</span>
+        <Popover.Trigger
+          className={`pager-count${parted ? ' has-chapters' : ''}`}
+          aria-label={`Page ${at + 1} of ${pages.length}.${part} All pages`}
+        >
+          {parted && (
+            <span className="pager-part" key={run?.chapter?.id ?? 'own'}>
+              {(run?.chapter ?? rootOf(t, board.page))?.name}
+            </span>
+          )}
+          <span className="pager-at">
+            <b key={at}>{at + 1}</b>
+            <i>/</i>
+            <span key={`n${pages.length}`}>{pages.length}</span>
+          </span>
+          {pages.length > 1 && <Progress runs={runs} at={at} />}
         </Popover.Trigger>
         <button
           type="button"
@@ -76,19 +93,43 @@ export function Pager({ turner, history }: { turner: RefObject<TurnHandle | null
 }
 
 const LONG = 8 // pages: more than this and the strip runs off an iPad screen
-/** The chapter that starts at each page that starts one, and how many pages in a row it holds. */
-const startsOf = (t: Tree, pages: readonly PageNode[]): Map<number, { chapter: PageNode; many: number }> => {
-  const starts = new Map<number, { chapter: PageNode; many: number }>()
-  let run: { chapter: PageNode; many: number } | undefined
-  pages.forEach((p, i) => {
-    const chapter = t.byId.get(p.parent ?? '')
-    if (p.parent !== pages[i - 1]?.parent) {
-      run = chapter && isChapter(chapter) ? { chapter, many: 0 } : undefined
-      if (run) starts.set(i, run)
-    }
-    if (run) run.many++
+/** Pages in a row that share a chapter. The notebook's own pages have none. */
+type Run = { at: number; many: number; chapter: PageNode | undefined }
+const runsOf = (t: Tree, pages: readonly PageNode[]): Run[] => {
+  const runs: Run[] = []
+  pages.forEach((p, at) => {
+    const up = t.byId.get(p.parent ?? '')
+    const run = runs.at(-1)
+    if (run && p.parent === pages[at - 1]?.parent) run.many++
+    else runs.push({ at, many: 1, chapter: up && isChapter(up) ? up : undefined })
   })
-  return starts
+  return runs
+}
+
+/** A piece per chapter, as wide as it has pages, filled up to this page. Too many: what is before, this one, what is after. */
+function Progress({ runs, at }: { runs: readonly Run[]; at: number }) {
+  const total = runs.reduce((n, r) => n + r.many, 0)
+  const now = runs.findLast(r => r.at <= at) ?? { at: 0, many: total }
+  const after = now.at + now.many
+  const pieces =
+    runs.length > PIECES
+      ? [
+          { key: 'before', at: 0, many: now.at },
+          { key: 'here', at: now.at, many: now.many },
+          { key: 'after', at: after, many: total - after },
+        ].filter(p => p.many)
+      : runs.map(r => ({ key: r.chapter?.id ?? 'own', at: r.at, many: r.many }))
+  return (
+    <span className="pager-bar">
+      {pieces.map(p => (
+        <span key={p.key} className={p.at === now.at ? 'here' : ''} style={{ flexGrow: p.many }}>
+          <i
+            style={{ transform: `translateX(${(Math.min(Math.max(0, at + 1 - p.at), p.many) / p.many - 1) * 100}%)` }}
+          />
+        </span>
+      ))}
+    </span>
+  )
 }
 
 // the contents open at this page, or at the folded chapter it is in: none is marked then, and they open at the top
@@ -102,7 +143,10 @@ function Pages(props: { pages: PageNode[]; here: string | null; close: () => voi
   const [contents, setContents] = useState<boolean | null>(null) // null: as it opened, in pictures
   const [from, setFrom] = useState<string | null>(null) // where he was before he ran off with the slider
   const row = useRef<HTMLDivElement>(null)
-  const starts = useMemo(() => startsOf(t, pages), [t, pages])
+  const starts = useMemo(
+    () => new Map(runsOf(t, pages).flatMap(r => (r.chapter ? [[r.at, { chapter: r.chapter, many: r.many }]] : []))),
+    [t, pages],
+  )
   const root = rootOf(t, here)
   const at = pages.findIndex(p => p.id === here)
   const back = from === here ? -1 : pages.findIndex(p => p.id === from)
@@ -233,8 +277,12 @@ function Fast(props: {
         <Slider.Control className="fast-hold">
           <Slider.Track className="fast-track">
             <Slider.Indicator className="fast-done" />
-            {[...props.starts.keys()].map(i => (
-              <span key={i} className="fast-tick" style={{ '--at': i / (pages.length - 1) } as React.CSSProperties} />
+            {(props.starts.size > PIECES ? [] : [...props.starts.keys()].filter(Boolean)).map(i => (
+              <span
+                key={i}
+                className="fast-tick"
+                style={{ '--at': (i - 0.5) / (pages.length - 1) } as React.CSSProperties}
+              />
             ))}
             <Slider.Thumb
               className="fast-thumb"

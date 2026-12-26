@@ -76,10 +76,20 @@ div.place-name { flex: 1 1 210px; min-width: 0; }
 .pager button { min-width: 44px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 14px; background: none; color: var(--ink); transition: background .15s, opacity .15s, transform .12s var(--out); }
 .pager button:active:not(:disabled) { transform: scale(.94); }
 .pager svg { animation: swap .15s var(--out) backwards; }
-.pager-count { grid-auto-flow: column; gap: 4px; padding: 0 10px; font-size: 15px; font-variant-numeric: tabular-nums; }
-.pager-count b { color: var(--ink); font-weight: 600; }
-.pager-count i { font-style: normal; color: var(--ink-3); }
-.pager-count b, .pager-count span { animation: count .18s var(--out) backwards; }
+.pager .pager-count { width: 116px; grid-template-columns: minmax(0, 1fr) auto; align-content: center; gap: 5px 10px; padding: 0 12px; font-size: 14px; line-height: 1.25; }
+/* one width for the whole notebook: the arrows never move under the finger */
+.pager .pager-count.has-chapters { width: min(236px, 100vw - 116px); }
+.pager-part { justify-self: start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 530; }
+.pager-at { display: flex; gap: 4px; justify-content: center; grid-column: 1 / -1; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.pager-part + .pager-at { grid-column: 2; }
+.pager-at b { color: var(--ink); font-weight: 600; }
+.pager-at i { font-style: normal; color: var(--ink-3); }
+.pager-part, .pager-at b, .pager-at span { animation: count .18s var(--out) backwards; }
+.pager-bar { grid-column: 1 / -1; justify-self: stretch; display: flex; gap: 3px; height: 4px; }
+.pager-bar span { flex: 1 1 0; overflow: hidden; border-radius: 2px; background: color-mix(in srgb, var(--ink) 26%, var(--paper)); transition: flex-grow .24s var(--out); }
+.pager-bar .here { min-width: 24px; }
+.pager-bar i { display: block; height: 100%; border-radius: 2px; background: color-mix(in srgb, var(--accent) 60%, var(--paper)); transition: transform .24s var(--out), background .24s; }
+.pager-bar .here i { background: var(--accent); }
 .pager .pager-count[data-popup-open] { background: var(--fill); }
 @keyframes count { from { opacity: .25; filter: blur(2px); } }
 @keyframes swap { from { opacity: 0; filter: blur(2px); transform: scale(.75); } }
@@ -136,10 +146,10 @@ div.place-name { flex: 1 1 210px; min-width: 0; }
 .swapped { animation: develop .22s var(--out) backwards; }
 .fast { flex: 1; min-width: 60px; }
 .fast-hold { display: flex; align-items: center; height: 44px; touch-action: none; -webkit-user-select: none; user-select: none; }
-.fast-track { position: relative; width: 100%; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 13%, var(--paper)); }
-.fast-done { border-radius: 3px; background: color-mix(in srgb, var(--accent) 55%, var(--paper)); }
-.fast-tick { position: absolute; top: -3px; width: 2px; height: 11px; border-radius: 1px; margin-left: -1px; left: calc(12px + var(--at) * (100% - 24px)); background: color-mix(in srgb, var(--ink) 34%, var(--paper)); }
-.fast-thumb { width: 24px; height: 24px; border-radius: 50%; background: var(--raised); box-shadow: 0 0 0 .5px var(--hair), 0 1px 5px rgb(var(--shade) / .28); transition: scale .15s var(--out); }
+.fast-track { position: relative; width: 100%; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 26%, var(--paper)); }
+.fast-done { border-radius: 3px; background: color-mix(in srgb, var(--accent) 60%, var(--paper)); }
+.fast-tick { position: absolute; top: 0; width: 3px; height: 100%; margin-left: -1.5px; left: calc(12px + var(--at) * (100% - 24px)); background: var(--paper); } /* a gap between chapters, as on the pager */
+.fast-thumb { width: 24px; height: 24px; border-radius: 50%; background: var(--thumb); box-shadow: 0 0 0 .5px var(--hair), 0 1px 5px rgb(var(--shade) / .28); transition: scale .15s var(--out); }
 .fast-thumb::after { content: ""; position: absolute; inset: -10px; }
 .fast-thumb[data-dragging] { scale: 1.18; }
 .fast-thumb:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }

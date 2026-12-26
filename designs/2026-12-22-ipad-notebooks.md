@@ -107,6 +107,7 @@ Each part follows a named product. When a question comes up, look there first.
 | Page slider | Apple Books, Kindle | A slider under the strip; the page number and chapter show while it moves, the page opens on the lift, one tap goes back |
 | Moving things | iPad Files, Notion | Hold and drag; a line shows the place, a tint shows "into"; held still over a closed one, it opens |
 | Sidebar, menus, rename in place | Notion | One text edge, counts on the right, a menu per row |
+| Chapter bar on the pager | YouTube's chapters, Kindle | A piece per chapter with a gap between; the name and the count over it |
 | Page strip, page counter | Goodnotes, Apple Freeform | The count opens thumbnails; past the last page is a new one |
 | Toolbar | Apple Freeform, Goodnotes | One floating row; at the thumb on a phone |
 | History | Google Docs, Figma | Days, a line per version, who edited, the page as it was |
@@ -114,7 +115,7 @@ Each part follows a named product. When a question comes up, look there first.
 
 - **Cover flight**: the cover moves from its tile to the title, and back. Only the cover is lifted off the page, so a tap lands at any moment.
 - **Shapes**: 17 drawn shapes in `core/shapes.ts`. An agent names one (`queue`, `cache`, ...), the iPad has them in the Icons panel under "Diagram shapes". One shape is one group: its lines follow when it is resized.
-- **Pager**, bottom centre: `‹ 3 / 12 ›`. Tap the count: the strip of pages opens above it. On the last page `›` is `+`.
+- **Pager**, bottom centre: the chapter, `3 / 12`, and a bar with one piece per chapter, filled up to this page (12-26). Pages before the first chapter show the notebook's name. No chapters: the count over one bar. Over 16 chapters (`PIECES`): three pieces, what is before, this chapter, what is after. Its width is the same on every page, so the arrows never move under the finger. Tap it: the strip of pages opens above it. On the last page `›` is `+`.
 - **Turn**: swipe along the pager, or from the left or right screen edge with one finger. One finger inside the page still pans. The page follows the finger; release commits by velocity.
 - **Strip**: thumbnails in order, drag to reorder, `+` at the end, a menu per page (rename, move, duplicate, delete with undo). It opens on pictures; a switch shows the contents.
 - **Chapters** (12-24): a notebook in a notebook, up to 4 deep. Pages, slider and numbers run through the whole notebook. A chapter shows the number of its first page. Card: `decisions/2026-12-24-chapters-are-nested-notebooks.md`.
@@ -125,7 +126,7 @@ Each part follows a named product. When a question comes up, look there first.
 - **Paper**: plain, dots, lines, grid. Drawn by CSS behind a clear canvas, so it costs nothing per stroke. A new page takes the paper of the page before it.
 - Each page keeps its own zoom and place on this device.
 
-Field ranking (ST-36). Page tile: picture, name, "changed by Claude" mark, time. Notebook tile: pictures, name, page count. Pager: place in the notebook, then the arrows.
+Field ranking (ST-36). Page tile: picture, name, "changed by Claude" mark, time. Notebook tile: pictures, name, page count. Pager: the page number, the chapter, how far along, then the arrows.
 
 | State | Shows | Entered by | Next | Motion |
 |---|---|---|---|---|

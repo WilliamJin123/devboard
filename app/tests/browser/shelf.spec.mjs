@@ -46,10 +46,21 @@ async function shelf(page, request) {
       lib.locator('.tile[data-node]', { has: page.getByRole('button', { name: `Open ${name}`, exact: true }) }),
   }
 }
+/** Where it is, once it has stopped sliding to its place. */
+async function still(page, tile) {
+  let last
+  await expect(async () => {
+    const before = await tile.boundingBox()
+    await page.waitForTimeout(80)
+    last = await tile.boundingBox()
+    expect(last).toEqual(before)
+  }).toPass()
+  return last
+}
 /** Hold one and let it go over another, at this part of its width. */
 async function drag(page, from, to, across) {
-  const a = await from.boundingBox()
-  const b = await to.boundingBox()
+  const a = await still(page, from)
+  const b = await still(page, to)
   await page.mouse.move(a.x + a.width / 2, a.y + a.height / 3)
   await page.mouse.down()
   await page.mouse.move(a.x + a.width / 2 + 14, a.y + a.height / 3 + 6, { steps: 3 })
@@ -76,6 +87,7 @@ test('a page dropped on a chapter goes in; Undo and Open are on the message', as
   await expect.poll(kids(request, one, 'page')).toBe('One 1, A')
   await toast('Undo').click()
   await expect.poll(kids(request, book, 'page')).toBe('A, B')
+  await expect(tile('A')).toBeVisible()
   await drag(page, tile('B'), tile(one), 0.5)
   await toast('Open').click()
   await expect(lib.locator('h2')).toContainText(one)
@@ -140,8 +152,37 @@ test('the contents show chapters with their pages, fold them, and open a page', 
   await expect(row('Two 5')).toHaveCount(0)
   await row('One 1').locator('.toc-open').click()
   await expect(lib).toHaveCount(0)
-  await expect(page.locator('.pager-count')).toHaveAttribute('aria-label', 'Page 3 of 8. All pages')
+  await expect(page.locator('.pager-count')).toHaveAttribute(
+    'aria-label',
+    `Page 3 of 8. ${one}, page 1 of 1. All pages`,
+  )
   await page.evaluate(() => localStorage.removeItem('devboard:shelf-view'))
+})
+
+test('the pager shows the chapter and how far he is, and its arrows keep their place', async ({ page, request }) => {
+  const { book, one, two, tile } = await shelf(page, request)
+  await tile('B').locator('.tile-open').click()
+  const part = page.locator('.pager-part')
+  const next = page.getByRole('button', { name: 'Page after' })
+  /** How much of each chapter's piece is filled, in percent. */
+  const filled = () =>
+    page.locator('.pager-bar > span').evaluateAll(all =>
+      all.map(el => {
+        const box = el.getBoundingClientRect()
+        const right = el.firstElementChild.getBoundingClientRect().right
+        return Math.round((10 * (right - box.left)) / box.width) * 10 + 0 // to the ten: a browser rounds pixels
+      }),
+    )
+  await expect(part).toHaveText(book) // before the first chapter: the notebook
+  await expect.poll(filled).toEqual([100, 0, 0])
+  const place = await next.boundingBox()
+  await next.click()
+  await expect(part).toHaveText(one)
+  await expect.poll(filled).toEqual([100, 100, 0])
+  await next.click()
+  await expect(part).toHaveText(two)
+  await expect.poll(filled).toEqual([100, 100, 20])
+  expect(await next.boundingBox()).toEqual(place)
 })
 
 test('the slider runs through the notebook, and one tap goes back', async ({ page, request }) => {

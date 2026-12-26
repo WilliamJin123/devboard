@@ -7,7 +7,7 @@
   --warn: #9a5b00; --bad: #c31c15; --on-bad: #fffafa; --star: #b7791f;
   --hair: rgb(28 27 34 / .1); --fill: rgb(28 27 34 / .055); --tint: rgb(106 90 147 / .14);
   --lift: 0 0 0 .5px rgb(28 27 34 / .1), 0 1px 2px rgb(28 27 34 / .05), 0 8px 28px -8px rgb(40 34 66 / .2);
-  --paper-ink: rgb(40 38 60 / .15); --raised: #fdfdfe; --knob: 0 0 0 .5px var(--hair), 0 1px 3px rgb(28 27 34 / .1);
+  --paper-ink: rgb(40 38 60 / .15); --raised: #fdfdfe; --thumb: #fdfdfe; --knob: 0 0 0 .5px var(--hair), 0 1px 3px rgb(28 27 34 / .1);
   --shade: 20 16 40; --bar: 16px; --panel: 22px; --control: 12px; --picture: 10px;
   --body: "Figtree Variable", "Figtree", system-ui, -apple-system, sans-serif;
   --out: cubic-bezier(.23, 1, .32, 1); --move: cubic-bezier(.77, 0, .175, 1);
@@ -18,7 +18,7 @@
   --warn: #e8b05c; --bad: #ff7b70; --on-bad: #2a0f0d; --star: #e0a64a;
   --hair: rgb(240 239 244 / .12); --fill: rgb(240 239 244 / .07); --tint: rgb(169 155 216 / .2);
   --lift: 0 0 0 .5px rgb(240 239 244 / .16), 0 10px 32px -10px rgb(0 0 0 / .8);
-  --paper-ink: rgb(232 228 255 / .13); --raised: #3b3a43; --note: rgb(255 243 191 / .2);
+  --paper-ink: rgb(232 228 255 / .13); --raised: #3b3a43; --thumb: #cfcdd7; --note: rgb(255 243 191 / .2);
   color-scheme: dark;
 }
 
@@ -106,7 +106,7 @@ textarea, input { caret-color: var(--accent); }
 .excalidraw :is(.selected-shape-actions, .App-mobile-menu) .color-picker__button, .excalidraw .color-picker__button .color-picker__button-outline { border-radius: 50%; }
 .excalidraw :is(.selected-shape-actions, .App-mobile-menu) input[type="range"] { width: 100%; height: 28px; margin: 0; background: none !important; -webkit-appearance: none; appearance: none; }
 .excalidraw :is(.selected-shape-actions, .App-mobile-menu) input[type="range"]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 13%, transparent); }
-.excalidraw :is(.selected-shape-actions, .App-mobile-menu) input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -9px; border: 0; border-radius: 50%; background: var(--raised); box-shadow: 0 0 0 .5px var(--hair), 0 1px 5px rgb(var(--shade) / .28); }
+.excalidraw :is(.selected-shape-actions, .App-mobile-menu) input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -9px; border: 0; border-radius: 50%; background: var(--thumb); box-shadow: 0 0 0 .5px var(--hair), 0 1px 5px rgb(var(--shade) / .28); }
 .sw-presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
 .sw-presets button { display: grid; place-items: center; height: 40px; border: 0; border-radius: 10px; background: var(--fill); color: var(--ink); transition: background .15s, color .15s; }
 .sw-presets button[aria-pressed="true"] { background: var(--tint); color: var(--accent-ink); box-shadow: inset 0 0 0 1.5px var(--accent); }

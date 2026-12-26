@@ -21,12 +21,15 @@ async function pen(page, request) {
   await take(page, 'Pen')
 }
 
-// A path through the given screen points, with a wobble, as a hand draws.
+// A path through the given screen points, with a wobble and at the speed a hand draws: Excalidraw takes points once a
+// frame, and a loop drawn in a tenth of a second keeps too few to fit.
 async function draw(page, pts) {
   await page.mouse.move(pts[0][0], pts[0][1])
   await page.mouse.down()
-  for (let i = 1; i < pts.length; i++)
+  for (let i = 1; i < pts.length; i++) {
     await page.mouse.move(pts[i][0] + ((i * 7) % 5) - 2, pts[i][1] + ((i * 11) % 5) - 2)
+    await page.waitForTimeout(12)
+  }
 }
 
 const scene = el => el.points.map(([x, y]) => [el.x + x, el.y + y])
@@ -63,6 +66,41 @@ test('a stroke lifted without a hold stays as drawn', async ({ page, request }) 
   await page.waitForTimeout(800)
   const [raw] = await strokes(request)
   expect(bend(scene(raw))).toBeGreaterThan(3)
+})
+
+test('a page that stood still does not snap a stroke the pen has not finished', async ({ page, request }) => {
+  await pen(page, request)
+  await page.evaluate(() => {
+    const canvas = document.querySelector('canvas.interactive')
+    const at = (type, x, y) =>
+      new PointerEvent(type, {
+        pointerId: 1,
+        pointerType: 'mouse',
+        isPrimary: true,
+        button: type === 'pointermove' ? -1 : 0,
+        buttons: type === 'pointerup' ? 0 : 1,
+        clientX: x,
+        clientY: y,
+        bubbles: true,
+      })
+    const later = n => new Promise(r => setTimeout(r, n))
+    return (async () => {
+      canvas.dispatchEvent(at('pointerdown', 300, 400))
+      for (let i = 1; i < 16; i++) {
+        window.dispatchEvent(at('pointermove', 300 + i * 12, 400))
+        await later(8)
+      }
+      const end = performance.now() + 700
+      // the page stands still past the hold, with the rest of the stroke behind it
+      while (performance.now() < end);
+      await later(0)
+      for (let i = 16; i < 31; i++) window.dispatchEvent(at('pointermove', 480, 400 + (i - 15) * 12))
+      await later(30)
+      window.dispatchEvent(at('pointerup', 480, 580))
+    })()
+  })
+  const [el] = await strokes(request)
+  expect(el.height).toBeGreaterThan(150)
 })
 
 test('a held loop snaps to an ellipse; one undo takes the whole stroke', async ({ page, request }) => {

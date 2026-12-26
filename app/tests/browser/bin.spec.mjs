@@ -26,10 +26,14 @@ test('ink that was just highlighted comes back with one undo', async ({ page, re
   await expect.poll(async () => (await live(request)).length).toBe(2)
   const before = await ids(request)
   await take(page, 'Select')
-  await page.mouse.move(250, 330)
-  await page.mouse.down()
-  await page.mouse.move(650, 480, { steps: 8 })
-  await page.mouse.up()
+  // a fast drag: that is when an undo step left the ink out. In WebKit one this fast at times picks nothing, so again.
+  await expect(async () => {
+    await page.mouse.move(250, 330)
+    await page.mouse.down()
+    await page.mouse.move(650, 480, { steps: 8 })
+    await page.mouse.up()
+    await expect(page.getByRole('button', { name: 'Delete selected', exact: true })).toBeVisible({ timeout: 1000 })
+  }).toPass()
   await bin(page)
   await expect.poll(async () => (await live(request)).length).toBe(0)
   await undo(page)

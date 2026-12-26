@@ -13,6 +13,7 @@ import { penNow } from './ink'
 import { scenePoint } from './view'
 
 const HOLD_MS = 500,
+  LATE_MS = 60, // a timer this late means the page stood still: the pen's moves are still on their way
   HOLD_PX = 5, // screen px the Pencil may drift and still count as held
   STEP_PX = 3, // screen px between the snapped stroke's points
   MIN_PX = 24 // a shorter stroke is a dot or a tick: never snapped
@@ -64,8 +65,16 @@ export function Snap({ api }: { api: ExcalidrawImperativeAPI | null }) {
       if (!stroke) return
       window.clearTimeout(stroke.timer)
       stroke.at = { x: e.clientX, y: e.clientY }
-      const id = e.pointerId
-      stroke.timer = window.setTimeout(() => hold(id, e), HOLD_MS)
+      wait(e, HOLD_MS)
+    }
+
+    const wait = (e: PointerEvent, ms: number) => {
+      if (!stroke) return
+      const due = performance.now() + ms
+      stroke.timer = window.setTimeout(
+        () => (performance.now() - due > LATE_MS ? wait(e, LATE_MS) : hold(e.pointerId, e)),
+        ms,
+      )
     }
 
     const hold = (pointer: number, e: PointerEvent) => {

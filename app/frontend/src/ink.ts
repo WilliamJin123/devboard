@@ -88,9 +88,11 @@ function tuckUnder(api: ExcalidrawImperativeAPI, id: string): void {
     e => !e.isDeleted && (e.type === 'text' || (e.type === 'freedraw' && !isMarker(e))) && over(e),
   )
   if (words < 0 || words > all.indexOf(mark)) return
-  const rest = all.filter(e => e.id !== id)
+  // Excalidraw renumbers what the mark goes under. On copies: renumbered in place, that ink reads as newer than the last
+  // undo step, and an undo step that bins it would leave it out.
+  const at = all.indexOf(mark)
   api.updateScene({
-    elements: [...rest.slice(0, words), mark, ...rest.slice(words)],
+    elements: [...all.slice(0, words), mark, ...all.slice(words, at).map(e => ({ ...e })), ...all.slice(at + 1)],
     captureUpdate: CaptureUpdateAction.NEVER,
   })
 }

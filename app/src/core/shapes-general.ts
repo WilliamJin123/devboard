@@ -1,7 +1,7 @@
 // The drawn shapes for the rest: files, flow, security, things, notes and groups. Systems: shapes-systems.ts.
 
 import { filePicture, marked, picture, type Shape, textLines } from './shape-kinds.js'
-import { arc, between, box, curve, dashed, dot, end, line, MARKS, oval, type Part, type Pt, sheet } from './shape-pieces.js'
+import { arc, between, box, curve, dashed, dot, end, line, MARKS, oval, type Pt, sheet } from './shape-pieces.js'
 
 export const GENERAL = {
   // ---- Files

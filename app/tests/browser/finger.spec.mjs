@@ -195,7 +195,8 @@ test('font and size of a picked text, each one undo; the words are measured agai
   await bar(page).getByRole('button', { name: 'Bigger' }).tap()
   await expect.poll(async () => (await one(request, 't')).fontSize).toBe(21)
   const big = await one(request, 't')
-  expect(big.width / code.width).toBeCloseTo(21 / 20, 2)
+  // Linux rounds each letter's width, so it is not exact there
+  expect(big.width / code.width).toBeCloseTo(21 / 20, 1)
   expect(big.height / code.height).toBeCloseTo(21 / 20, 2)
   await tap(page, [700, 600], [780, 600])
   await expect.poll(async () => (await one(request, 't')).fontSize).toBe(20)

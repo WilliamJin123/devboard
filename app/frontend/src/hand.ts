@@ -24,3 +24,10 @@ export function holdSelection(api: ExcalidrawImperativeAPI): void {
 /** Keys go to the canvas again: after a menu or the picker, Delete and the tool keys work at once. */
 export const focusCanvas = (): void =>
   document.querySelector<HTMLElement>('.excalidraw-container')?.focus({ preventScroll: true })
+/** Safari gives a clicked button no focus and takes it from the canvas, so Cmd+A or E would do nothing after a tap on the
+ *  bar. The canvas gets it back when nothing else has it. */
+export function keepKeys(): () => void {
+  const back = () => document.activeElement === document.body && focusCanvas()
+  window.addEventListener('click', back)
+  return () => window.removeEventListener('click', back)
+}

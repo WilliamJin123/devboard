@@ -275,11 +275,12 @@ test('by mouse: two picked things group, rows name their keys, Escape gives the 
 
 test('a page turned by another session takes the menu along', async ({ page, request }) => {
   await open(page, request, [box('a', 300, 300, FILLED)])
+  const { current } = await (await request.get('/api/projects')).json() // an earlier spec may have left another one open
   await page.mouse.click(320, 320, { button: 'right' })
   await expect(menu(page)).toBeVisible()
   expect((await request.post('/api/projects/open', { data: { name: 'menu-two', show: true } })).ok()).toBeTruthy()
   await expect(menu(page)).toHaveCount(0)
-  expect((await request.post('/api/projects/open', { data: { name: 'main', show: true } })).ok()).toBeTruthy()
+  expect((await request.post('/api/projects/open', { data: { name: current, show: true } })).ok()).toBeTruthy()
   await expect.poll(async () => (await live(request)).length).toBe(1)
 })
 

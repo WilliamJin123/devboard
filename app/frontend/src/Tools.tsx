@@ -6,7 +6,7 @@ import type { AppState, ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/t
 import { type RefObject, useEffect, useRef, useState } from 'react'
 import { Eraser } from './Eraser'
 import { restyle } from './edits'
-import { focusCanvas, hand, lent, type ToolType } from './hand'
+import { focusCanvas, hand, keepKeys, lent, type ToolType } from './hand'
 import {
   AppWindow,
   Arrow,
@@ -132,6 +132,7 @@ export function Tools(props: {
     window.addEventListener('resize', place)
     return () => window.removeEventListener('resize', place)
   }, [props.styleOpen])
+  useEffect(keepKeys, [])
   // Find takes its place
   const { styleOpen, setStyleOpen } = props
   useEffect(() => {

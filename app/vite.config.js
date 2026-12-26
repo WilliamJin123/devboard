@@ -60,6 +60,29 @@ const arrowWords = () => {
   }
 }
 
+// Local patch: the guides line a shape up with other shapes, not with arrows. An arrow tied to the shape that moves
+// would else hold it a few px from where it was.
+const guidesSkipArrows = () => {
+  let done = false
+  return {
+    name: 'guides-skip-arrows',
+    apply: 'build',
+    transform(code, id) {
+      if (!id.includes('@excalidraw/excalidraw')) return null
+      const out = code.replace(
+        /\.filter\(([\w$]+)=>!\(\1\.frameId&&([\w$]+)\.includes\(\1\.frameId\)\)\)/,
+        '.filter($1=>$1.type!=="arrow"&&!($1.frameId&&$2.includes($1.frameId)))',
+      )
+      if (out === code) return null
+      done = true
+      return { code: out, map: null }
+    },
+    buildEnd(error) {
+      if (!error && !done) throw new Error('guides-skip-arrows: guide code not found')
+    },
+  }
+}
+
 // Local patch: the canvas is clear, so the paper (frontend/src/Paper.tsx) shows through. A picture of a page
 // still gets white behind it.
 const whiteExport = () => {
@@ -194,6 +217,7 @@ export default defineConfig({
     markerPen(),
     crowFeetEnds(),
     arrowWords(),
+    guidesSkipArrows(),
     whiteExport(),
     ownFonts(),
     launchScreens(),

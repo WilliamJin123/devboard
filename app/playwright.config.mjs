@@ -20,6 +20,8 @@ export default defineConfig({
   expect: { timeout: 10000 },
   use: {
     baseURL,
+    // in WebKit a request that goes through the worker passes page.route by; scripts/check-offline.mjs tests the worker
+    serviceWorkers: 'block',
     browserName: 'chromium',
     viewport: { width: 1280, height: 900 },
     trace: 'retain-on-failure',

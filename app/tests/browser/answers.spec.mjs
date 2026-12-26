@@ -1,4 +1,5 @@
 import { randomUUID as uuid } from 'node:crypto'
+import { connect, createServer } from 'node:net'
 import { expect, test } from '@playwright/test'
 import { openBlank, take } from './fixtures.mjs'
 
@@ -51,7 +52,7 @@ test('with the Mac away the note says so, and keeps his words', async ({ page, r
 })
 
 /** A notebook with one page, open, and its picture on the shelf. */
-async function onShelf(page, request, elements) {
+async function onShelf(page, request, elements, at = '') {
   const [book, id] = [uuid(), uuid()]
   const name = `Shelf ${book.slice(0, 6)}`
   const ops = [
@@ -61,7 +62,7 @@ async function onShelf(page, request, elements) {
   expect((await request.post('/api/tree/ops', { data: { ops } })).ok()).toBeTruthy()
   if (elements.length)
     await request.post('/api/elements/batch', { headers: { 'x-canvas-project': id }, data: { elements } })
-  await page.goto(`/#page=${id}`)
+  await page.goto(`${at}/#page=${id}`)
   await expect(page.locator('.save-state')).toHaveAttribute('aria-label', 'Saved')
   await expect(page.locator('.cover')).toBeHidden() // the page itself is here
   return page.locator('.lib .tile.page .thumb img')
@@ -73,9 +74,33 @@ test('the page that is open has its picture on the shelf', async ({ page, reques
   await expect(picture).toBeVisible()
 })
 
-test('what is drawn with the Mac away shows on the shelf', async ({ page, request, context }) => {
-  const picture = await onShelf(page, request, [])
-  await context.setOffline(true)
+/** A way to the server that can be cut. WebKit's setOffline also stops the page from reading its own Blobs. */
+async function line(baseURL) {
+  const { hostname, port } = new URL(baseURL)
+  const open = new Set()
+  const server = createServer(near => {
+    const far = connect(Number(port), hostname)
+    for (const [a, b] of [
+      [near, far],
+      [far, near],
+    ]) {
+      open.add(a)
+      a.on('error', () => {}).on('close', () => b.destroy())
+      a.pipe(b)
+    }
+  })
+  await new Promise(done => server.listen(0, hostname, done))
+  const cut = () => {
+    server.close()
+    for (const s of open) s.destroy()
+  }
+  return { url: `http://${hostname}:${server.address().port}`, cut }
+}
+
+test('what is drawn with the Mac away shows on the shelf', async ({ page, request, baseURL }) => {
+  const { url, cut } = await line(baseURL)
+  const picture = await onShelf(page, request, [], url)
+  cut()
   await expect(page.locator('.save-state')).toContainText('Offline')
   await take(page, 'Pen')
   await page.mouse.move(400, 400)

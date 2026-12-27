@@ -140,7 +140,7 @@ export default function App(): JSX.Element {
           {api && <StrokeWidth api={api} open={styling} close={closeStyle} />}
           {api && <TextSize api={api} flush={scene.flush} />}
           {api && <ArrowEnds api={api} />}
-          {api && <Write api={api} flush={scene.flush} />}
+          {api && <Write api={api} flush={scene.flush} connected={scene.connected} />}
           <Touch api={api} />
           <Snap api={api} />
           <ShapeLabel api={api} />
@@ -205,14 +205,7 @@ export default function App(): JSX.Element {
               claude={<Notify api={api} flush={scene.flush} />}
             >
               {api ? (
-                <Tools
-                  api={api}
-                  open={setPanel}
-                  styleOpen={styling}
-                  setStyleOpen={setStyling}
-                  plus={plus}
-                  connected={scene.connected}
-                />
+                <Tools api={api} open={setPanel} styleOpen={styling} setStyleOpen={setStyling} plus={plus} />
               ) : (
                 <span />
               )}

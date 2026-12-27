@@ -18,11 +18,14 @@ const now = (api: ExcalidrawImperativeAPI) => {
   const inkOf = (e: { strokeColor: string }) =>
     e.strokeColor.toLowerCase() === INK.toLowerCase() ? PEN_COLORS[0] : e.strokeColor
   const said = wordsPicked(api)
+  // Text draws ink while the Pencil writes; on the bar it stays Text
+  const held = inHand(s.activeTool.type)
+  const tool = held === 'freedraw' && penNow() === 'write' ? 'text' : held
   const size = Math.round(said[0]?.fontSize ?? s.currentItemFontSize)
   return {
-    tool: inHand(s.activeTool.type),
+    tool,
     picked: el ? ids.length : 0,
-    words: el ? el.type === 'text' : inHand(s.activeTool.type) === 'text',
+    words: el ? el.type === 'text' : tool === 'text',
     pen: (el ? (isMarker(el) ? 'marker' : 'pen') : penNow()) as Pen,
     color: el ? inkOf(el) : s.currentItemStrokeColor,
     width: el ? el.strokeWidth : s.currentItemStrokeWidth,

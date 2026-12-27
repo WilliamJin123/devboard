@@ -114,3 +114,42 @@ test('the size slider is one undo, and a box goes back with its words', async ({
   await expect(slider).not.toHaveValue(from)
   await expect.poll(height).toBe(80)
 })
+
+const field = page => page.locator('textarea.excalidraw-wysiwyg')
+
+test('words open with the caret at the end, and nothing picked', async ({ page, request }) => {
+  await written(page, request, 'Notes')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Enter')
+  await expect(field(page)).toBeFocused()
+  expect(await field(page).evaluate(f => [f.selectionStart, f.selectionEnd])).toEqual([5, 5])
+  await page.keyboard.type(' more')
+  await page.keyboard.press('Escape')
+  await expect.poll(() => words(request)).toEqual(['Notes more', 28])
+})
+
+test('words stay open while another tab is in front, and the click back does not close them', async ({
+  page,
+  request,
+}) => {
+  await written(page, request, 'Half')
+  // what a browser does as the window loses the keyboard: the field is still the page's active one
+  await field(page).evaluate(f => {
+    f.dispatchEvent(new FocusEvent('blur'))
+    window.dispatchEvent(new FocusEvent('blur'))
+  })
+  await page.waitForTimeout(100)
+  await expect(field(page)).toBeFocused()
+  await page.evaluate(() => {
+    window.dispatchEvent(new FocusEvent('focus'))
+    const at = { clientX: 800, clientY: 300, bubbles: true, cancelable: true, pointerType: 'mouse', pointerId: 1 }
+    document.querySelector('canvas.interactive').dispatchEvent(new PointerEvent('pointerdown', at))
+  })
+  await page.waitForTimeout(100)
+  await page.keyboard.type(' done')
+  await expect(field(page)).toHaveValue('Half done')
+  await page.waitForTimeout(300)
+  await page.mouse.click(800, 300)
+  await expect(field(page)).toHaveCount(0)
+  await expect.poll(() => words(request)).toEqual(['Half done', 28])
+})

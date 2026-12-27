@@ -16,18 +16,6 @@ export const NotebookMove = createLucideIcon('NotebookMove', [
   ...bound,
   ['path', { d: 'M9.5 12h7M14 9.5l2.5 2.5-2.5 2.5', key: 'in' }],
 ])
-/** A T, and the pen that wrote it. */
-export const WriteText = createLucideIcon('WriteText', [
-  ['path', { d: 'M3 7V4h12v3M9 4v13M6.500 17H11', key: 'letter' }],
-  [
-    'path',
-    {
-      d: 'M20.700 10.300a1.500 1.500 0 0 0-2.100 0L14 14.900l-.7 2.800 2.800-.7 4.600-4.600a1.500 1.500 0 0 0 0-2.100z',
-      key: 'pen',
-    },
-  ],
-  ['path', { d: 'M3 21h18', key: 'line' }],
-])
 // A chapter: a divider with its tab, among the pages. A subchapter's tab sits lower, as in a binder.
 const divider = (tab: number): Parameters<typeof createLucideIcon>[1] => [
   ['rect', { x: '3.5', y: '2.5', width: '13.5', height: '19', rx: '2', key: 'sheet' }],

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { openBlank, take } from './fixtures.mjs'
 
-// The writing pen (frontend/src/Write.tsx, inkLines.ts): ink turns into text. The reader is played here, so the words are
+// The Pencil with Text in hand (frontend/src/Write.tsx, inkLines.ts) and in open words (inBox.ts): ink turns into text. The reader is played here, so the words are
 // known; the real one has scripts/check-handwriting.mjs.
 test.describe.configure({ mode: 'parallel' })
 test.use({
@@ -92,7 +92,7 @@ test('ink turns into one text in its place, a line for each line, and one undo b
   request,
 }) => {
   const asked = await open(page, request, [['Hello', 'there']])
-  await take(page, 'Write text')
+  await take(page, 'Text')
   await scrawl(page, 300, 300)
   await scrawl(page, 300, 345)
   await expect.poll(words(request)).toEqual(['Hello\nthere'])
@@ -114,7 +114,7 @@ test('ink turns into one text in its place, a line for each line, and one undo b
 
 test('writing on beside and below goes on with the text; far away starts another', async ({ page, request }) => {
   await open(page, request, [['one'], ['two'], ['three'], ['four']])
-  await take(page, 'Write text')
+  await take(page, 'Text')
   await scrawl(page, 300, 300)
   await expect.poll(words(request)).toEqual(['one'])
   await scrawl(page, 385, 300)
@@ -127,19 +127,17 @@ test('writing on beside and below goes on with the text; far away starts another
 
 test('two places written in one go are two texts', async ({ page, request }) => {
   await open(page, request, [['left', 'right']])
-  await take(page, 'Write text')
+  await take(page, 'Text')
   await scrawl(page, 200, 300, 2)
   await scrawl(page, 700, 500, 2)
   await expect.poll(words(request)).toEqual(['left', 'right'])
 })
 
-test('ink in a picked shape goes on with its words, and the shape grows', async ({ page, request }) => {
+test('ink in a shape goes on with its words, and the shape grows', async ({ page, request }) => {
   const look = { strokeColor: '#1e1e1e', backgroundColor: 'transparent', strokeWidth: 2, roughness: 0, opacity: 100 }
   const box = { ...look, id: 'b', type: 'rectangle', x: 300, y: 300, width: 150, height: 60, label: { text: 'Queue' } }
   await open(page, request, [['of all the jobs that wait here'], ['no']], [box])
-  await take(page, 'Write text')
-  await tap(page, 320, 310)
-  await expect(page.getByRole('toolbar', { name: 'Selection' })).toBeVisible()
+  await take(page, 'Text')
   await scrawl(page, 330, 320, 2)
   await expect.poll(words(request)).toEqual(['Queue of all the jobs that wait here'])
   const grown = (await live(request)).find(e => e.type === 'rectangle')
@@ -151,7 +149,7 @@ test('ink in a picked shape goes on with its words, and the shape grows', async 
 
 test('with no answer the ink stays, and Try again reads it', async ({ page, request }) => {
   await open(page, request, [null, ['late']])
-  await take(page, 'Write text')
+  await take(page, 'Text')
   await scrawl(page, 300, 300)
   await page.getByRole('button', { name: 'Try again' }).click()
   await expect.poll(words(request)).toEqual(['late'])
@@ -160,7 +158,7 @@ test('with no answer the ink stays, and Try again reads it', async ({ page, requ
 
 test('a drawing with no words in it stays, and the plain pen never turns into text', async ({ page, request }) => {
   const asked = await open(page, request, [['']])
-  await take(page, 'Write text')
+  await take(page, 'Text')
   await scrawl(page, 300, 300, 2)
   await expect(page.getByText('No words found in this ink')).toBeVisible()
   await take(page, 'Pen')
@@ -181,7 +179,7 @@ test('a stroke begun while the reader works is read with the rest', async ({ pag
     }
     await route.fallback()
   })
-  await take(page, 'Write text')
+  await take(page, 'Text')
   await scrawl(page, 300, 300)
   await page.waitForRequest(r => r.url().endsWith('/api/handwriting') && r.method() === 'POST')
   await scrawl(page, 385, 300)
@@ -192,7 +190,7 @@ test('a stroke begun while the reader works is read with the rest', async ({ pag
 
 test('a lone dash or underline stays ink and is never sent', async ({ page, request }) => {
   const asked = await open(page, request, [['word']])
-  await take(page, 'Write text')
+  await take(page, 'Text')
   await fire(page, 'pointerdown', 300, 300)
   for (const x of [320, 340, 360, 380]) await fire(page, 'pointermove', x, 301)
   await fire(page, 'pointerup', 380, 301)
@@ -208,7 +206,7 @@ test('ink the Mac did not answer is read with the next writing, in the order it 
   request,
 }) => {
   const asked = await open(page, request, [null, ['first', 'second']])
-  await take(page, 'Write text')
+  await take(page, 'Text')
   await scrawl(page, 700, 300)
   await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible()
   await scrawl(page, 200, 500, 2)
@@ -218,4 +216,152 @@ test('ink the Mac did not answer is read with the next writing, in the order it 
   await expect.poll(words(request)).toEqual(['first', 'second'])
   expect(asked[1].map(line => line.length)).toEqual([4, 2])
   await expect.poll(() => inks(request)).toBe(0)
+})
+
+const field = page => page.locator('textarea.excalidraw-wysiwyg')
+/** Two taps of a finger, as the touch screen gives them. */
+const twoTaps = async (page, x, y) => {
+  await page.waitForTimeout(600) // a finger right after the Pencil is the palm
+  await page.touchscreen.tap(x, y)
+  await page.touchscreen.tap(x, y)
+  await expect(field(page)).toBeFocused()
+  // Excalidraw listens for what closes the words from the next frame on; no hand is that quick
+  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => setTimeout(done, 50))))
+}
+const penTap = async (page, x, y) => {
+  await fire(page, 'pointerdown', x, y)
+  await fire(page, 'pointerup', x, y)
+}
+const look = { strokeColor: '#1e1e1e', backgroundColor: 'transparent', strokeWidth: 2, roughness: 0, opacity: 100 }
+
+test('a Pencil tap with Text opens a box, and what is written in it is typed there', async ({ page, request }) => {
+  const asked = await open(page, request, [['Buy milk'], ['and eggs']])
+  await take(page, 'Text')
+  await penTap(page, 300, 300)
+  await expect(field(page)).toBeFocused()
+  await scrawl(page, 310, 290)
+  await expect(field(page)).toHaveValue('Buy milk')
+  await expect(page.locator('.ink-over')).toHaveCount(0)
+  await scrawl(page, 420, 290)
+  await expect(field(page)).toHaveValue('Buy milk and eggs')
+  await page.keyboard.type('!')
+  await page.keyboard.press('Escape')
+  await expect.poll(words(request)).toEqual(['Buy milk and eggs!'])
+  expect(asked).toHaveLength(2)
+  expect(await inks(request)).toBe(0)
+  await expect(page.getByRole('button', { name: 'Pen', exact: true })).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('a Pencil tap in open words moves the caret, and the writing lands there', async ({ page, request }) => {
+  await open(page, request, [['big']])
+  await take(page, 'Text')
+  await penTap(page, 300, 300)
+  await expect(field(page)).toBeFocused()
+  await page.keyboard.type('the dog')
+  const at = await field(page).boundingBox()
+  // just after "the "
+  const x = await field(page).evaluate(f => {
+    const pen = document.createElement('canvas').getContext('2d')
+    pen.font = getComputedStyle(f).font
+    return pen.measureText('the ').width
+  })
+  await penTap(page, at.x + x + 1, at.y + at.height / 2)
+  expect(await field(page).evaluate(f => [f.selectionStart, f.selectionEnd])).toEqual([4, 4])
+  await scrawl(page, at.x + 20, at.y)
+  await expect(field(page)).toHaveValue('the big dog')
+  expect(await field(page).evaluate(f => f.selectionEnd)).toBe(8)
+})
+
+test('the pen writes in a shape whose words are open', async ({ page, request }) => {
+  const box = { ...look, id: 'b', type: 'rectangle', x: 300, y: 300, width: 300, height: 120, label: { text: 'Queue' } }
+  await open(page, request, [['of jobs']], [box])
+  await take(page, 'Pen')
+  await twoTaps(page, 450, 360)
+  await scrawl(page, 320, 385, 2)
+  await expect(field(page)).toHaveValue('Queue of jobs')
+  await page.keyboard.press('Escape')
+  await expect.poll(words(request)).toEqual(['Queue of jobs'])
+  expect(await inks(request)).toBe(0)
+})
+
+test('ink not read yet when the words are closed still goes into them', async ({ page, request }) => {
+  await open(page, request, [['late']])
+  await take(page, 'Text')
+  await penTap(page, 300, 300)
+  await expect(field(page)).toBeFocused()
+  await page.keyboard.type('never')
+  await scrawl(page, 390, 290)
+  await page.keyboard.press('Escape')
+  await expect.poll(words(request)).toEqual(['never late'])
+  await expect.poll(() => inks(request)).toBe(0)
+})
+
+test('with no answer in open words the ink stays, and Try again types it', async ({ page, request }) => {
+  await open(page, request, [null, ['again']])
+  await take(page, 'Text')
+  await penTap(page, 300, 300)
+  await expect(field(page)).toBeFocused()
+  await scrawl(page, 310, 290)
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await page.keyboard.press('Escape')
+  await expect.poll(words(request)).toEqual(['again'])
+  await expect.poll(() => inks(request)).toBe(0)
+})
+
+test('the Pencil away from open words closes them: a tap leaves no dot, a small o is drawn', async ({
+  page,
+  request,
+}) => {
+  await open(page, request, [])
+  await take(page, 'Text')
+  await penTap(page, 300, 300)
+  await expect(field(page)).toBeFocused()
+  await page.keyboard.type('words')
+  await penTap(page, 800, 600)
+  await expect(field(page)).toHaveCount(0)
+  await expect.poll(words(request)).toEqual(['words'])
+  expect(await inks(request)).toBe(0)
+
+  await twoTaps(page, 330, 300)
+  await fire(page, 'pointerdown', 800, 600)
+  for (const [x, y] of [
+    [812, 606],
+    [812, 618],
+    [800, 622],
+    [792, 612],
+    [800, 600],
+  ])
+    await fire(page, 'pointermove', x, y)
+  await fire(page, 'pointerup', 800, 600)
+  await expect(field(page)).toHaveCount(0)
+  await expect.poll(() => inks(request)).toBe(1)
+})
+
+test('ink in an empty shape becomes its label', async ({ page, request }) => {
+  await open(
+    page,
+    request,
+    [['Queue']],
+    [{ ...look, id: 'b', type: 'rectangle', x: 300, y: 300, width: 200, height: 90 }],
+  )
+  await take(page, 'Text')
+  await scrawl(page, 330, 320)
+  await expect.poll(words(request)).toEqual(['Queue'])
+  const [label] = await texts(request)
+  expect(label.containerId).toBe('b')
+  expect(Math.abs(label.x + label.width / 2 - 400)).toBeLessThan(2)
+  const shape = (await live(request)).find(e => e.type === 'rectangle')
+  expect(shape.boundElements).toEqual([{ type: 'text', id: label.id }])
+})
+
+test('Text stays in hand while the Pencil writes, and a finger still opens a box', async ({ page, request }) => {
+  await open(page, request, [['one']])
+  await take(page, 'Text')
+  const button = page.getByRole('toolbar', { name: 'Tools' }).getByRole('button', { name: 'Text', exact: true })
+  await scrawl(page, 300, 300)
+  await expect(button).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(words(request)).toEqual(['one'])
+  await page.waitForTimeout(600) // a finger right after the Pencil is the palm
+  await tap(page, 700, 500)
+  await expect(field(page)).toBeFocused()
 })

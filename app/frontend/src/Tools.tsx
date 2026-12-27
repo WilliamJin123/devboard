@@ -6,7 +6,7 @@ import type { AppState, ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/t
 import { type RefObject, useEffect, useRef, useState } from 'react'
 import { Eraser } from './Eraser'
 import { restyle } from './edits'
-import { focusCanvas, hand, keepKeys, lent, type ToolType } from './hand'
+import { focusCanvas, hand, keepKeys, keepWords, lent, type ToolType } from './hand'
 import {
   AppWindow,
   Arrow,
@@ -27,7 +27,6 @@ import {
   Slash,
   Square,
   Type,
-  WriteText,
 } from './icons'
 import { followInk, inkState, type Pen, penNow, takeUp } from './ink'
 import { DEVICE } from './names'
@@ -37,7 +36,6 @@ import { atHand, type ShapeName } from './shapes'
 import { canDictate } from './speech'
 import { MARKER_COLORS, PEN_COLORS } from './tune'
 import { useCanvas } from './useCanvas'
-import { useReader } from './Write'
 
 export type Panel = 'shapes' | 'icons' | 'voice' | 'scratch' | null
 
@@ -78,21 +76,21 @@ const COLOR_WORDS: Record<string, string> = {
 function useBackToPen(api: ExcalidrawImperativeAPI) {
   useEffect(() => {
     let was: ToolType = api.getAppState().activeTool.type
-    let owed = false
     return api.onChange(() => {
       followInk(api)
       const s = api.getAppState()
       const tool = s.activeTool.type
       if (tool !== was) {
-        owed =
+        hand.owed =
           tool === 'selection' &&
           DRAWN.has(was) &&
           hand.held === null &&
           (hand.last === 'pen' || (hand.last === 'touch' && DEVICE === 'iPad'))
         was = tool
       }
-      if (!owed || s.newElement || s.multiElement || s.editingTextElement || s.selectedElementsAreBeingDragged) return
-      owed = false
+      if (!hand.owed || s.newElement || s.multiElement || s.editingTextElement || s.selectedElementsAreBeingDragged)
+        return
+      hand.owed = false
       setTimeout(() => {
         if (api.getAppState().activeTool.type !== 'selection' || api.getAppState().editingTextElement) return
         if (hand.last === 'pen') takeUp(api, penNow())
@@ -108,11 +106,9 @@ export function Tools(props: {
   styleOpen: boolean
   setStyleOpen: (on: boolean) => void
   plus: RefObject<HTMLButtonElement>
-  connected: boolean
 }) {
   const { api } = props
   const c = useCanvas(api)
-  const reads = useReader(props.connected)
   const [shapesOpen, setShapesOpen] = useState(false)
   const styleButton = useRef<HTMLButtonElement>(null)
   useBackToPen(api)
@@ -133,6 +129,7 @@ export function Tools(props: {
     return () => window.removeEventListener('resize', place)
   }, [props.styleOpen])
   useEffect(keepKeys, [])
+  useEffect(keepWords, [])
   // Find takes its place
   const { styleOpen, setStyleOpen } = props
   useEffect(() => {
@@ -271,25 +268,12 @@ export function Tools(props: {
         className="bar-btn"
         aria-label="Text"
         aria-pressed={!!is('text')}
+        // on an iPad the Pencil writes with it too (Write.tsx)
         title="Text  T"
         onClick={() => pick('text')}
       >
         <Type size={20} />
       </button>
-      {reads && (
-        <button
-          type="button"
-          className="bar-btn write-btn"
-          aria-label="Write text"
-          aria-pressed={!!is('freedraw') && penNow() === 'write'}
-          title={props.connected ? 'Write, and it turns into text' : 'Needs the Mac'}
-          // the pen in hand is not taken away by a short break in the line
-          disabled={!props.connected && penNow() !== 'write'}
-          onClick={() => pen('write')}
-        >
-          <WriteText size={20} />
-        </button>
-      )}
       <Menu.Root modal={false}>
         <Menu.Trigger
           ref={props.plus}

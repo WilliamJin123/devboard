@@ -83,6 +83,38 @@ const guidesSkipArrows = () => {
   }
 }
 
+// Local patch: words stay open while another tab or app is in front, and open with the caret after the last letter,
+// not all picked. Excalidraw closes them when the window loses the keyboard; the field is still the active one then.
+const keepWords = () => {
+  let done = false
+  return {
+    name: 'keep-words',
+    apply: 'build',
+    transform(code, id) {
+      if (!id.includes('@excalidraw/excalidraw') || !code.includes('properties-trigger')) return null
+      const out = code
+        .replace(
+          /([\w$]+)\.onblur=([\w$]+),([\w$]+\|\|\1\.focus\(\))/,
+          '$1.onblur=()=>document.activeElement===$1||$2(),$3',
+        )
+        .replace(
+          /(\.onblur=null,window\.addEventListener\("pointerup",[\w$]+\)),window\.addEventListener\("blur",[\w$]+\)/,
+          '$1',
+        )
+        .replace(/!1;[\w$]+&&([\w$]+)\.select\(\),/, '!1;$1.setSelectionRange($1.value.length,$1.value.length),')
+      const changed = [/\.onblur=\(\)=>document/, /\.setSelectionRange\(([\w$]+)\.value\.length,/].every(r =>
+        r.test(out),
+      )
+      if (!changed || /"blur",[\w$]+\)\},[\w$]+=[\w$]+=>\{let [\w$]+=[\w$]+\?\.target;if/.test(out)) return null
+      done = true
+      return { code: out, map: null }
+    },
+    buildEnd(error) {
+      if (!error && !done) throw new Error('keep-words: text editor code not found')
+    },
+  }
+}
+
 // Local patch: the canvas is clear, so the paper (frontend/src/Paper.tsx) shows through. A picture of a page
 // still gets white behind it.
 const whiteExport = () => {
@@ -218,6 +250,7 @@ export default defineConfig({
     crowFeetEnds(),
     arrowWords(),
     guidesSkipArrows(),
+    keepWords(),
     whiteExport(),
     ownFonts(),
     launchScreens(),

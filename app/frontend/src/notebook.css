@@ -443,7 +443,6 @@ body:has(.strip) .cover { align-items: start; padding-top: calc(env(safe-area-in
   .dot { width: 46px; }
   /* one row of tools, down to a Slide Over window (320); a finger moves the page, so the hand shows only for a mouse */
   .tools .bar-btn { width: min(44px, (100vw - 24px) / 8); }
-  .tools:has(.write-btn) .bar-btn { width: min(40px, (100vw - 24px) / 9); }
   @media (pointer: coarse) { .hand-btn { display: none; } }
   @media not (pointer: coarse) { .tools .bar-btn { width: min(40px, (100vw - 24px) / 9); } }
   .zoom, .redo { display: none; }

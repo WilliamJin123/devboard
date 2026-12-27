@@ -7,13 +7,13 @@
 // pointerdown; the person's tool comes back when the Pencil lands.
 // Palm rejection: a touch while the Pencil is down or just lifted is the writing hand, and so is a touch still
 // down when the Pencil lands. What such a touch moved goes back.
+// While words are open the Pencil writes in them (inBox.ts); beside them it puts them down and draws.
 // With Select in hand on an iPad, taps of a finger or the Pencil gather: each adds a thing to what is picked, or drops it.
-import { CaptureUpdateAction } from '@excalidraw/excalidraw'
 import type { AppState, ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { useEffect } from 'react'
 import { flushSync } from 'react-dom'
 import { hand, inHand, lent, type ToolType } from './hand'
-import { penNow } from './ink'
+import { dabbed, penNow, takeUp, undraw } from './ink'
 import { DEVICE } from './names'
 import { pinching } from './pinch'
 import { type Hit, hitAt, holdPoint, onSelection, wholeOf } from './reach'
@@ -73,6 +73,8 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
       view: Pick<AppState, 'scrollX' | 'scrollY' | 'zoom'> | null = null
     let tapped = { t: Number.NEGATIVE_INFINITY, x: 0, y: 0 }, // the last tap of one finger
       twice = false
+    let closing: number | null = null // the Pencil that landed beside open words
+    let boxed = false // the last Pencil went to words that are open
     const pinch = pinching(api)
 
     const tool = () => api.getAppState().activeTool.type
@@ -123,6 +125,10 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
     lent.pen = () => {
       hand.held = 'freedraw'
     }
+    lent.tap = (x, y) => {
+      flushSync(() => tell('pointerdown', 1, { x, y })) // the box is made by the lift, from what this left
+      tell('pointerup', 1, { x, y })
+    }
     const onCanvas = (e: Event) => e.target instanceof HTMLCanvasElement && e.target.classList.contains('interactive')
     const swallow = (e: Event) => {
       e.stopImmediatePropagation()
@@ -160,13 +166,8 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
       const erases = putBack && tool() === 'eraser'
       if (erases)
         set('selection') // a lift with another tool lets go of what the eraser had marked
-      else if (putBack && drawn) {
-        api.updateScene({
-          elements: api.getSceneElementsIncludingDeleted().filter(e => e.id !== drawn.id),
-          appState: { newElement: null } as never,
-          captureUpdate: CaptureUpdateAction.NEVER,
-        })
-      } else if (putBack && dragged) tell('pointermove', id, at)
+      else if (putBack && drawn) undraw(api)
+      else if (putBack && dragged) tell('pointermove', id, at)
       tell('pointerup', id, at)
       if (erases) set('eraser')
       if (putBack && picks) show(before)
@@ -244,8 +245,13 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
       if (fingers.size) palmsNow()
       pinch.stop()
       // words being typed are put down first; Excalidraw would drop the stroke with them
-      if (hand.held !== null && api.getAppState().editingTextElement)
-        (document.activeElement as HTMLElement | null)?.blur()
+      if ((hand.held !== null || hand.owed) && api.getAppState().editingTextElement) {
+        const { owed } = hand // the blur may already count it as given back, but only after this stroke
+        ;(document.activeElement as HTMLElement | null)?.blur()
+        closing = e.pointerId
+        if (owed) flushSync(() => takeUp(api, penNow()))
+        hand.owed = false
+      }
       restore()
       even(e)
       if (tool() === 'selection') dotUnder(scenePoint(api, { x: e.clientX, y: e.clientY }))
@@ -287,6 +293,12 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
         swallow(e)
         return
       }
+      if (e.pointerType === 'pen' && lent.box?.(e)) {
+        if (fingers.size) palmsNow()
+        boxed = true
+        return swallow(e)
+      }
+      if (e.pointerType === 'pen') boxed = false
       if (!onCanvas(e)) return
       hand.last = e.pointerType
       if (hand.held !== null && tool() !== 'selection') hand.held = null // another tool was picked on the bar
@@ -353,7 +365,7 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
     const move = (e: PointerEvent) => {
       if (ours) return
       if (e.pointerType === 'pen') penAt = e.timeStamp // a hovering Pencil counts: the hand is on the glass
-      if (palms.has(e.pointerId)) return swallow(e)
+      if (palms.has(e.pointerId) || (pens.has(e.pointerId) && lent.box?.(e))) return swallow(e)
       if (e.buttons) even(e)
       const f = fingers.get(e.pointerId)
       if (!f) return
@@ -384,7 +396,14 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
         pressed = null
         if (Math.hypot(e.clientX - click.at.x, e.clientY - click.at.y) < DRAG_PX) setTimeout(() => settle(e, click))
       }
-      if (pens.delete(e.pointerId)) penAt = e.timeStamp
+      const pen = pens.delete(e.pointerId)
+      if (pen) penAt = e.timeStamp
+      if (pen && lent.box?.(e)) return swallow(e)
+      // a tap beside open words closes them and leaves no dot
+      if (closing === e.pointerId) {
+        if (dabbed(api)) undraw(api)
+        closing = null
+      }
       if (palms.delete(e.pointerId)) return swallow(e)
       const f = fingers.get(e.pointerId)
       if (!f) return
@@ -426,8 +445,11 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
 
     // The system took the touch: a palm, or its own swipe
     const cancel = (e: PointerEvent) => {
+      const pen = pens.delete(e.pointerId)
+      closing = null
+      if (pen && lent.box?.(e)) return swallow(e)
       // Excalidraw is not told: a shape or an arrow half drawn would hang, and the next one would not start
-      if (pens.delete(e.pointerId) && ![null, 'freedraw'].includes(api.getAppState().newElement?.type ?? null))
+      if (pen && ![null, 'freedraw'].includes(api.getAppState().newElement?.type ?? null))
         tell('pointerup', e.pointerId, { x: e.clientX, y: e.clientY })
       pressed = null
       if (palms.delete(e.pointerId)) return swallow(e)
@@ -449,6 +471,8 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
     // Excalidraw drops the selection when a second finger lands, and takes any two quick touches for a double tap,
     // however far apart. Two taps of one finger in one place reach it as a double click.
     const touch = (e: TouchEvent) => {
+      // the Pencil writes in open words: the iPad's own writing in fields stays out of it
+      if (boxed && e.cancelable) return swallow(e)
       if (!onCanvas(e)) return
       if (e.type === 'touchstart' || e.touches.length) swallow(e)
       if (e.type !== 'touchstart' || !twice || e.touches.length > 1) return
@@ -475,7 +499,7 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
     ]
     for (const [type, f] of on) window.addEventListener(type, f as EventListener, opts)
     return () => {
-      lent.selection = lent.pen = null
+      lent.selection = lent.pen = lent.tap = null
       hand.pinching = () => false
       pinch.stop()
       for (const [type, f] of on) window.removeEventListener(type, f as EventListener, opts)

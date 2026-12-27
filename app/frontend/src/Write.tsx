@@ -1,7 +1,8 @@
-// The writing pen: what the Pencil writes turns into text once it rests. The strokes are ordinary ink until the Mac has
-// read them (inkLines.ts sorts them, src/server/handwriting.ts reads), so with no answer the ink stays, and one undo
-// brings it back. Ink on, beside or below the last text, or a picked one, goes on with that text.
-import { CaptureUpdateAction, convertToExcalidrawElements } from '@excalidraw/excalidraw'
+// Text in hand: the Pencil writes, and once it rests the writing turns into text; a tap opens a text box, as a finger's
+// does. The strokes are ordinary ink until the Mac has read them (inkLines.ts sorts them, src/server/handwriting.ts
+// reads), so with no answer the ink stays, and one undo brings it back. Ink beside or below the last text goes on with
+// it; ink on a text or in a shape goes in there. Words that are open: inBox.ts.
+import { CaptureUpdateAction, convertToExcalidrawElements, restoreElements } from '@excalidraw/excalidraw'
 import type {
   ExcalidrawElement,
   ExcalidrawFreeDrawElement,
@@ -9,24 +10,30 @@ import type {
 } from '@excalidraw/excalidraw/element/types'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { getJson, post } from './api'
 import { edited } from './edits'
-import { penNow } from './ink'
-import { forReader, isMark, type Piece, piecesOf } from './inkLines'
+import { hand, inHand, lent } from './hand'
+import { inBox, nearInk } from './inBox'
+import { dabbed, endWriting, inkState, penNow, takeUp, undraw } from './ink'
+import { forReader, isMark, type Piece, piecesOf, type Stroke } from './inkLines'
+import { inkOver } from './inkOver'
 import { nearestSize, reworded, wordsPicked } from './letters'
 import { DEVICE } from './names'
+import { holds } from './reach'
 import { say } from './toast'
-import { INK_FADE_MS, INK_TO_SIZE, WRITE_REST_MS } from './tune'
+import { INK_TO_SIZE, WRITE_REST_MS } from './tune'
 import { fontsFor } from './utils/fonts'
-import { toScreen } from './view'
+import { type Point, scenePoint } from './view'
 
 type El = ExcalidrawElement
 /** The text that new ink may go on with. right, top, bottom: where the ink of its last line was. */
 type Last = { id: string; right: number; top: number; bottom: number }
 
+const LABEL_PART = 5
 const KEY = 'canvas-reads-ink'
 /** Whether the Mac can read handwriting; known from the last time while it is away. Only an iPad asks: it has a Pencil. */
-export function useReader(connected: boolean): boolean {
+function useReader(connected: boolean): boolean {
   const [reads, setReads] = useState(() => {
     try {
       return DEVICE === 'iPad' && localStorage.getItem(KEY) === '1'
@@ -75,44 +82,46 @@ function joint(all: readonly El[], text: ExcalidrawTextElement, last: Last, ink:
   return y > foot && line.top < Math.max(foot, last.bottom) + 1.5 * tall && ink.x1 < right ? '\n' : null
 }
 
-/** The ink fades where it was, over the text that took its place. */
-function fade(api: ExcalidrawImperativeAPI, ink: readonly ExcalidrawFreeDrawElement[]): void {
-  const root = document.querySelector('.canvas-hold .excalidraw')
-  const first = ink[0]
-  if (!root || !first) return
-  const { offsetLeft, offsetTop, zoom } = api.getAppState()
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
-  svg.setAttribute('class', 'ink-fade')
-  const g = svg.appendChild(document.createElementNS(svg.namespaceURI, 'g')) as SVGGElement
-  for (const e of ink) {
-    const path = g.appendChild(document.createElementNS(svg.namespaceURI, 'path'))
-    const at = e.points.map(([x, y]) => {
-      const p = toScreen(api, { x: e.x + x, y: e.y + y, w: 0, h: 0 })
-      return `${(p.x - offsetLeft).toFixed(1)} ${(p.y - offsetTop).toFixed(1)}`
-    })
-    path.setAttribute('d', `M${at.join('L')}`)
-    path.setAttribute('stroke', e.strokeColor)
-    path.setAttribute('stroke-width', String(e.strokeWidth * 3 * zoom.value)) // about what a light hand draws
-  }
-  root.append(svg)
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches
-  const end = still ? { opacity: 0 } : { opacity: 0, filter: 'blur(4px)' }
-  g.animate([{ opacity: 1, ...(!still && { filter: 'blur(0)' }) }, end], {
-    duration: INK_FADE_MS,
-    easing: 'cubic-bezier(.23, 1, .32, 1)',
-    fill: 'forwards',
-  }).finished.finally(() => svg.remove())
+/** What this ink is written on, when it does not go on with the last text: a text, or a shape with nothing else in it. */
+function under(all: readonly El[], ink: Piece): { text?: ExcalidrawTextElement; box?: El } {
+  const [x, y] = [(ink.x1 + ink.x2) / 2, (ink.y1 + ink.y2) / 2]
+  const on = all.filter(e => !e.locked && !e.angle && x > e.x && x < e.x + e.width && y > e.y && y < e.y + e.height)
+  const text = on.findLast((e): e is ExcalidrawTextElement => e.type === 'text')
+  if (text && !all.some(e => e.id === text.containerId && e.locked)) return { text }
+  const box = on
+    .filter(e => ['rectangle', 'ellipse', 'diamond'].includes(e.type) && !holds(all, e))
+    .sort((a, b) => a.width * a.height - b.width * b.height)[0]
+  if (!box) return {}
+  const label = all.find((e): e is ExcalidrawTextElement => e.type === 'text' && e.containerId === box.id)
+  // a few letters in the corner of a big area are a note there, not its name
+  return label ? { text: label } : ink.x2 - ink.x1 > box.width / LABEL_PART ? { box } : {}
 }
 
-export function Write({ api, flush }: { api: ExcalidrawImperativeAPI; flush: () => Promise<void> }) {
-  const send = useRef(flush)
-  send.current = flush
+/** This ink in Excalidraw's own form. */
+const asStrokes = (ink: Stroke[], color: string): ExcalidrawFreeDrawElement[] =>
+  restoreElements(
+    ink.map(points => {
+      const [x, y] = points[0] ?? [0, 0]
+      const look = { strokeColor: color, strokeWidth: inkState('write').currentItemStrokeWidth, simulatePressure: true }
+      return { type: 'freedraw', x, y, points: points.map(p => [p[0] - x, p[1] - y]), pressures: [], ...look }
+    }) as never,
+    null,
+    { refreshDimensions: true },
+  ) as ExcalidrawFreeDrawElement[]
+
+type Props = { api: ExcalidrawImperativeAPI; flush: () => Promise<void>; connected: boolean }
+export function Write({ api, flush, connected }: Props) {
+  const reads = useReader(connected) && connected
+  const now = useRef({ flush, reads })
+  now.current = { flush, reads }
   useEffect(() => {
     const drawn = new Set<string>() // strokes not read yet, on any page: they wait for the next rest there
     let last: Last | null = null
     let timer = 0
     let down = false
+    let writes: Point | null = null // the stroke under way is Text's, from here
     let round = 0 // a new stroke makes an answer under way too old
+    let unanswered = false
 
     const onCanvas = (e: Event) => e.target instanceof HTMLCanvasElement && e.target.classList.contains('interactive')
     const later = () => {
@@ -150,6 +159,7 @@ export function Write({ api, flush }: { api: ExcalidrawImperativeAPI; flush: () 
       const [words] = await Promise.all([read(pieces), fontsFor([{ type: 'text', fontFamily } as { type: string }])])
       if (mine !== round) return // the lift of the new stroke asks again, for all of it
       if (busy() || stamp() !== asked) return later() // moved, undone or erased meanwhile
+      unanswered = !words
       if (words) return put(pieces, strokes, words)
       say('The Mac did not answer. Your ink stays.', { 'Try again': () => void turn() })
     }
@@ -172,15 +182,18 @@ export function Write({ api, flush }: { api: ExcalidrawImperativeAPI; flush: () 
         const own = piece.strokes.flatMap(i => strokes[i] ?? [])
         const pen = own[0]
         if (!said || !first || !foot || !pen) continue
-        const text = all.find((e): e is ExcalidrawTextElement => e.type === 'text' && e.id === last?.id)
-        const between = text && last ? joint(all, text, last, piece) : null
-        let id = text?.id ?? ''
-        if (text && between !== null) {
-          const old = text.originalText
-          const changed = reworded(all, text, old ? old + between + said : said)
-          for (const e of changed) next.set(e.id, e)
+        const go = (text: ExcalidrawTextElement, to: string) => {
+          for (const e of reworded(all, text, to)) next.set(e.id, e)
           all = all.map(e => next.get(e.id) ?? e)
-        } else {
+          return text.id
+        }
+        const rest = () => all.filter(e => !strokes.some(s => s.id === e.id))
+        const before = all.find((e): e is ExcalidrawTextElement => e.type === 'text' && e.id === last?.id)
+        const between = before && last ? joint(all, before, last, piece) : null
+        const { text, box } = before && between !== null ? { text: before } : under(rest(), piece)
+        let id = ''
+        if (text) id = go(text, text.originalText ? text.originalText + (between ?? ' ') + said : said)
+        else {
           const fontSize = nearestSize(piece.letter * INK_TO_SIZE)
           const [el] = convertToExcalidrawElements([
             {
@@ -194,10 +207,17 @@ export function Write({ api, flush }: { api: ExcalidrawImperativeAPI; flush: () 
             },
           ])
           if (!el) continue
-          const placed = { ...el, frameId: pen.frameId } as El
+          const inside = box && { containerId: box.id, textAlign: 'center', verticalAlign: 'middle' }
+          const placed = { ...el, frameId: pen.frameId, ...inside } as ExcalidrawTextElement
           made.push(placed)
           all = [...all, placed]
           id = placed.id
+          if (box) {
+            const boundElements = [...(box.boundElements ?? []), { type: 'text' as const, id }]
+            next.set(box.id, edited(box, { boundElements } as Partial<El>))
+            all = all.map(e => next.get(e.id) ?? e)
+            go(placed, said)
+          }
         }
         last = { id, right: piece.x2, top: foot.top, bottom: foot.bottom }
         for (const e of own) next.set(e.id, edited(e, { isDeleted: true } as Partial<typeof e>))
@@ -212,25 +232,77 @@ export function Write({ api, flush }: { api: ExcalidrawImperativeAPI; flush: () 
         elements: [...api.getSceneElementsIncludingDeleted().map(e => next.get(e.id) ?? e), ...fresh],
         captureUpdate: CaptureUpdateAction.IMMEDIATELY,
       })
-      fade(api, gone)
-      void send.current() // words and ink go up together, before anyone else writes in this text
+      const over = inkOver(api)
+      for (const e of gone)
+        over?.add(
+          e.points.map(([x, y]) => [e.x + x, e.y + y] as const),
+          e.strokeColor,
+          e.strokeWidth,
+        )
+      over?.fade()
+      void now.current.flush() // words and ink go up together, before anyone else writes in this text
     }
 
+    const goOnWith = (t: ExcalidrawTextElement) => {
+      last = { id: t.id, right: t.x + t.width, top: t.y, bottom: t.y + t.height }
+    }
     // before Touch.tsx hears of it: it lets go of what is picked
     const land = (e: PointerEvent) => {
       if (e.pointerType === 'touch' || !onCanvas(e)) return
       down = true
       round++
       window.clearTimeout(timer)
+      const s = api.getAppState()
+      if (e.pointerType !== 'pen' || inHand(s.activeTool.type) !== 'text' || s.editingTextElement) return
+      if (e.button || !now.current.reads) return
       const [text, more] = wordsPicked(api)
-      if (penNow() === 'write' && text && !more)
-        last = { id: text.id, right: text.x + text.width, top: text.y, bottom: text.y + text.height }
+      if (text && !more) goOnWith(text)
+      flushSync(() => takeUp(api, 'write', s.currentItemStrokeColor))
+      writes = { x: e.clientX, y: e.clientY }
     }
     const lift = (e: PointerEvent) => {
       if (e.pointerType === 'touch' || !down) return
       down = false
+      if (writes) {
+        const [at, lifted] = [writes, e.type === 'pointerup']
+        writes = null
+        const under = api.getAppState().newElement?.id
+        const waiting = ink().filter(s => s.id !== under)
+        // beside ink that waits to be read it is the dot of an i
+        const dot =
+          !unanswered &&
+          nearInk(
+            waiting.map(s => s.points.map(([x, y]) => [s.x + x, s.y + y] as const)),
+            scenePoint(api, at),
+            api.getAppState().zoom.value,
+          )
+        const tap = lifted && dabbed(api) && !dot
+        if (tap) undraw(api)
+        else unanswered = false
+        // Excalidraw ends the stroke on this same event, after us
+        setTimeout(() => {
+          endWriting(api)
+          if (!tap) return
+          hand.last = 'pen'
+          lent.tap?.(at.x, at.y)
+        })
+      }
       if (drawn.size) later()
     }
+    // Words closed with ink not read yet: it is ink on the canvas now, to be read into the same text
+    const give = (id: string, strokes: Stroke[]) => {
+      const all: readonly El[] = api.getSceneElementsIncludingDeleted()
+      const text = all.find((e): e is ExcalidrawTextElement => e.type === 'text' && e.id === id)
+      if (!text) return // another page
+      const made = asStrokes(strokes, text.strokeColor)
+      for (const e of made) drawn.add(e.id)
+      if (!text.isDeleted) goOnWith(text)
+      api.updateScene({ elements: [...all, ...made], captureUpdate: CaptureUpdateAction.IMMEDIATELY })
+      round++
+      later()
+    }
+    const box = inBox(api, { reads: () => now.current.reads, read, give })
+    lent.box = box.take
     const off = api.onChange(() => {
       const stroke = api.getAppState().newElement
       if (stroke?.type === 'freedraw' && penNow() === 'write') drawn.add(stroke.id)
@@ -240,6 +312,8 @@ export function Write({ api, flush }: { api: ExcalidrawImperativeAPI; flush: () 
     window.addEventListener('pointercancel', lift, true)
     return () => {
       off()
+      box.stop()
+      lent.box = null
       window.clearTimeout(timer)
       window.removeEventListener('pointerdown', land, true)
       window.removeEventListener('pointerup', lift, true)

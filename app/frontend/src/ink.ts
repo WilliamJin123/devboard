@@ -1,11 +1,12 @@
-// The pen, the highlighter and the writing pen (its ink turns into text: Write.tsx). Excalidraw draws all with its one
-// pen tool; each keeps its own color and width on this device. While one is in hand Excalidraw's state is the truth and this follows it, so a change made in the
-// style panel counts too.
+// The pen, the highlighter and what the Pencil writes with while Text is in hand (its ink turns into text: Write.tsx).
+// Excalidraw draws all with its one pen tool; each keeps its own color and width on this device. While one is in hand
+// Excalidraw's state is the truth and this follows it, so a change made in the style panel counts too.
 import { CaptureUpdateAction } from '@excalidraw/excalidraw'
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import type { AppState, ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
+import { flushSync } from 'react-dom'
 import { hand, inHand } from './hand'
-import { MARKER_COLORS, MARKER_OPACITY, MARKER_WIDTH, PEN_COLORS, PEN_WIDTH } from './tune'
+import { DRAG_PX, MARKER_COLORS, MARKER_OPACITY, MARKER_WIDTH, PEN_COLORS, PEN_WIDTH } from './tune'
 
 export type Pen = 'pen' | 'marker' | 'write'
 type Ink = { color: string; width: number }
@@ -50,6 +51,30 @@ export function takeUp(api: ExcalidrawImperativeAPI, pen: Pen, color?: string): 
   api.updateScene({ appState: inkState() as AppState })
   hand.held = null
   api.setActiveTool({ type: 'freedraw' })
+}
+
+/** Text in hand draws ink only while the Pencil writes: then it is the text tool again, and the next pen is the pen. */
+export function endWriting(api: ExcalidrawImperativeAPI): void {
+  if (inks.now !== 'write') return
+  if (api.getAppState().activeTool.type === 'freedraw') flushSync(() => api.setActiveTool({ type: 'text' }))
+  keep({ ...inks, now: 'pen' }) // after the tool: followInk would give the pen this ink's color
+}
+
+/** The stroke under way is only a dot so far. Not from where the pen is: an o ends where it began. */
+export function dabbed(api: ExcalidrawImperativeAPI): boolean {
+  const { newElement: e, zoom } = api.getAppState()
+  return e?.type === 'freedraw' && Math.max(e.width, e.height) * zoom.value < DRAG_PX
+}
+
+/** The stroke under way goes, as if the pen had never landed. */
+export function undraw(api: ExcalidrawImperativeAPI): void {
+  const drawn = api.getAppState().newElement
+  if (!drawn) return
+  api.updateScene({
+    elements: api.getSceneElementsIncludingDeleted().filter(e => e.id !== drawn.id),
+    appState: { newElement: null } as never,
+    captureUpdate: CaptureUpdateAction.NEVER,
+  })
 }
 
 const SHAPES = new Set(['rectangle', 'diamond', 'ellipse', 'arrow', 'line', 'text', 'frame'])

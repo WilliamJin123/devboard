@@ -1,6 +1,7 @@
 // The app opens from this device, so a new build waits until it can swap in unseen: at launch, or when the
 // person comes back after a while. Every edit is in IndexedDB, so the reload loses nothing.
 import { registerSW } from 'virtual:pwa-register'
+import { wordsOpen } from './hand'
 import { AWAY_BEFORE_UPDATE_MS } from './tune'
 
 export function keepAppFresh(): void {
@@ -20,6 +21,7 @@ export function keepAppFresh(): void {
   })
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') hiddenAt = Date.now()
-    else if (ready && Date.now() - hiddenAt > AWAY_BEFORE_UPDATE_MS) void swap(true)
+    // words left open are open on return: the build waits for the next time
+    else if (ready && !wordsOpen() && Date.now() - hiddenAt > AWAY_BEFORE_UPDATE_MS) void swap(true)
   })
 }

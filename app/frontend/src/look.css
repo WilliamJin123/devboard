@@ -167,7 +167,7 @@ textarea, input { caret-color: var(--accent); }
 /* The phone has room for the panel or the bar, not both. */
 @media (max-width: 720px), (max-height: 500px) { :root[data-style-hidden="0"] .sel-bar { display: none; } }
 .sel-bar .bin { color: var(--bad); }
-.ink-fade { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; overflow: visible; pointer-events: none; fill: none; stroke-linecap: round; stroke-linejoin: round; filter: var(--theme-filter); }
+.ink-over { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; overflow: visible; pointer-events: none; fill: none; stroke-linecap: round; stroke-linejoin: round; filter: var(--theme-filter); }
 .stroke-btn .aa { font-size: 19px; font-weight: 500; }
 
 /* Shapes and icons: the panel (ShapePanel.tsx) and the twelve under the button (Tools.tsx) */

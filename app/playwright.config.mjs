@@ -1,12 +1,33 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { defineConfig } from '@playwright/test'
 
+const alive = pid => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (err) {
+    return err.code === 'EPERM'
+  }
+}
+const remove = dir => rmSync(dir, { recursive: true, force: true, maxRetries: 5 })
+
 // A throwaway boards folder, as agent.mjs lays out: the page waits for a board before it draws.
-const boards = mkdtempSync(join(tmpdir(), 'devboard-test-'))
-mkdirSync(join(boards, 'projects', 'main'), { recursive: true })
-writeFileSync(join(boards, 'current'), 'main')
+// One per run, `<tmp>/devboard-tests/<pid>`, gone when the run ends; the next run sweeps a killed run's.
+function boardsFolder() {
+  const all = join(tmpdir(), 'devboard-tests')
+  mkdirSync(all, { recursive: true })
+  for (const pid of readdirSync(all)) if (!alive(Number(pid))) remove(join(all, pid))
+  const mine = join(all, String(process.pid))
+  mkdirSync(join(mine, 'projects', 'main'), { recursive: true })
+  writeFileSync(join(mine, 'current'), 'main')
+  process.once('exit', () => remove(mine)) // after Playwright has stopped the server
+  return mine
+}
+// Playwright loads this file again in each worker process: those take the run's folder from the env.
+process.env.DEVBOARD_TEST_BOARDS ??= boardsFolder()
+const boards = process.env.DEVBOARD_TEST_BOARDS
 
 // Never attach these destructive fixture tests to an existing user's canvas.
 const port = Number(process.env.CANVAS_TEST_PORT || 51910)

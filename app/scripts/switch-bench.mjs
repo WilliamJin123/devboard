@@ -5,15 +5,15 @@
 // Times count from the click event: switch mark, scene marks (App.tsx), long tasks.
 
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { chromium } from 'playwright'
+import { runFolder } from './test-run.mjs'
 
 const PORT = '3199'
 const U = `http://127.0.0.1:${PORT}`
 const seq = (process.argv[2] ?? 'Big,Mid,Big,Small,Mid,Big').split(',')
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'devboard-bench-'))
+const dir = runFolder()
 fs.mkdirSync(path.join(dir, 'projects', 'main'), { recursive: true })
 Object.assign(process.env, {
   HOST: '127.0.0.1',

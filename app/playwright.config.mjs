@@ -1,28 +1,13 @@
-import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { defineConfig } from '@playwright/test'
-
-const alive = pid => {
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch (err) {
-    return err.code === 'EPERM'
-  }
-}
-const remove = dir => rmSync(dir, { recursive: true, force: true, maxRetries: 5 })
+import { runFolder } from './scripts/test-run.mjs'
 
 // A throwaway boards folder, as agent.mjs lays out: the page waits for a board before it draws.
-// One per run, `<tmp>/devboard-tests/<pid>`, gone when the run ends; the next run sweeps a killed run's.
 function boardsFolder() {
-  const all = join(tmpdir(), 'devboard-tests')
-  mkdirSync(all, { recursive: true })
-  for (const pid of readdirSync(all)) if (!alive(Number(pid))) remove(join(all, pid))
-  const mine = join(all, String(process.pid))
+  const mine = runFolder({ signals: false })
   mkdirSync(join(mine, 'projects', 'main'), { recursive: true })
   writeFileSync(join(mine, 'current'), 'main')
-  process.once('exit', () => remove(mine)) // after Playwright has stopped the server
   return mine
 }
 // Playwright loads this file again in each worker process: those take the run's folder from the env.

@@ -17,6 +17,9 @@ import { chromium } from 'playwright'
 import { expandElementsForExport } from '../dist/core/expand-elements.js'
 import { renderSvgWithExcalidraw } from '../dist/core/render/excalidraw-node/index.js'
 import { mixedScene, pixelFile } from '../tests/browser/fixtures.mjs'
+import { ownChildren } from './test-run.mjs'
+
+ownChildren()
 
 const PORT = 51999
 const BASE = `http://127.0.0.1:${PORT}`

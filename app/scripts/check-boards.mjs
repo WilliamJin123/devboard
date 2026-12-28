@@ -5,13 +5,13 @@ import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { randomUUID as uuid } from 'node:crypto'
 import fs from 'node:fs'
-import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import WebSocket from 'ws'
+import { runFolder } from './test-run.mjs'
 
 const app = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const root = fs.mkdtempSync(path.join(tmpdir(), 'devboard-boards-'))
+const root = runFolder()
 const projects = path.join(root, 'projects')
 const port = Number(process.env.PORT || 36000 + Math.floor(Math.random() * 1500))
 const base = `http://127.0.0.1:${port}`

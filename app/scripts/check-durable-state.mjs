@@ -15,10 +15,10 @@ import {
   unlinkSync,
   writeFileSync,
 } from 'node:fs'
-import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import WebSocket from 'ws'
+import { runFolder } from './test-run.mjs'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
@@ -28,7 +28,7 @@ const runtime = process.env.CANVAS_RUNTIME || process.execPath
 const runtimeName = basename(runtime).toLowerCase()
 const runtimeArgs = runtimeName.includes('bun') ? ['run', serverPath] : [serverPath]
 const firstPort = Number(process.env.PORT || 34000 + Math.floor(Math.random() * 1500))
-const fixtureRoot = mkdtempSync(join(tmpdir(), 'mcp excalidraw durable 状态-'))
+const fixtureRoot = mkdtempSync(join(runFolder(), 'mcp excalidraw durable 状态-'))
 const dataDirectory = join(fixtureRoot, 'canvas data')
 const statePath = join(dataDirectory, 'canvas-state-v1.json')
 const lockPath = join(dataDirectory, 'canvas-state.lock')

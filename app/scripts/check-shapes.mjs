@@ -4,13 +4,13 @@
 import assert from 'node:assert/strict'
 import { execFile, spawn } from 'node:child_process'
 import fs from 'node:fs'
-import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
+import { runFolder } from './test-run.mjs'
 
 const app = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const root = fs.mkdtempSync(path.join(tmpdir(), 'devboard-shapes-'))
+const root = runFolder()
 const port = Number(process.env.PORT || 37600 + Math.floor(Math.random() * 900))
 const base = `http://127.0.0.1:${port}`
 fs.mkdirSync(path.join(root, 'projects/main'), { recursive: true })

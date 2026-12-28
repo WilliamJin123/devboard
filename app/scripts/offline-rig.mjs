@@ -4,9 +4,9 @@ import { spawn } from 'node:child_process'
 import { randomUUID as uuid } from 'node:crypto'
 import fs from 'node:fs'
 import net from 'node:net'
-import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { runFolder } from './test-run.mjs'
 
 const app = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const wait = ms => new Promise(r => setTimeout(r, ms))
@@ -26,7 +26,7 @@ export async function takeBox(page) {
 
 /** `copyOf`: start from a copy of a boards folder (projects/) in place of new pages. */
 export async function startRig(pages = ['main'], { copyOf, port: fixed, door = false } = {}) {
-  const root = fs.mkdtempSync(path.join(tmpdir(), 'devboard-offline-'))
+  const root = fs.mkdtempSync(path.join(runFolder(), 'rig-'))
   const projects = path.join(root, 'projects')
   if (copyOf)
     fs.cpSync(copyOf, projects, {

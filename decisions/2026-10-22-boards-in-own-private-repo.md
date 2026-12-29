@@ -19,7 +19,7 @@ Not recorded.
 
 ## Choice
 
-`projects/` is gitignored here and is its own private repo (`devboard-boards`). The nightly backup parses every `canvas-state-v1.json` first (a broken board stops it), then `git add -A`, commits what [page history](2026-12-22-page-history-in-git.md) has not committed yet as `boards: <day>`, and pushes. Media under `projects/.media/` ride along.
+`projects/` is gitignored here and is its own private repo (`devboard-boards`). The nightly backup parses every `canvas-state-v1.json` first (a broken board stops it), then `git add -A`, commits what [page history](2026-12-22-page-history-in-git.md) has not committed yet as `boards: <day>`, and pushes every version GitHub lacks. `npm run test:restore` clones it and reads every page back (2026-12-29: 30 pages, all bytes equal). Media under `projects/.media/` ride along.
 
 ## When to switch
 

@@ -37,12 +37,12 @@ function serverUrl(port) {
   return `http://127.0.0.1:${port}`
 }
 
-function spawnCanvas(canvasDataDirectory, port, preload) {
+function spawnCanvas(canvasDataDirectory, port, preload, logLevel = 'error') {
   const env = {
     ...process.env,
     PORT: String(port),
     HOST: '127.0.0.1',
-    LOG_LEVEL: 'error',
+    LOG_LEVEL: logLevel,
   }
   if (canvasDataDirectory === null) delete env.EXCALIDRAW_DATA_DIR
   else env.EXCALIDRAW_DATA_DIR = canvasDataDirectory
@@ -170,6 +170,7 @@ let writeFailure
 let memoryOnly
 let memoryOnlyRestart
 let publicationFailure
+let slowDisk
 let failureSocket
 
 try {
@@ -775,18 +776,47 @@ try {
   await stopCanvas(memoryOnlyRestart)
   memoryOnlyRestart = null
 
+  // a save over 250 ms says so in the log; a normal one does not
+  const slowPreload = join(fixtureRoot, 'slow-flush.mjs')
+  writeFileSync(
+    slowPreload,
+    `import fs from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
+const real = fs.fsyncSync
+fs.fsyncSync = fd => {
+  if (globalThis.slowFlush) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200)
+  real(fd)
+}
+syncBuiltinESMExports()
+process.on('SIGUSR2', () => { globalThis.slowFlush = true })
+`,
+  )
+  slowDisk = spawnCanvas(join(fixtureRoot, 'slow disk'), firstPort + 19, slowPreload, 'warn')
+  await waitForHealth(slowDisk)
+  const draw = id => postJson(slowDisk, '/api/elements', { id, type: 'rectangle', x: 0, y: 0, width: 9, height: 9 })
+  assert.equal((await draw('quick')).response.status, 200)
+  assert.doesNotMatch(slowDisk.getOutput(), /Slow save/)
+  slowDisk.child.kill('SIGUSR2')
+  await new Promise(resolve => setTimeout(resolve, 100))
+  assert.equal((await draw('slow')).response.status, 200)
+  await new Promise(resolve => setTimeout(resolve, 100))
+  assert.match(slowDisk.getOutput(), /Slow save: \d+ ms, [\d.]+ MB, .*canvas-state-v1\.json/)
+  await stopCanvas(slowDisk)
+  slowDisk = null
+
   console.log(
     'Durable state check passed: opt-in default, atomic replace checkpointing, restart recovery, ' +
       'blob-first publication, immutable file identities, deterministic serialization, single-writer locking, ' +
       'rollback on write failure, no failure broadcasts, post-publication failure fencing, ' +
       'strict fail-closed loading, memory-only compatibility, files, snapshots, ' +
-      'permissions, and no per-mutation image payload rewrite.',
+      'permissions, a log line for a slow save, and no per-mutation image payload rewrite.',
   )
 } catch (error) {
   console.error(error instanceof Error ? error.stack || error.message : String(error))
   process.exitCode = 1
 } finally {
   if (failureSocket) failureSocket.terminate()
+  if (slowDisk) await stopCanvas(slowDisk).catch(error => console.error(error.message))
   if (publicationFailure) await stopCanvas(publicationFailure).catch(error => console.error(error.message))
   if (memoryOnlyRestart) await stopCanvas(memoryOnlyRestart).catch(error => console.error(error.message))
   if (memoryOnly) await stopCanvas(memoryOnly).catch(error => console.error(error.message))

@@ -16,6 +16,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { dirname, join } from 'node:path'
+import logger from '../logger.js'
 import type { ExcalidrawFile, ServerElement, Snapshot } from '../types.js'
 import { type BoardStore, board, onBoard, saved } from './board-store.js'
 import { compact } from './compact.js'
@@ -23,6 +24,9 @@ import { fillMissingIndices } from './order-keys.js'
 
 const STATE_SCHEMA_VERSION = 1 as const
 const STATE_FILE_NAME = 'canvas-state-v1.json'
+// A save rewrites the whole page and holds up every other request meanwhile. Often over this: one row per
+// element in SQLite is the next step.
+const SLOW_SAVE_MS = 250
 const LOCK_FILE_NAME = 'canvas-state.lock'
 const BLOB_DIRECTORY_NAME = 'blobs'
 const SHA256_PATTERN = /^[a-f0-9]{64}$/
@@ -840,6 +844,7 @@ export function commitCanvasMutation<T>(mutate: () => T): T {
   }
 
   requireInitializedState()
+  const began = performance.now()
   const backup = captureRuntimeState()
 
   let value: T
@@ -873,6 +878,10 @@ export function commitCanvasMutation<T>(mutate: () => T): T {
     throw new CanvasPersistenceError(error)
   }
 
+  const took = Math.round(performance.now() - began)
+  if (took > SLOW_SAVE_MS) {
+    logger.warn(`Slow save: ${took} ms, ${(lstatSync(statePath).size / 1e6).toFixed(1)} MB, ${statePath}`)
+  }
   saved(board())
   return value
 }

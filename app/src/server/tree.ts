@@ -2,7 +2,7 @@ import * as fs from 'node:fs'
 import path from 'node:path'
 import express, { type Express, type Request, type Response } from 'express'
 import { generateKeyBetween } from 'fractional-indexing'
-import { relocateStore } from '../core/canvas-persistence.js'
+import { fsyncDirectory, relocateStore } from '../core/canvas-persistence.js'
 import logger from '../logger.js'
 import {
   COVERS,
@@ -15,6 +15,7 @@ import {
   MAX_DEPTH,
   META_FILE,
   madeAt,
+  makeFolder,
   makePage,
   openStores,
   PAGE_ID,
@@ -86,13 +87,25 @@ let applied: Set<string> | null = null
 const ops = (): Set<string> => {
   if (applied) return applied
   applied = new Set()
-  try {
-    for (const line of fs.readFileSync(treeFile('ops.jsonl'), 'utf8').split('\n').slice(-5000))
+  const file = treeFile('ops.jsonl')
+  const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
+  if (text && !text.endsWith('\n')) fs.appendFileSync(file, '\n') // cut off by a crash: the next line starts clean
+  for (const line of text.split('\n').slice(-5000)) {
+    try {
       if (line) applied.add((JSON.parse(line) as Op).op)
-  } catch {
-    /* no log yet */
+    } catch {
+      logger.warn('A line of ops.jsonl cannot be read; the others count')
+    }
   }
   return applied
+}
+const flushLog = (): void => {
+  const fd = fs.openSync(treeFile('ops.jsonl'), 'a')
+  try {
+    fs.fsyncSync(fd)
+  } finally {
+    fs.closeSync(fd)
+  }
 }
 
 // A free folder name beside its siblings: "Plan", then "Plan 2"; "Dec 22", then "Dec 22 (2)". The app names a page
@@ -126,14 +139,21 @@ const metaOf = (n: PageNode, change: Partial<Pick<PageNode, 'order' | 'paper' | 
   writeMeta(n.path, { id: n.id, order, created, ...(paper !== 'plain' ? { paper } : {}), ...(cover ? { cover } : {}) })
 }
 
+const moveFolder = (from: string, to: string): void => {
+  fs.renameSync(from, to)
+  fsyncDirectory(path.dirname(to))
+  fsyncDirectory(path.dirname(from))
+}
+
 // Rename a folder on disk; open boards inside it keep their stores, only the paths change.
 function relocate(nodes: PageNode[], from: string, to: string): void {
   if (from === to) return
+  // the old names first: after a crash the folder has moved or not, and both find it
+  rememberPaths(nodes.filter(n => within(n.path, from)).map(n => ({ id: n.id, from: n.path })))
   fs.mkdirSync(path.dirname(projectDir(to)), { recursive: true })
-  fs.renameSync(projectDir(from), projectDir(to))
+  moveFolder(projectDir(from), projectDir(to))
   for (const s of openStores())
     if (s.dir && within(s.dir, projectDir(from))) relocateStore(s, projectDir(from), projectDir(to))
-  rememberPaths(nodes.filter(n => within(n.path, from)).map(n => ({ id: n.id, from: n.path })))
 }
 
 // How many folders deep it is: a page 1, a notebook always with room for a page in it.
@@ -157,7 +177,7 @@ function undelete(id: string): PageNode {
   // its notebook moved down meanwhile: too deep, the tree would not show what is in it
   const fits = parent.split('/').filter(Boolean).length + tallOnDisk(trashDir(id)) <= MAX_DEPTH
   const to = freePath(fits ? parent : '', note.name)
-  fs.renameSync(trashDir(id), projectDir(to))
+  moveFolder(trashDir(id), projectDir(to))
   fs.rmSync(path.join(projectDir(to), TRASH_NOTE), { force: true })
   savePaths([to], `restore ${to}`)
   return findNode(id) ?? refuse('could not restore')
@@ -175,6 +195,7 @@ function run(op: Op): void {
   const node = nodes.find(n => n.id === op.id) ?? null
   if (op.do === 'create') {
     if (node) return
+    if (fs.existsSync(path.join(trashDir(op.id), TRASH_NOTE))) return // made, and deleted since
     const name = pageName(op.name) ?? refuse('that name has a character a folder cannot hold')
     const parent = parentPath(nodes, op.parent)
     // a notebook needs room for a page in it
@@ -186,8 +207,8 @@ function run(op: Op): void {
     if (op.kind === 'page')
       makePage(p, { id: op.id, order, created, paper: PAPERS.includes(op.paper as Paper) ? op.paper : 'plain' })
     else {
-      fs.mkdirSync(projectDir(p), { recursive: true })
-      writeMeta(p, { id: op.id, order, created, ...(COVERS.includes(op.cover as Cover) ? { cover: op.cover } : {}) })
+      const cover = COVERS.includes(op.cover as Cover) ? { cover: op.cover } : {}
+      makeFolder(p, { id: op.id, order, created, ...cover }, 'notebook')
     }
     return
   }
@@ -251,14 +272,26 @@ function run(op: Op): void {
       if (fs.existsSync(to)) fs.renameSync(to, `${to}-${Date.now()}`)
       const note: TrashNote = { name: node.name, path: node.path, parent: node.parent, at: new Date().toISOString() }
       writeJson(path.join(projectDir(node.path), TRASH_NOTE), note)
-      fs.renameSync(projectDir(node.path), to)
+      moveFolder(projectDir(node.path), to)
       savePaths([node.path], `delete ${node.path}`)
       return
     }
   }
 }
 
+// The actions being run, on disk before the first one starts. A Mac that stops halfway finishes them at its next
+// start, so a list sent together runs whole or not at all. Every action may run again: the tree says what is done.
+const begunFile = () => treeFile('begun.json')
+export function finishBegun(): void {
+  const left = readJson<unknown[]>(begunFile())
+  if (!Array.isArray(left) || !left.every(isOp)) return
+  logger.warn(`The server stopped during ${left.length} page action(s); finishing them`)
+  applyOps(left)
+}
+
 export function applyOps(list: Op[]): OpResult[] {
+  const fresh = list.filter(op => !ops().has(op.op))
+  if (fresh.length) writeJson(begunFile(), fresh)
   const results = list.map((op): OpResult => {
     if (ops().has(op.op)) return { op: op.op, ok: true }
     try {
@@ -272,6 +305,10 @@ export function applyOps(list: Op[]): OpResult[] {
       return { op: op.op, ok: false, error: (error as Error).message }
     }
   })
+  if (fresh.length) {
+    flushLog()
+    fs.rmSync(begunFile(), { force: true })
+  }
   if (results.some(r => r.ok)) broadcastAll({ type: 'tree_changed' })
   return results
 }

@@ -36,7 +36,7 @@ import { fail } from './server/reply.js'
 import { mountScene } from './server/scene.js'
 import { isTab } from './server/scratch.js'
 import { mountSnapshots } from './server/snapshots.js'
-import { mountTree, reviveFromTrash } from './server/tree.js'
+import { finishBegun, mountTree, reviveFromTrash } from './server/tree.js'
 import { mountViewport } from './server/viewport.js'
 import { attachWebSockets, clients } from './server/ws.js'
 
@@ -297,6 +297,8 @@ async function startServer(): Promise<void> {
       process.exit(1)
     }
   }
+
+  if (PROJECTS_DIR) finishBegun() // before the first request, and only once no other server runs
 
   // The pidfile identifies the listening process for CLI lifecycle commands.
   // The data-directory lock independently protects durable-state ownership.

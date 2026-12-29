@@ -36,24 +36,22 @@ if (mode === 'canvas') {
       JSON.parse(fs.readFileSync(path.join(DIR, 'projects', f), 'utf8')) // a broken board stops the backup
   }
   git('add', '-A')
-  try {
-    git('diff', '--cached', '--quiet')
-    console.log(`${new Date().toISOString()} no board changes`)
-    process.exit(0)
-  } catch {}
   const day = new Date().toISOString().slice(0, 10)
-  git(
-    '-c',
-    'user.name=William Jin',
-    '-c',
-    'user.email=jinwilliam.jin@gmail.com',
-    'commit',
-    '-q',
-    '-m',
-    `boards: ${day}`,
-  )
-  git('push', '-q', 'origin', 'HEAD')
-  console.log(`${new Date().toISOString()} pushed boards ${day}`)
+  if (git('diff', '--cached', '--name-only').trim())
+    git(
+      '-c',
+      'user.name=William Jin',
+      '-c',
+      'user.email=jinwilliam.jin@gmail.com',
+      'commit',
+      '-q',
+      '-m',
+      `boards: ${day}`,
+    )
+  // the server commits versions by itself (server/history.ts): with nothing to commit there may still be some to push
+  const waiting = Number(git('rev-list', '--count', 'HEAD', '--not', '--remotes=origin'))
+  if (waiting) git('push', '-q', 'origin', 'HEAD')
+  console.log(`${new Date().toISOString()} ${waiting ? `pushed ${waiting} version(s), ${day}` : 'no board changes'}`)
 } else {
   console.error('usage: agent.mjs canvas | tunnel | backup')
   process.exit(2)

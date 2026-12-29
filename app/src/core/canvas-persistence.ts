@@ -47,6 +47,14 @@ interface DurableCanvasStateV1 {
   snapshots: Snapshot[]
 }
 
+/** A page with nothing on it. */
+export const EMPTY_STATE: DurableCanvasStateV1 = {
+  schemaVersion: STATE_SCHEMA_VERSION,
+  elements: [],
+  files: [],
+  snapshots: [],
+}
+
 export interface DurableStateStatus {
   enabled: boolean
   loaded: boolean
@@ -203,7 +211,8 @@ function stableStringify(value: unknown): string {
   return `${JSON.stringify(canonicalize(value), null, 2)}\n`
 }
 
-function fsyncDirectory(directory: string): void {
+/** Makes a rename in this folder last through a power cut. */
+export function fsyncDirectory(directory: string): void {
   if (process.platform === 'win32') return
   const descriptor = openSync(directory, 'r')
   try {

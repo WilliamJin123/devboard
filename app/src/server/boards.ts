@@ -3,7 +3,7 @@ import * as fs from 'node:fs'
 import path from 'node:path'
 import { generateKeyBetween, generateNKeysBetween } from 'fractional-indexing'
 import { type BoardStore, board, createStore, onBoard } from '../core/board-store.js'
-import { closeStore, commitCanvasMutation, openStore } from '../core/canvas-persistence.js'
+import { closeStore, commitCanvasMutation, EMPTY_STATE, fsyncDirectory, openStore } from '../core/canvas-persistence.js'
 import logger from '../logger.js'
 
 // Local patch: pages in notebooks. A page (board) is a folder that holds canvas-state-v1.json; any other
@@ -82,10 +82,12 @@ const mtime = (file: string): number => {
   }
 }
 
+/** The old file or the new one, also after a power cut. */
 export function writeJson(file: string, value: unknown): void {
   const tmp = `${file}.tmp-${process.pid}`
-  fs.writeFileSync(tmp, `${JSON.stringify(value)}\n`)
+  fs.writeFileSync(tmp, `${JSON.stringify(value)}\n`, { flush: true })
   fs.renameSync(tmp, file)
+  fsyncDirectory(path.dirname(file))
 }
 export const readJson = <T>(file: string): T | null => {
   try {
@@ -124,6 +126,23 @@ const readMeta = (p: string): Meta | null => {
   return m
 }
 export const writeMeta = (p: string, meta: Meta) => writeJson(path.join(projectDir(p), META_FILE), meta)
+/** A new folder comes whole, in one step: without its page.json it would be given another id, and a page without its
+ * scene would be a notebook. */
+export function makeFolder(p: string, meta: Meta, kind: PageNode['kind']): void {
+  const to = projectDir(p)
+  if (fs.existsSync(to)) {
+    writeMeta(p, meta)
+    return
+  }
+  const half = path.join(projectsRoot(), `.new-${meta.id}`) // a name with a dot is no page
+  fs.rmSync(half, { recursive: true, force: true })
+  fs.mkdirSync(half, { recursive: true })
+  writeJson(path.join(half, META_FILE), meta)
+  if (kind === 'page') writeJson(path.join(half, STATE_FILE), EMPTY_STATE)
+  fs.mkdirSync(path.dirname(to), { recursive: true })
+  fs.renameSync(half, to)
+  fsyncDirectory(path.dirname(to))
+}
 
 /** Pages and notebooks side by side, in their own order. */
 export const inOrder = (a: PageNode, b: PageNode) =>
@@ -254,13 +273,13 @@ export const boardName = (): string => {
 /** Make a page with an empty scene on disk, so it is a page from its first moment. */
 export function makePage(p: string, meta?: Partial<Meta>): PageNode {
   const siblings = tree().filter(n => parentOf(n.path) === parentOf(p))
-  fs.mkdirSync(projectDir(p), { recursive: true })
-  writeMeta(p, {
+  const made: Meta = {
     id: meta?.id ?? readMeta(p)?.id ?? randomUUID(),
     order: meta?.order ?? generateKeyBetween(siblings.at(-1)?.order ?? null, null),
     created: meta?.created ?? readMeta(p)?.created ?? Date.now(),
     ...(meta?.paper && meta.paper !== 'plain' ? { paper: meta.paper } : {}),
-  })
+  }
+  makeFolder(p, made, 'page')
   const id = readMeta(p)?.id as string
   if (!mtime(path.join(projectDir(p), STATE_FILE))) {
     const store = openStore(createStore(projectDir(p), id))

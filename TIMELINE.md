@@ -17,6 +17,8 @@ Each choice as problem → card, oldest first, by area. Indented: a later card t
 
 - **2026-12-24** The iPad turns Pencil writing into text only in native text fields (Scribble). A web page gets the strokes and no reader.
   → [Handwriting to text: Apple's own reader, on the Mac](decisions/2026-12-24-handwriting-read-on-the-mac.md)
+- **2026-12-30** He wants bullets, numbers, checkboxes and levels in the words on a page. Excalidraw's text is one string with one look.
+  → [Lists: plain letters in Excalidraw's own text](decisions/2026-12-30-lists-are-plain-letters.md)
 
 ## Notebooks
 

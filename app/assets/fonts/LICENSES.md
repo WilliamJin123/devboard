@@ -14,6 +14,7 @@ reproduced below.
 | `CascadiaCode-Regular.ttf` | Cascadia Code | Copyright (c) 2019 - Present, Microsoft Corporation, with Reserved Font Name Cascadia Code. |
 | `LiberationSans-Regular.ttf` | Liberation Sans | Copyright (c) 2012 Red Hat, Inc., with Reserved Font Name Liberation. Digitized data copyright (c) 2010 Google Corporation. |
 | `ComicShanns-Regular.ttf`, `ComicShanns-Arrows.ttf` | Comic Shanns | Copyright (c) 2018 Shannon Miwa and later authors. MIT License; the full notice is inside each file (https://github.com/shannpersand/comic-shanns). |
+| `Checks.ttf` | Devboard Checks: ☐ and ☑ | Made here by `scripts/build-check-font.py`. No outside source. |
 
 Excalifont and Virgil are distributed by the Excalidraw project. Cascadia Code
 is distributed by Microsoft. Liberation Sans is distributed by Red Hat. This

@@ -1,5 +1,5 @@
 import fs from 'node:fs'
-import { DEFAULT_FONT_FAMILY, fontFilePath, getFontEntry, getFontEntryByFamilyName } from './fonts.js'
+import { DEFAULT_FONT_FAMILY, fontFilePaths, getFontEntry, getFontEntryByFamilyName } from './fonts.js'
 
 // Text measurement for the headless renderer. jsdom has no canvas, so
 // Excalidraw's measureText (used to size and wrap labels) would otherwise get
@@ -130,14 +130,14 @@ function parseFont(font: string): { size: number; family: string } {
 export function measureTextWidth(text: string, font: string): number {
   const { size, family } = parseFont(font)
   const entry = getFontEntryByFamilyName(family) ?? getFontEntry(DEFAULT_FONT_FAMILY)
-  const table = tableForFile(fontFilePath(entry))
+  const own = fontFilePaths(entry).flatMap(f => tableForFile(f) ?? [])
   let units = 0
   let fallbackEm = 0
   for (const ch of text) {
     const cp = ch.codePointAt(0) ?? 0
-    const advance = table?.advance(cp)
-    if (advance !== undefined && table) {
-      units += advance / table.unitsPerEm
+    const table = own.find(t => t.advance(cp) !== undefined)
+    if (table) {
+      units += (table.advance(cp) ?? 0) / table.unitsPerEm
     } else {
       // Not in the bundled font (CJK, emoji, ...): the browser would fall back
       // to another face; full-width scripts are ~1em, everything else ~0.6em.

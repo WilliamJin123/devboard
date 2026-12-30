@@ -46,6 +46,9 @@ const LIBERATION = 'LiberationSans-Regular.ttf'
 const COMIC_SHANNS = 'ComicShanns-Regular.ttf'
 const COMIC_SHANNS_ARROWS = 'ComicShanns-Arrows.ttf'
 
+// The checkboxes of a list, for every family: none has them (scripts/build-check-font.py)
+const CHECKS = 'Checks.ttf'
+
 const HAND_DRAWN_METRICS: FontMetrics = { unitsPerEm: 1000, ascender: 886, descender: -374, lineHeight: 1.25 }
 
 export const DEFAULT_FONT_FAMILY = 5 // Excalifont, Excalidraw's default
@@ -86,7 +89,7 @@ const REGISTRY: Record<number, FontEntry> = {
   8: {
     id: 8,
     family: 'Comic Shanns',
-    renderFamily: 'Comic Shanns',
+    renderFamily: 'Comic Shanns Regular',
     file: COMIC_SHANNS,
     moreFiles: [COMIC_SHANNS_ARROWS],
     metrics: { unitsPerEm: 1000, ascender: 750, descender: -250, lineHeight: 1.25 },
@@ -123,13 +126,13 @@ export function collectFontEntriesFromSvg(svg: string): FontEntry[] {
   return [...seen.values()]
 }
 
-export function fontFilePath(entry: FontEntry): string {
-  return path.join(FONTS_DIR, entry.file)
-}
+/** The files with this entry's letters: its own first, the checkboxes last. */
+export const fontFilePaths = (entry: FontEntry): string[] =>
+  [entry.file, ...(entry.moreFiles ?? []), CHECKS].map(f => path.join(FONTS_DIR, f))
 
 // Unique TTF paths for resvg's `font.fontFiles`.
 export function fontFilesFor(entries: FontEntry[]): string[] {
-  return [...new Set(entries.flatMap(e => [fontFilePath(e), ...(e.moreFiles ?? []).map(f => path.join(FONTS_DIR, f))]))]
+  return [...new Set(entries.flatMap(fontFilePaths))]
 }
 
 // Rewrite Excalidraw family names to the names inside our TTFs. Applied to the
@@ -160,22 +163,29 @@ function fontBase64(file: string): string {
 export function fontFaceCss(entries: FontEntry[]): string {
   const byRenderFamily = new Map<string, FontEntry>()
   for (const entry of entries) byRenderFamily.set(entry.renderFamily, entry)
+  // the last rule is looked in first: the file with the letters goes last
   return [...byRenderFamily.values()]
-    .map(
-      entry =>
-        `@font-face { font-family: "${entry.renderFamily}"; src: url(data:font/ttf;base64,${fontBase64(fontFilePath(entry))}) format("truetype"); }`,
+    .flatMap(entry =>
+      fontFilePaths(entry)
+        .reverse()
+        .map(
+          file =>
+            `@font-face { font-family: "${entry.renderFamily}"; src: url(data:font/ttf;base64,${fontBase64(file)}) format("truetype"); }`,
+        ),
     )
     .join('\n')
 }
 
-// Bundled fonts cover Latin scripts and the arrow signs. For CJK and other scripts resvg needs
+// Bundled fonts cover Latin scripts, the arrow signs and checkboxes. For CJK and other scripts resvg needs
 // the machine's own fonts, at the cost of cross-machine determinism.
 export function needsSystemFonts(elements: ReadonlyArray<{ type?: string; text?: string }>): boolean {
   for (const el of elements) {
     if (el.type !== 'text' || typeof el.text !== 'string') continue
     for (const ch of el.text) {
       const code = ch.codePointAt(0) ?? 0
-      if (code > 0x024f && !(code >= 0x2000 && code <= 0x206f) && !(code >= 0x2190 && code <= 0x2193)) return true
+      const [punctuation, arrow] = [code >= 0x2000 && code <= 0x206f, code >= 0x2190 && code <= 0x2193]
+      const box = code === 0x2610 || code === 0x2611
+      if (code > 0x024f && !punctuation && !arrow && !box) return true
     }
   }
   return false

@@ -12,6 +12,7 @@ import { useVisit } from './folds'
 import { inkState } from './ink'
 import { keysToCanvas } from './keys'
 import { Library } from './Library'
+import { Listing } from './listing'
 import { openMedia, renderEmbeddable, validateEmbeddable } from './Media'
 import { NewName } from './NewName'
 import { Notify } from './Notify'
@@ -140,6 +141,7 @@ export default function App(): JSX.Element {
           {api && <StrokeWidth api={api} open={styling} close={closeStyle} />}
           {api && <TextSize api={api} flush={scene.flush} />}
           {api && <ArrowEnds api={api} />}
+          {api && <Listing api={api} />}
           {api && <Write api={api} flush={scene.flush} connected={scene.connected} />}
           <Touch api={api} />
           <Snap api={api} />

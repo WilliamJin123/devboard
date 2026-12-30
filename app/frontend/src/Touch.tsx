@@ -8,12 +8,14 @@
 // Palm rejection: a touch while the Pencil is down or just lifted is the writing hand, and so is a touch still
 // down when the Pencil lands. What such a touch moved goes back.
 // While words are open the Pencil writes in them (inBox.ts); beside them it puts them down and draws.
+// A tap on the checkbox of a list ticks it, with the pen in hand too.
 // With Select in hand on an iPad, taps of a finger or the Pencil gather: each adds a thing to what is picked, or drops it.
 import type { AppState, ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { useEffect } from 'react'
 import { flushSync } from 'react-dom'
 import { hand, inHand, lent, type ToolType } from './hand'
 import { dabbed, penNow, takeUp, undraw } from './ink'
+import { boxHere } from './listing'
 import { DEVICE } from './names'
 import { pinching } from './pinch'
 import { type Hit, hitAt, holdPoint, onSelection, wholeOf } from './reach'
@@ -74,6 +76,7 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
     let tapped = { t: Number.NEGATIVE_INFINITY, x: 0, y: 0 }, // the last tap of one finger
       twice = false
     let closing: number | null = null // the Pencil that landed beside open words
+    let ticks = false // the pen that landed on a checkbox
     let boxed = false // the last Pencil went to words that are open
     const pinch = pinching(api)
 
@@ -254,6 +257,7 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
       }
       restore()
       even(e)
+      ticks = tool() === 'freedraw' && penNow() === 'pen' && !!boxHere(api, { x: e.clientX, y: e.clientY })
       if (tool() === 'selection') dotUnder(scenePoint(api, { x: e.clientX, y: e.clientY }))
       note(e, DEVICE === 'iPad')
     }
@@ -268,6 +272,11 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
       const s = api.getAppState()
       if (s.editingTextElement || s.editingLinearElement || s.croppingElementId || s.contextMenu || s.viewModeEnabled)
         return
+      const tick = !e.shiftKey && boxHere(api, it.at)
+      if (tick) {
+        show(it.before)
+        return tick()
+      }
       const p = scenePoint(api, it.at)
       if (it.gathers) {
         const hit = hitAt(api, p)
@@ -404,6 +413,11 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
         if (dabbed(api)) undraw(api)
         closing = null
       }
+      // so does the pen on a checkbox: it ticks it
+      if (pen && ticks && dabbed(api)) {
+        undraw(api)
+        setTimeout(() => boxHere(api, { x: e.clientX, y: e.clientY })?.())
+      }
       if (palms.delete(e.pointerId)) return swallow(e)
       const f = fingers.get(e.pointerId)
       if (!f) return
@@ -437,7 +451,12 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
       // After Excalidraw's own pointerup, which picks by its own rule. An open menu acts on what it opened with.
       setTimeout(() => {
         if (api.getAppState().editingTextElement || lead) return
-        if (menu) show(menu)
+        const tick = !menu && boxHere(api, f.from)
+        if (tick) {
+          tapped.t = Number.NEGATIVE_INFINITY // quick taps on two boxes are no double tap
+          show(it.before)
+          tick()
+        } else if (menu) show(menu)
         else if (!it.hit) show(NOTHING)
         else show(it.gathers ? gathered(it.before, it.hit.el) : wholeOf(api, it.hit.el))
       })

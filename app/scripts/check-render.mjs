@@ -175,6 +175,29 @@ await check('png: metadata replacement preserves Unicode and rejects damaged PNG
   assert.throws(() => extractPngScene(damaged), /PNG|checksum|CRC/i)
 })
 
+await check('png: checkboxes, the levels of a list and the Code font are drawn', async () => {
+  const draw = async (text, fontFamily = 5) => {
+    const list = {
+      id: 'list',
+      type: 'text',
+      x: 0,
+      y: 0,
+      width: 200,
+      height: 30,
+      text,
+      originalText: text,
+      fontSize: 24,
+    }
+    const result = await renderScene({ elements: [{ ...list, fontFamily }] }, { format: 'png' })
+    assert.deepEqual(result.warnings, [])
+    return result.data
+  }
+  const [open, ticked] = [await draw('☐ milk'), await draw('☑ milk')]
+  assert.notEqual(open, ticked, 'both are the box of a missing letter')
+  assert.notEqual(await draw('• milk'), await draw('    • milk'), 'no indent')
+  assert.notEqual(open, await draw('☐ milk', 8), 'Code drawn in the handwritten font')
+})
+
 await check('png: scale 2 doubles the dimensions', async () => {
   const result = await renderScene(scene, { format: 'png', scale: 2 })
   const dims = pngDimensions(Buffer.from(result.data, 'base64'))

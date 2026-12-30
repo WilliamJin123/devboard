@@ -19,6 +19,8 @@ import { dabbed, endWriting, inkState, penNow, takeUp, undraw } from './ink'
 import { forReader, isMark, type Piece, piecesOf, type Stroke } from './inkLines'
 import { inkOver } from './inkOver'
 import { nearestSize, reworded, wordsPicked } from './letters'
+import { boxHere } from './listing'
+import { fromInk, listed } from './lists'
 import { DEVICE } from './names'
 import { holds } from './reach'
 import { say } from './toast'
@@ -172,11 +174,8 @@ export function Write({ api, flush, connected }: Props) {
       const gone: ExcalidrawFreeDrawElement[] = []
       let line = 0
       for (const piece of pieces) {
-        const said = words
-          .slice(line, line + piece.lines.length)
-          .map(w => w.trim())
-          .filter(Boolean)
-          .join('\n')
+        const read = words.slice(line, line + piece.lines.length).flatMap(w => w.trim() || [])
+        let said = read.map(fromInk).join('\n')
         line += piece.lines.length
         const [first, foot] = [piece.lines[0], piece.lines.at(-1)]
         const own = piece.strokes.flatMap(i => strokes[i] ?? [])
@@ -189,8 +188,15 @@ export function Write({ api, flush, connected }: Props) {
         }
         const rest = () => all.filter(e => !strokes.some(s => s.id === e.id))
         const before = all.find((e): e is ExcalidrawTextElement => e.type === 'text' && e.id === last?.id)
-        const between = before && last ? joint(all, before, last, piece) : null
+        let between = before && last ? joint(all, before, last, piece) : null
         const { text, box } = before && between !== null ? { text: before } : under(rest(), piece)
+        // an item starts a line of its own; a dash after words on their line is a dash
+        if (text?.originalText && between !== '\n' && listed(said.split('\n')[0] ?? '')) {
+          const y = (first.top + first.bottom) / 2
+          const beside = text.id === last?.id && y < last.bottom
+          if (!beside && y > text.y + text.height) between = '\n'
+          else said = [read[0], ...read.slice(1).map(fromInk)].join('\n')
+        }
         let id = ''
         if (text) id = go(text, text.originalText ? text.originalText + (between ?? ' ') + said : said)
         else {
@@ -207,7 +213,11 @@ export function Write({ api, flush, connected }: Props) {
             },
           ])
           if (!el) continue
-          const inside = box && { containerId: box.id, textAlign: 'center', verticalAlign: 'middle' }
+          const inside = box && {
+            containerId: box.id,
+            textAlign: listed(said) ? 'left' : 'center',
+            verticalAlign: 'middle',
+          }
           const placed = { ...el, frameId: pen.frameId, ...inside } as ExcalidrawTextElement
           made.push(placed)
           all = [...all, placed]
@@ -291,6 +301,8 @@ export function Write({ api, flush, connected }: Props) {
         setTimeout(() => {
           endWriting(api)
           if (!tap) return
+          const ticks = boxHere(api, at)
+          if (ticks) return ticks()
           hand.last = 'pen'
           lent.tap?.(at.x, at.y)
         })

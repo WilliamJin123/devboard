@@ -149,12 +149,21 @@ textarea, input { caret-color: var(--accent); }
 .excalidraw .cp-custom { width: 1.625rem; height: 1.625rem; border: 0; cursor: pointer; background: radial-gradient(circle, var(--swatch-color) 0 42%, transparent 44%), conic-gradient(#e03131, #f08c00, #f2d000, #2f9e44, #1971c2, #9c36b5, #e03131); }
 .cp-custom input { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; opacity: 0; cursor: pointer; }
 
+/* The checkboxes of a list, in each font of the canvas (scripts/build-check-font.py). The weight is the one Excalidraw
+   gives that font: another weight would be a font of its own, with two letters in it. */
+@font-face { font-family: "Excalifont"; font-weight: 400; src: url(./checks.woff2) format("woff2"); unicode-range: U+2610-2611; }
+@font-face { font-family: "Virgil"; font-weight: 400; src: url(./checks.woff2) format("woff2"); unicode-range: U+2610-2611; }
+@font-face { font-family: "Cascadia"; font-weight: 400; src: url(./checks.woff2) format("woff2"); unicode-range: U+2610-2611; }
+@font-face { font-family: "Comic Shanns"; font-weight: 400; src: url(./checks.woff2) format("woff2"); unicode-range: U+2610-2611; }
+@font-face { font-family: "Lilita One"; font-weight: 400; src: url(./checks.woff2) format("woff2"); unicode-range: U+2610-2611; }
+@font-face { font-family: "Nunito"; font-weight: 500; src: url(./checks.woff2) format("woff2"); unicode-range: U+2610-2611; }
+
 /* Over a selection: its font and size, a copy, the bin (SelectionBar.tsx). */
 .sel-bar { position: fixed; z-index: 4; touch-action: manipulation; transform: translateX(-50%); animation: bar-in .15s var(--out) backwards; }
 @keyframes bar-in { from { opacity: 0; transform: translateX(-50%) translateY(4px) scale(.97); } }
-/* 412 px: NARROW in SelectionBar.tsx. The fonts and the size, then copy and the bin. */
-@media (max-width: 411px) {
-  .sel-bar.full { flex-wrap: wrap; justify-content: center; width: 296px; height: 92px; }
+/* 456 px: NARROW in SelectionBar.tsx. The fonts and the size, then copy and the bin. */
+@media (max-width: 455px) {
+  .sel-bar.full { flex-wrap: wrap; justify-content: center; width: 340px; max-width: calc(100vw - 16px); height: 92px; }
   .sel-bar.full .break { flex-basis: 100%; height: 0; margin: 0; }
   .sel-bar.full .break ~ .bar-btn { flex: 1; }
 }
@@ -163,6 +172,10 @@ textarea, input { caret-color: var(--accent); }
 .text-menu .menu-row { width: 100%; justify-content: space-between; border: 0; background: none; color: var(--ink); text-align: left; }
 .text-menu .menu-row[aria-pressed="true"] { background: var(--tint); }
 .text-menu .menu-row small { font-variant-numeric: tabular-nums; }
+.text-menu.list-menu .menu-row { justify-content: flex-start; }
+.list-menu .menu-row[aria-pressed="true"] svg { color: var(--accent-ink); }
+.list-more { display: flex; align-items: center; justify-content: space-between; margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--hair); }
+.list-more hr { flex: none; width: 1px; height: 22px; margin: 0 5px; border: 0; background: var(--hair); }
 .text-any { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 6px 0 12px; font-size: 14px; color: var(--ink-2); }
 /* The phone has room for the panel or the bar, not both. */
 @media (max-width: 720px), (max-height: 500px) { :root[data-style-hidden="0"] .sel-bar { display: none; } }

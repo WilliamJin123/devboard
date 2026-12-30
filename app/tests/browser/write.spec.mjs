@@ -396,3 +396,35 @@ test('Text stays in hand while the Pencil writes, and a finger still opens a box
   await tap(page, 700, 500)
   await expect(field(page)).toBeFocused()
 })
+
+test('a written dash is a bullet, on the page and in open words; after words on their line it is a dash', async ({
+  page,
+  request,
+}) => {
+  await open(page, request, [['- milk', '-Eggs'], ['- tea'], ['- two'], ['-Bread']])
+  await take(page, 'Text')
+  await scrawl(page, 300, 300)
+  await scrawl(page, 300, 345)
+  await expect.poll(words(request)).toEqual(['• milk\n• Eggs'])
+  await scrawl(page, 300, 390)
+  await expect.poll(words(request)).toEqual(['• milk\n• Eggs\n• tea'])
+  await scrawl(page, 385, 390)
+  await expect.poll(words(request)).toEqual(['• milk\n• Eggs\n• tea - two'])
+  const [t] = await texts(request)
+  await twoTaps(page, t.x + 40, t.y + 20)
+  await field(page).evaluate(f => f.setSelectionRange(f.value.length, f.value.length))
+  await scrawl(page, t.x, t.y + t.height + 12)
+  await expect(field(page)).toHaveValue('• milk\n• Eggs\n• tea - two\n• Bread')
+})
+
+for (const tool of ['Pen', 'Text'])
+  test(`a Pencil tap on a checkbox ticks it with ${tool} in hand, and leaves no dot`, async ({ page, request }) => {
+    const list = { id: 'list', type: 'text', x: 300, y: 300, text: '☐ milk\n☐ eggs', fontSize: 28 }
+    await open(page, request, [], [list])
+    await take(page, tool)
+    await fire(page, 'pointerdown', 311, 353)
+    await fire(page, 'pointerup', 311, 353)
+    await expect.poll(words(request)).toEqual(['☐ milk\n☑ eggs'])
+    expect(await inks(request)).toBe(0)
+    await expect(field(page)).toHaveCount(0)
+  })

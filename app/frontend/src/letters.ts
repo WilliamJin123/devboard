@@ -4,6 +4,7 @@ import { CaptureUpdateAction, FONT_FAMILY, restoreElements } from '@excalidraw/e
 import type { ExcalidrawElement, ExcalidrawTextElement } from '@excalidraw/excalidraw/element/types'
 import type { AppState, ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { edited } from './edits'
+import { listed } from './lists'
 import { fitted, follow } from './ShapeLabel'
 import { SIZES, TEXT_MAX, TEXT_MIN } from './tune'
 import { fontsFor } from './utils/fonts'
@@ -40,7 +41,13 @@ const along = (align: string, from: number, space: number, size: number) =>
       ? from + space - size
       : from + (space - size) / 2
 
-type Change = { fontFamily: number } | { fontSize: number } | { by: 1 | -1 } | { originalText: string }
+export type Align = 'left' | 'center' | 'right'
+type Change =
+  | { fontFamily: number }
+  | { fontSize: number }
+  | { by: 1 | -1 }
+  | { textAlign: Align }
+  | { originalText: string; textAlign?: Align }
 function lettered(text: ExcalidrawTextElement, change: Change, box: El | undefined): ExcalidrawTextElement {
   const next = 'by' in change ? { fontSize: nextSize(text.fontSize, change.by) } : change
   // no line height and no height: restore then takes the font's own
@@ -49,9 +56,9 @@ function lettered(text: ExcalidrawTextElement, change: Change, box: El | undefin
   const made = restoreElements(box ? [box, bare] : [bare], null, { refreshDimensions: true, repairBindings: true })
   const now = made.find(e => e.id === text.id) as ExcalidrawTextElement | undefined
   if (!now) return text
-  const { fontFamily, fontSize, lineHeight, width, height } = now
-  const x = along(text.textAlign, text.x, text.width, width)
-  return edited(text, { fontFamily, fontSize, lineHeight, width, height, text: now.text, originalText, x })
+  const { fontFamily, fontSize, lineHeight, textAlign, width, height } = now
+  const x = along(textAlign, text.x, text.width, width)
+  return edited(text, { fontFamily, fontSize, lineHeight, textAlign, width, height, text: now.text, originalText, x })
 }
 
 /** The label in its place again; its shape too, when it had to grow. */
@@ -78,7 +85,9 @@ function settled(all: readonly El[], label: ExcalidrawTextElement, box: El): El[
 /** The text with these words, and what had to move or grow with it. */
 export function reworded(all: readonly El[], text: ExcalidrawTextElement, originalText: string): El[] {
   const box = all.find(e => e.id === text.containerId)
-  const now = lettered(text, { originalText }, box)
+  // a list in the middle of a shape has a ragged left side: when it becomes one, its lines start at one edge
+  const ragged = box && text.textAlign === 'center' && listed(originalText) && !listed(text.originalText)
+  const now = lettered(text, { originalText, ...(ragged && { textAlign: 'left' }) }, box)
   return box ? settled(all, now, box) : [now]
 }
 

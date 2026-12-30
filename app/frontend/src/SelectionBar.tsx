@@ -6,7 +6,10 @@ import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { useEffect, useState } from 'react'
 import { CopyPlus, Minus, Plus, Trash } from './icons'
-import { FONTS, nextSize, setLetters, wordsPicked } from './letters'
+import { ListMenu } from './ListMenu'
+import { type Align, FONTS, nextSize, setLetters, wordsPicked } from './letters'
+import { kindNow } from './listing'
+import type { Kind } from './lists'
 import { copyPicked, withPicked } from './place'
 import { Typed } from './Slide'
 import { ONE_ROW, PHONE, TEXT_MAX, TEXT_MIN, TEXT_STYLES } from './tune'
@@ -21,10 +24,12 @@ type Bar = {
   font: number | null
   size: number | null
   words: boolean
+  list: Kind | null
+  align: Align | null
 }
 
 const [ROW, TWO_ROWS] = [48, 92] // px high; the bar takes two rows where its buttons would get too small
-const NARROW = 412 // px wide, as in look.css
+const NARROW = 456 // px wide, as in look.css
 // px from the selection: from words being typed; from a line, whose ends have handles; over the handle that turns a
 // shape; under it
 const [GAP, LINE_GAP, TURN_GAP, UNDER_GAP] = [14, 24, 48, 28]
@@ -54,6 +59,8 @@ function barFor(api: ExcalidrawImperativeAPI): Bar | null {
     font: same(words.map(w => w.fontFamily)),
     size: same(words.map(w => Math.round(w.fontSize))),
     words: words.length > 0,
+    list: kindNow(api),
+    align: same(words.map(w => w.textAlign as Align)),
   }
 }
 
@@ -62,7 +69,7 @@ function placeOf({ box, low, ends, typing, words }: Bar) {
   const w = window.innerWidth
   const rows = words && !typing && w < NARROW
   const height = rows ? TWO_ROWS : ROW
-  const half = Math.min(w / 2 - 8, typing || rows ? 148 : words ? 198 : 50)
+  const half = Math.min(w / 2 - 8, typing || rows ? 170 : words ? 220 : 50)
   const left = Math.min(w - 8 - half, Math.max(8 + half, box.x + box.w / 2))
   const roof = w >= ONE_ROW || w <= PHONE ? 76 : 132
   const near = typing ? GAP : ends ? LINE_GAP : null
@@ -207,6 +214,7 @@ export function SelectionBar({ api, flush }: { api: ExcalidrawImperativeAPI | nu
             </Popover.Portal>
           </Popover.Root>
           {step(1)}
+          <ListMenu api={api} kind={bar.list} align={bar.align} then={then} />
           {!bar.typing && <hr className="break" />}
         </>
       )}

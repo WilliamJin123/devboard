@@ -1,8 +1,9 @@
 import { convertToExcalidrawElements, exportToCanvas, FONT_FAMILY } from '@excalidraw/excalidraw'
 
-// Printable ASCII: what agents draw with almost always. Other scripts (CJK,
+// Printable ASCII and the marks of a list: what agents draw with almost always. Other scripts (CJK,
 // emoji) load on demand, and the tab re-measures text when they arrive.
-const LATIN = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)).join('')
+const LATIN = `${Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)).join('')}•`
+const CHECKS = '☐☑' // our own (look.css)
 
 // Excalidraw sizes text and shorthand-labelled shapes when it converts them,
 // using whatever font the browser has at that moment. Its fonts come from a
@@ -22,7 +23,7 @@ const load = (families: readonly number[]): Promise<unknown> => {
     const sample = fresh.map((fontFamily, i) => ({ type: 'text' as const, x: 0, y: i * 40, text: LATIN, fontFamily }))
     const coming = exportToCanvas({ elements: convertToExcalidrawElements(sample), appState: {}, files: null })
       // WebKit: the export can resolve before canvas text may use the face; the text is then drawn in Times
-      .then(() => Promise.all(fresh.map(f => document.fonts?.load(`20px "${nameOf.get(f)}"`, LATIN))))
+      .then(() => Promise.all(fresh.map(f => document.fonts?.load(`20px "${nameOf.get(f)}"`, LATIN + CHECKS))))
       .then(() => {
         for (const f of fresh) usable.add(f)
       })

@@ -6,6 +6,8 @@ import { wordsOpen } from './hand'
 import { inkState } from './ink'
 import { isMark, type Piece, piecesOf, type Stroke } from './inkLines'
 import { inkOver, type Over } from './inkOver'
+import { tickIn } from './listing'
+import { fromInk, listed } from './lists'
 import { say } from './toast'
 import { DRAG_PX, WRITE_REST_MS } from './tune'
 import { type Point, scenePoint, toScreen } from './view'
@@ -137,8 +139,23 @@ export function inBox(
     const alone = !now?.containerId
     const first = pieces[0]?.lines[0]
     const below = !!now && !!first && (first.top + first.bottom) / 2 > now.y + now.height * 1.05
-    const all = said.join(alone ? '\n' : ' ')
-    const gap = !before || /\s$/.test(before) || /^[.,;:!?)]/.test(all) ? '' : alone && !after && below ? '\n' : ' '
+    // an item starts a line of its own; a dash after words on their line is a dash
+    const items = said.map(fromInk)
+    const top = !before || before.endsWith('\n')
+    const item = listed(items[0] ?? '') && (top || (below && !after))
+    if (!item) items[0] = said[0] ?? ''
+    // the list has put the mark there already
+    if (/(^|\n) *([•☐☑]|\d+[.)]) $/.test(before)) items[0] = fromInk(items[0] ?? '').replace(/^(•|\d+[.)]) /, '')
+    const all = items.join(alone || listed(items.join('\n')) ? '\n' : ' ')
+    const gap = item
+      ? top
+        ? ''
+        : '\n'
+      : !before || /\s$/.test(before) || /^[.,;:!?)]/.test(all)
+        ? ''
+        : alone && !after && below
+          ? '\n'
+          : ' '
     type(field, `${gap}${all}${after && !/^[\s.,;:!?)]/.test(after) ? ' ' : ''}`)
   }
 
@@ -205,7 +222,7 @@ export function inBox(
       if (e.type === 'pointerup' && field) {
         field.focus({ preventScroll: true })
         const at = letterAt(field, from)
-        field.setSelectionRange(at, at)
+        if (!tickIn(field, at)) field.setSelectionRange(at, at)
       }
     }
     if (ink.length) later()

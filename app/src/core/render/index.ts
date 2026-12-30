@@ -227,7 +227,9 @@ export async function renderScene(scene: RenderableScene, rawOptions: RenderOpti
     warnings.push('non-Latin text detected: system fonts were used, so output may differ across machines')
   }
 
-  const png = await svgToPngIsolated(svg, {
+  // resvg does not know `white-space: pre`: the levels of a list are spaces
+  const spaced = svg.replaceAll('<text ', '<text xml:space="preserve" ')
+  const png = await svgToPngIsolated(spaced, {
     scale,
     fontFiles: fontFilesFor(fontEntries),
     loadSystemFonts,

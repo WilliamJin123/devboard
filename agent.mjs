@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 import { execFileSync, spawn } from 'node:child_process'
-// launchd entry for the three agents: `agent.mjs canvas | tunnel | backup`.
+// launchd entry for the four agents: `agent.mjs canvas | tunnel | backup | push`.
 // Node, not bash: macOS lets launchd's node read ~/Documents, but not /bin/bash (same as autobrowse's agents).
 //   canvas  serves the boards on $HOST:$PORT for this Mac, and on 127.0.0.1:3102 for the tunnel (passkey needed).
 //   tunnel  cloudflared for devboard.williamjin.dev, token from ./tunnel.token.
-//   backup  commits changed boards in ./projects (its own private repo, devboard-boards) and pushes.
+//   push    hourly: pushes the versions the server committed in ./projects (own private repo, devboard-boards).
+//           It commits nothing: that would cut page versions mid-edit and fight the server for git's lock.
+//   backup  nightly: commits what the server missed, then pushes.
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -29,30 +31,33 @@ if (mode === 'canvas') {
   })
   for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => child.kill(sig))
   child.on('exit', code => process.exit(code ?? 1))
-} else if (mode === 'backup') {
+} else if (mode === 'backup' || mode === 'push') {
   const git = (...a) => execFileSync('git', a, { cwd: path.join(DIR, 'projects'), encoding: 'utf8' })
-  for (const f of fs.readdirSync(path.join(DIR, 'projects'), { recursive: true })) {
-    if (path.basename(f) === 'canvas-state-v1.json' && !f.startsWith('.git'))
-      JSON.parse(fs.readFileSync(path.join(DIR, 'projects', f), 'utf8')) // a broken board stops the backup
-  }
-  git('add', '-A')
   const day = new Date().toISOString().slice(0, 10)
-  if (git('diff', '--cached', '--name-only').trim())
-    git(
-      '-c',
-      'user.name=William Jin',
-      '-c',
-      'user.email=jinwilliam.jin@gmail.com',
-      'commit',
-      '-q',
-      '-m',
-      `boards: ${day}`,
-    )
+  if (mode === 'backup') {
+    for (const f of fs.readdirSync(path.join(DIR, 'projects'), { recursive: true })) {
+      if (path.basename(f) === 'canvas-state-v1.json' && !f.startsWith('.git'))
+        JSON.parse(fs.readFileSync(path.join(DIR, 'projects', f), 'utf8')) // a broken board stops the backup
+    }
+    git('add', '-A')
+    if (git('diff', '--cached', '--name-only').trim())
+      git(
+        '-c',
+        'user.name=William Jin',
+        '-c',
+        'user.email=jinwilliam.jin@gmail.com',
+        'commit',
+        '-q',
+        '-m',
+        `boards: ${day}`,
+      )
+  }
   // the server commits versions by itself (server/history.ts): with nothing to commit there may still be some to push
   const waiting = Number(git('rev-list', '--count', 'HEAD', '--not', '--remotes=origin'))
   if (waiting) git('push', '-q', 'origin', 'HEAD')
-  console.log(`${new Date().toISOString()} ${waiting ? `pushed ${waiting} version(s), ${day}` : 'no board changes'}`)
+  if (waiting || mode === 'backup')
+    console.log(`${new Date().toISOString()} ${waiting ? `pushed ${waiting} version(s), ${day}` : 'no board changes'}`)
 } else {
-  console.error('usage: agent.mjs canvas | tunnel | backup')
+  console.error('usage: agent.mjs canvas | tunnel | backup | push')
   process.exit(2)
 }

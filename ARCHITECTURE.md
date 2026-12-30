@@ -5,7 +5,7 @@ An iPad canvas the owner and Claude Code sessions draw on together, at devboard.
 - **Canvas:** a fork of mcp_excalidraw in `app/`: Express + WebSocket server on 127.0.0.1:3100, Excalidraw page, boards on disk.
 - **Agents:** the `draw` CLI (`bin/draw`) and the skill `excalidraw-skill` call its REST API. Notes go back to sessions over SSE.
 - **iPad:** a home screen app that holds every page and works with the Mac asleep.
-- **Host:** three launchd agents on the Mac: canvas, Cloudflare tunnel, nightly board backup.
+- **Host:** four launchd agents on the Mac: canvas, Cloudflare tunnel, hourly board push, nightly board backup.
 
 Each card in `decisions/` is one hard-to-change choice (an ADR). This page is the Q&A index; each answer links the current card.
 

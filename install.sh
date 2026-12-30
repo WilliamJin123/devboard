@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Devboard: Excalidraw canvas for iPad pair-designing with Claude Code sessions, under launchd (up at login, restarted on exit).
-#   install.sh          write the two agents and start them
+#   install.sh          write the four agents and start them
 #   install.sh remove   stop them and delete the agents
 # canvas  127.0.0.1:3100  mcp_excalidraw built from source in ./app (8084a1c + local commits: library in IndexedDB, /lib/ URLs allowed, project picker; the npm 2.1.2
 #         release has no disk persistence). State in ./projects/<name>; ./current names the open one
@@ -9,11 +9,12 @@
 #         served at /lib/; import it once per browser with /#addLibrary=<that url>.
 # tunnel  Cloudflare tunnel "wren-canvas", token in tunnel.token. devboard.williamjin.dev → 127.0.0.1:3102, the
 #         passkey door (`draw invite` lets a device in).
-# backup  nightly 03:30: agent.mjs backup commits ./projects and pushes it (own private repo, devboard-boards).
+# push    hourly at :00: agent.mjs push sends the versions the server committed to GitHub (own private repo, devboard-boards).
+# backup  nightly 03:30: agent.mjs backup commits what the server missed in ./projects, and pushes.
 # License: our code PolyForm Strict 1.0.0 (LICENSE.md); app/ is the MIT fork (app/LICENSE keeps upstream's notice).
 # Repo layout: app/ = the mcp_excalidraw fork (history kept; upstream remote = yctimlin), bin/draw (linked to
 #         ~/.local/bin/draw and devboard), skill/excalidraw-skill (linked to ~/.claude/skills), library/. projects/ is gitignored: boards live in their own private repo.
-# All three run `node agent.mjs <mode>`: launchd's bash may not read ~/Documents, node may.
+# All four run `node agent.mjs <mode>`: launchd's bash may not read ~/Documents, node may.
 # hook    SessionStart hook in ~/.claude/settings.json: every Claude Code session listens for canvas notes (bin/session-hook).
 # vscode  the devboard-terminal extension (./vscode): a note can press Enter in the VS Code terminal of its session.
 # Logs: ~/Library/Logs/excalidraw-canvas*.log, devboard-backup.log
@@ -63,6 +64,8 @@ agent excalidraw-canvas-tunnel excalidraw-canvas-tunnel \
   "$P<key>CLOUDFLARED</key><string>$(command -v cloudflared)</string>" "$NODE" "$DIR/agent.mjs" tunnel
 SCHEDULE="<key>StartCalendarInterval</key><dict><key>Hour</key><integer>3</integer><key>Minute</key><integer>30</integer></dict>" \
   agent devboard-backup devboard-backup "$P" "$NODE" "$DIR/agent.mjs" backup
+SCHEDULE="<key>StartCalendarInterval</key><dict><key>Minute</key><integer>0</integer></dict>" \
+  agent devboard-push devboard-backup "$P" "$NODE" "$DIR/agent.mjs" push
 # The SessionStart hook: add it once, or drop it on remove. Other hooks stay as they are.
 MODE="$MODE" HOOK="$DIR/bin/session-hook" python3 - <<'PY'
 import json, os

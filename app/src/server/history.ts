@@ -12,7 +12,7 @@ import { fail } from './reply.js'
 import { isTab } from './scratch.js'
 import { broadcast } from './ws.js'
 
-// Page history. The boards folder is a git repo already (the nightly backup pushes it), so a version of a
+// Page history. The boards folder is a git repo already (pushed every hour), so a version of a
 // page is a commit: one after QUIET_MS with no edit, and at least one every STEADY_MS of steady work.
 // Design: designs/2026-12-22-ipad-notebooks.md (5).
 const QUIET_MS = Number(process.env.DEVBOARD_HISTORY_QUIET_MS ?? 3 * 60_000)
@@ -43,6 +43,8 @@ export function savePaths(paths: string[], note: string): Promise<void> {
       const known = (await git('ls-files', '-z', '--', ...paths.map(p => `:(literal)${p}`))).length > 0
       const live = paths.filter(p => fs.existsSync(projectDir(p)))
       if (live.length) await git('add', '-A', '--', ...live.map(p => `:(literal)${p}`))
+      // the videos too: a version pushed without its video could not be restored
+      if (fs.existsSync(path.join(PROJECTS_DIR as string, '.media'))) await git('add', '-A', '--', ':(literal).media')
       const gone = paths.filter(p => !live.includes(p))
       if (gone.length && known)
         await git('rm', '-r', '-q', '--cached', '--ignore-unmatch', '--', ...gone.map(p => `:(literal)${p}`))

@@ -324,6 +324,7 @@ const tests = {
         body: { elements: [rect(el, { version: v, versionNonce: 5 })] },
       })
     const list = async () => (await call(`/api/history?page=${id}`, { tab: true })).versions
+    fs.writeFileSync(path.join(projects, '.media/clip.mp4'), 'a video')
     await draw('h1', 1)
     const first = (
       await until('a first version', async () => {
@@ -332,6 +333,8 @@ const tests = {
       })
     )[0]
     assert.deepEqual(first.by, ['tab'])
+    const held = execFileSync('git', ['ls-tree', '-r', '--name-only', first.sha], { cwd: projects, encoding: 'utf8' })
+    assert.match(held, /^\.media\/clip\.mp4$/m, 'a version holds the videos it needs')
     await ops({ do: 'rename', id, name: "Bob's final" })
     await draw('h1', 7)
     await call('/api/elements', { method: 'POST', board: id, body: rect('h2') })

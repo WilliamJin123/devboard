@@ -260,6 +260,14 @@ export function Write({ api, flush, connected }: Props) {
       flushSync(() => takeUp(api, 'write', s.currentItemStrokeColor))
       writes = { x: e.clientX, y: e.clientY }
     }
+    // Over the page the Pencil is about to write, not to place a box: no guides. Excalidraw leaves them out while Cmd is
+    // held, so it is told that.
+    const hover = (e: PointerEvent) => {
+      if (e.pointerType !== 'pen' || down || !onCanvas(e)) return
+      const s = api.getAppState()
+      if (!s.objectsSnapModeEnabled || inHand(s.activeTool.type) !== 'text') return
+      for (const key of ['metaKey', 'ctrlKey']) Object.defineProperty(e, key, { value: true })
+    }
     const lift = (e: PointerEvent) => {
       if (e.pointerType === 'touch' || !down) return
       down = false
@@ -308,6 +316,7 @@ export function Write({ api, flush, connected }: Props) {
       if (stroke?.type === 'freedraw' && penNow() === 'write') drawn.add(stroke.id)
     })
     window.addEventListener('pointerdown', land, true)
+    window.addEventListener('pointermove', hover, true)
     window.addEventListener('pointerup', lift, true)
     window.addEventListener('pointercancel', lift, true)
     return () => {
@@ -316,6 +325,7 @@ export function Write({ api, flush, connected }: Props) {
       lent.box = null
       window.clearTimeout(timer)
       window.removeEventListener('pointerdown', land, true)
+      window.removeEventListener('pointermove', hover, true)
       window.removeEventListener('pointerup', lift, true)
       window.removeEventListener('pointercancel', lift, true)
     }

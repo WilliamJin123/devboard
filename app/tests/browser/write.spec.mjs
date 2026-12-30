@@ -43,9 +43,9 @@ async function open(page, request, said, elements = []) {
   return asked
 }
 
-const fire = (page, type, x, y, pointerType = 'pen') =>
+const fire = (page, type, x, y, pointerType = 'pen', buttons = 1) =>
   page.evaluate(
-    async ([type, clientX, clientY, pointerType]) => {
+    async ([type, clientX, clientY, pointerType, buttons]) => {
       const up = type === 'pointerup'
       document.querySelector('canvas.interactive').dispatchEvent(
         new PointerEvent(type, {
@@ -57,14 +57,14 @@ const fire = (page, type, x, y, pointerType = 'pen') =>
           cancelable: true,
           isPrimary: true,
           button: type === 'pointermove' ? -1 : 0,
-          buttons: up ? 0 : 1,
-          pressure: up ? 0 : 0.5,
+          buttons: up ? 0 : buttons,
+          pressure: up || !buttons ? 0 : 0.5,
         }),
       )
       // Excalidraw takes one point a frame
       if (type === 'pointermove') await new Promise(done => requestAnimationFrame(done))
     },
-    [type, x, y, pointerType],
+    [type, x, y, pointerType, buttons],
   )
 /** Letters as zigzags, 24 high, one stroke each. */
 async function scrawl(page, x, y, letters = 3) {
@@ -123,6 +123,37 @@ test('writing on beside and below goes on with the text; far away starts another
   await expect.poll(words(request)).toEqual(['one two\nthree'])
   await scrawl(page, 700, 600)
   await expect.poll(words(request)).toEqual(['four', 'one two\nthree'])
+})
+
+/** Pixels in the red of the guides. */
+const guideRed = page =>
+  page.evaluate(() => {
+    const c = document.querySelector('canvas.interactive')
+    const { data } = c.getContext('2d').getImageData(0, 0, c.width, c.height)
+    let n = 0
+    for (let i = 0; i < data.length; i += 4)
+      if (data[i + 3] > 100 && data[i] > 200 && data[i + 1] < 140 && data[i + 2] < 140) n++
+    return n
+  })
+
+test('no guides while the Pencil writes; a mouse with Text still gets them', async ({ page, request }) => {
+  const look = { strokeColor: '#1e1e1e', backgroundColor: 'transparent', strokeWidth: 2, roughness: 0, opacity: 100 }
+  const box = { ...look, id: 'b', type: 'rectangle', x: 300, y: 300, width: 150, height: 60 }
+  await open(page, request, [['side']], [box])
+  await take(page, 'Text')
+  const hover = async type => {
+    for (const x of [598, 600]) await fire(page, 'pointermove', x, 300, type, 0)
+    await page.waitForTimeout(150)
+  }
+  await hover('mouse')
+  expect(await guideRed(page)).toBeGreaterThan(20)
+  await hover('pen')
+  expect(await guideRed(page)).toBe(0)
+  await fire(page, 'pointerdown', 600, 300)
+  await fire(page, 'pointermove', 620, 324)
+  await page.waitForTimeout(100)
+  expect(await guideRed(page)).toBe(0)
+  await fire(page, 'pointerup', 620, 324)
 })
 
 test('two places written in one go are two texts', async ({ page, request }) => {

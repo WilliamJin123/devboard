@@ -5,8 +5,8 @@ date: 2026-12-24
 area: Drawing
 replaces: []
 replaced_by: []
-covers: [app/native/read-ink.m, app/src/server/handwriting.ts, app/frontend/src/Write.tsx, app/frontend/src/inBox.ts]
-verified: 09f1963
+covers: [app/native/read-ink.m, app/src/server/handwriting.ts, app/frontend/src/Write.tsx]
+verified: dc17247
 sources: [ui-proof/2026-12-24-write-to-text.md]
 ---
 ## Problem
@@ -24,7 +24,7 @@ Compared on 27 lines of real notes:
 
 ## Choice
 
-The page keeps ordinary ink until the pen rests 900 ms, sorts it into lines (`inkLines.ts`) and sends the points. `read-ink`, a small program of its own, answers in about 50 ms a line. It is a private framework, so it runs apart from the server: a crash or a hang costs one answer. No answer: the ink stays. One undo brings the ink back.
+The page keeps ordinary ink until the pen rests 900 ms, sorts it into lines (`inkLines.ts`) and sends the points. `read-ink`, a small program of its own, answers in about 50 ms a line. It is a private framework, so it runs apart from the server: a crash or a hang costs one answer. No answer: the ink stays. On the canvas, one undo brings the ink back.
 
 Text is the one tool for it (2026-12-26; there was a second button, Write text). A Pencil stroke writes, a Pencil tap opens a text box, and in open words the Pencil writes at the caret (`inBox.ts`). The iPad's own Scribble is kept out of open words: two readers would type the same ink twice.
 

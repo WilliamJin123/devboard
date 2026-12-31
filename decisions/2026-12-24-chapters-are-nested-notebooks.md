@@ -6,7 +6,7 @@ area: Notebooks
 replaces: []
 replaced_by: []
 covers: [app/src/server/boards.ts, app/src/server/tree.ts, app/frontend/src/board.ts]
-verified: 74ef125
+verified: dc17247
 sources: [designs/2026-12-22-ipad-notebooks.md, ui-proof/2026-12-25-chapters-and-page-slider.md]
 ---
 ## Problem
@@ -30,7 +30,7 @@ Priorities: a page keeps its place > agents keep plain folders > less code.
 
 ## Choice
 
-The top level holds notebooks. Below it a notebook is called a chapter, in every word and picture. Four levels deep, and a page may go in the fourth. A new page or chapter goes last, so a shelf nobody touched is in the order it was made. `page.json` keeps `created`, made on the device, so it survives a move and an offline start. Pages from before 12-24 take the folder's own date.
+The top level holds notebooks. Below it a notebook is called a chapter. Four levels deep, and a page may go in the fourth. A new page or chapter goes last (a copy beside its original), so a shelf nobody touched is in the order it was made. `page.json` keeps `created`, made on the device, so it survives a move and an offline start. Pages from before 12-24 take the folder's own date.
 
 Turning pages, the slider and page numbers run through the whole notebook, chapters included.
 

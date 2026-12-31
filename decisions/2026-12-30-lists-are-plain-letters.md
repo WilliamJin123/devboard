@@ -5,9 +5,9 @@ date: 2026-12-30
 area: Drawing
 replaces: []
 replaced_by: []
-covers: [app/frontend/src/lists.ts, app/frontend/src/listing.ts, app/frontend/src/ListMenu.tsx, app/scripts/build-check-font.py, app/src/core/text-look.ts, app/scripts/text-look.mjs, app/frontend/src/looks.ts, app/frontend/src/LinkBox.tsx]
+covers: [app/frontend/src/lists.ts, app/src/core/text-look.ts, app/scripts/text-look.mjs]
 verified: 05987ac
-sources: []
+sources: [commit 384556c, commit fc1ebf8]
 ---
 ## Problem
 

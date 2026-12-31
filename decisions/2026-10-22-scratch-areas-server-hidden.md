@@ -6,7 +6,7 @@ area: Notes
 replaces: []
 replaced_by: []
 covers: [app/src/server/scratch.ts]
-verified: cdb85b0
+verified: dc17247
 sources: [commit 85eb3c4]
 ---
 ## Problem
@@ -19,7 +19,7 @@ Not recorded.
 
 ## Choice
 
-A frame named "Scratch (Claude ignores)". The server drops its contents from every agent read, search, export and note. Only the canvas tab (header `x-devboard-tab`) sees them. Agent clear, replace and sync keep them; agents cannot move or delete the frame.
+A frame named "Scratch (Claude ignores)". The server drops its contents from every agent read, search, export and note, and an image that only scratch work uses. Only the canvas tab (header `x-devboard-tab`) sees them. Agent clear, replace and sync keep them; agents cannot move or delete the frame.
 
 ## When to switch
 

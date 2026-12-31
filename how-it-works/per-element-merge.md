@@ -1,7 +1,7 @@
 ---
 title: "Per-element merge: version, then lower versionNonce, with a copy per page in IndexedDB"
 covers: [app/src/server/elements.ts, app/frontend/src/useScene.ts, app/frontend/src/store.ts]
-verified: 74ef125
+verified: dc17247
 ---
 ## In one line
 
@@ -21,7 +21,7 @@ Last-writer-wins register per element, with a random tie-break; the scene is a m
 6. **Fan-out.** Changed elements go to every tab as `elements_merged`; a tab runs `mergeRemote` on them. A socket names the page it shows and gets only its changes. Deletes by a tab go out as the deleted element, an agent's as `element_deleted` or `canvas_cleared`. Work is worth more than a delete: an unsent edit of the owner stays on the screen and in the copy, and its push brings the shape back. Shapes with nothing unsent go.
 7. **Ack.** The answer's `applied` list sets acks; `rejected` merges in. The replica is saved.
 8. **Replica.** IndexedDB `page:<id>` = elements + acks + `rev`, the Mac's number for that scene. Every page has one, opened or not ([library on the device](../decisions/2026-12-22-library-on-the-device.md)), so a page opens from it with no network. `navigator.storage.persist()` asks the browser not to evict it.
-9. **Reconnect.** The Mac's scene is the remote side; the replica's pending elements the local side; Excalidraw's `reconcileElements` merges them. Pending ones push. An edit that loses here goes up all the same: the Mac refuses it, and so keeps it in `conflicts.jsonl`. A page off the screen keeps its unsent edit through a pull; only its push can lose.
+9. **Reconnect.** The Mac's scene is the remote side; the replica's unsent work the local side; Excalidraw's `reconcileElements` merges them. Pending ones push. An edit that loses here goes up all the same: the Mac refuses it, and so keeps it in `conflicts.jsonl`. A page off the screen keeps its unsent edit through a pull; only its push can lose.
 10. **Triggers.** Hidden tab or `pagehide`: save and push now, no debounce (iPad Safari suspends hidden tabs). A refused push goes again after 3 s, then twice as long each time, up to 30 s, and the save mark says "Not saved to the Mac". `online` or tab return: reconnect the WebSocket, then push. `offline`: close the socket.
 11. **Signed out.** The door answers 401 and the app shows its own sign-in ([passkey door](../decisions/2026-12-22-passkey-door.md)). The service worker serves `/` from its cache first, so the app opens with no Mac and no session.
 

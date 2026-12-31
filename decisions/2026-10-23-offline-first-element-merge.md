@@ -6,7 +6,7 @@ area: Sync
 replaces: []
 replaced_by: []
 covers: [app/src/server/elements.ts, app/frontend/src/store.ts]
-verified: 74ef125
+verified: dc17247
 sources: [commit 8820cbf]
 ---
 ## Problem

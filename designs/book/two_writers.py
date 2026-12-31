@@ -13,7 +13,7 @@ top(here, 'devboard: two writers, no network', '$name=5 is a number you can chan
 Y = 150
 head(Y, '1. One shape, changed on two sides', 'I draw on the iPad while an agent draws on the Mac. No side can ask the other first, so a rule decides. No clock is in it.')
 A = Y + 150
-entity('el', -8, A - 20, 'Shape', 'id        r12', 'version   7, +1 at each small step', 'nonce     random, new at each step', 'deleted   yes or no', 'and where, how large, what color', width=470)
+entity('el', -8, A - 20, 'Shape', 'id        r12', 'version   7, +1 at each small step', 'nonce     random, new at each step', 'deleted   yes: the Mac drops it', 'and where, how large, what color', width=470)
 text(0, A + 185, 'version and nonce together\nare its stamp: 7:4401.\nTwo sides with the same\nstamp have the same shape.', 18)
 r1, b1 = box('pu', 540, A - 20, 'push, on the iPad', 'acked = the stamp the Mac confirmed,\n        for each shape\n\n$wait=1.2 s after the last change:\n    sent = shapes with a stamp not in acked\n    first the images the Mac does not have\n    then sent, in parts of $part=5 MB, and\n      for each: seen, the stamps I know of\nthe answer:\n    applied    write its stamp in acked\n    rejected   take the shape of the Mac', width=520); arrow('el', 'pu')
 r2, b2 = box('me', 1220, A - 20, 'merge, on the Mac', 'for each shape that came:\n    the same stamp as mine?      applied\n    I do not have it?            take it\n    a higher version?            take it\n    the same version,\n      and a lower nonce?         take it\n    else:                        send mine back\none edit beat another that it had not seen?\n    both go to conflicts.jsonl\nnothing taken?  no write\nelse one write, then tell each open page', width=560); arrow('pu', 'me', both=True); dot(1, r2 - 30, A - 44); mark('A', 1196, A - 44)
@@ -25,7 +25,7 @@ t1 = table(0, max(b1, b2) + 50, [620, 1200], [
  ('Both change the same text', 'One text wins as a whole. Words are not mixed'),
  ('The clock of the iPad is wrong', 'It does not matter')], ('what happens', 'what I see'))
 ya = choice('A', 2260, A - 20, 'Two edits of one shape. Who wins?', 'the higher version, then the lower nonce. It is the rule of Excalidraw', 'no clock, no log. The files stay plain JSON that agents read', 'more steps beat later ones. The other edit is only in a file', ['Yjs or Automerge: they merge words in a text. Each agent would have to write through them, and a shape is still one value', 'the last one to save the page: an old tab wipes out the day'], 'two people write in one text at the same time')
-text(2320, ya + 30, 'conflicts.jsonl does not exist yet: agents\nand I work on different pages, or on\ndifferent shapes. But until Dec 31 it had\nonly the pushes that lost.', 18)
+text(2320, ya + 30, 'No two edits have clashed yet, so there is\nno conflicts.jsonl: agents and I work on\ndifferent pages, or on different shapes.', 18)
 
 # 2. catch up
 Y = max(t1, ya + 100) + 60

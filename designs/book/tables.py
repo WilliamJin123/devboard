@@ -31,7 +31,8 @@ head(Y, 'Numbers', 'All are in the code. The time before a version can also be s
 a = table(0, Y + 100, [430, 270, 520], [
  ('an edit, to the copy here', '0.4 s', 'After the pen lifts, or the app hides'),
  ('an edit, to the Mac', '1.2 s', 'After the last change'),
- ('a push that is refused', '3 to 30 s', 'Doubles each time'),
+ ('a push, the disk of the Mac is full', '3 to 30 s', 'Doubles each time'),
+ ('a page that the Mac refuses', '10 s', 'Then again. The other pages go on'),
  ('connect again', '0.5 to 15 s', 'Doubles. At once when the network is back'),
  ('one request', '10 s', 'And 1 s more for each 100 KB that goes up'),
  ('pages, images, small pictures', '4, 6, 8', 'At the same time, in a sync'),
@@ -97,7 +98,7 @@ a = table(0, Y + 100, [650, 1500], [
  ('A backup that fails is quiet', 'It is a line in a log. A git that was killed can leave its lock file, and then no page gets a version.\nThe list of sessions on the iPad could say "no backup since Monday"'),
  ('A shape is one value', 'I move it, an agent colors it: one is lost from the page, though both fit. A version for each field would keep both'),
  ('conflicts.jsonl has no reader', 'The lost edit is safe, but nobody tells me that there is one'),
- ('The Mac forgets what was deleted', 'An old device can bring a shape back. A list of deleted ids, kept for 90 days, would settle it'),
+ ('The Mac forgets what was deleted', 'A device that changed the shape brings it back, also a year later. A list of deleted ids, kept for 90 days, would settle it'),
  ('A page action that meets a full disk', 'No room for the list: all of it waits. Room for the list but not for the step: dropped, with a message'),
  ('Two tabs of one browser share one outbox', 'The last one to write wins, so an action of the other is gone if that tab is killed before it is sent.\nI read this in the code, and did not test it'),
  ('One process does all', 'Ten agents that draw and look at large pages hold each other up, and my pen\'s saves too')], ('what', 'why it matters'))

@@ -76,9 +76,9 @@
       "strokeWidth": 1,
       "text": "Devboard:     Main diagram     Two writers, no network     Saves, versions, ink, door     Tables          Before: Bigfile     Next: Durable",
       "textAlign": "left",
-      "updated": 1798720844052,
+      "updated": 1798723019545,
       "version": 1,
-      "versionNonce": 1675819909,
+      "versionNonce": 1645174219,
       "verticalAlign": "top"
     },
     {
@@ -113,9 +113,9 @@
       "strokeWidth": 1,
       "text": "devboard: two writers, no network",
       "textAlign": "left",
-      "updated": 1798720844052,
+      "updated": 1798723019545,
       "version": 1,
-      "versionNonce": 2029844301,
+      "versionNonce": 529053878,
       "verticalAlign": "top"
     },
     {
@@ -150,9 +150,9 @@
       "strokeWidth": 1,
       "text": "$name=5 is a number you can change in the code, with its value now. A black dot is a pattern, listed at the end.",
       "textAlign": "left",
-      "updated": 1798720844052,
+      "updated": 1798723019545,
       "version": 1,
-      "versionNonce": 1033082701,
+      "versionNonce": 2122104583,
       "verticalAlign": "top"
     },
     {
@@ -187,9 +187,9 @@
       "strokeWidth": 1,
       "text": "1. One shape, changed on two sides",
       "textAlign": "left",
-      "updated": 1798720844052,
+      "updated": 1798723019545,
       "version": 1,
-      "versionNonce": 51771532,
+      "versionNonce": 36982471,
       "verticalAlign": "top"
     },
     {
@@ -224,9 +224,9 @@
       "strokeWidth": 1,
       "text": "I draw on the iPad while an agent draws on the Mac. No side can ask the other first, so a rule decides. No clock is in it.",
       "textAlign": "left",
-      "updated": 1798720844052,
+      "updated": 1798723019546,
       "version": 1,
-      "versionNonce": 623158071,
+      "versionNonce": 1734017590,
       "verticalAlign": "top"
     },
     {
@@ -269,9 +269,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844053,
+      "updated": 1798723019546,
       "version": 1,
-      "versionNonce": 1264623578
+      "versionNonce": 818781611
     },
     {
       "id": "el~1",
@@ -305,9 +305,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844053,
+      "updated": 1798723019546,
       "version": 1,
-      "versionNonce": 954182573
+      "versionNonce": 1918746443
     },
     {
       "id": "el~2",
@@ -354,9 +354,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844053,
+      "updated": 1798723019546,
       "version": 1,
-      "versionNonce": 1589454426
+      "versionNonce": 372011433
     },
     {
       "id": "t6",
@@ -390,9 +390,9 @@
       "strokeWidth": 1,
       "text": "version and nonce together\nare its stamp: 7:4401.\nTwo sides with the same\nstamp have the same shape.",
       "textAlign": "left",
-      "updated": 1798720844053,
+      "updated": 1798723019546,
       "version": 1,
-      "versionNonce": 357770726,
+      "versionNonce": 1678498816,
       "verticalAlign": "top"
     },
     {
@@ -434,9 +434,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844053,
+      "updated": 1798723019546,
       "version": 1,
-      "versionNonce": 323576241
+      "versionNonce": 1780716848
     },
     {
       "id": "t8",
@@ -470,9 +470,9 @@
       "strokeWidth": 1,
       "text": "push, on the iPad",
       "textAlign": "left",
-      "updated": 1798720844053,
+      "updated": 1798723019546,
       "version": 1,
-      "versionNonce": 227426327,
+      "versionNonce": 778564160,
       "verticalAlign": "top"
     },
     {
@@ -507,9 +507,9 @@
       "strokeWidth": 1,
       "text": "acked = the stamp the Mac confirmed,\n        for each shape\n\n$wait=1.2 s after the last change:\n    sent = shapes with a stamp not in acked\n    first the images the Mac does not have\n    then sent, in parts of $part=5 MB, and\n      for each: seen, the stamps I know of\nthe answer:\n    applied    write its stamp in acked\n    rejected   take the shape of the Mac",
       "textAlign": "left",
-      "updated": 1798720844053,
+      "updated": 1798723019546,
       "version": 1,
-      "versionNonce": 1979709398,
+      "versionNonce": 530493623,
       "verticalAlign": "top"
     },
     {
@@ -560,9 +560,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844053,
+      "updated": 1798723019546,
       "version": 1,
-      "versionNonce": 1201336959
+      "versionNonce": 2023728786
     },
     {
       "id": "me",
@@ -599,9 +599,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844053,
+      "updated": 1798723019546,
       "version": 1,
-      "versionNonce": 1290002685
+      "versionNonce": 309704426
     },
     {
       "id": "t12",
@@ -635,9 +635,9 @@
       "strokeWidth": 1,
       "text": "merge, on the Mac",
       "textAlign": "left",
-      "updated": 1798720844053,
+      "updated": 1798723019546,
       "version": 1,
-      "versionNonce": 1231734148,
+      "versionNonce": 1379081841,
       "verticalAlign": "top"
     },
     {
@@ -672,9 +672,9 @@
       "strokeWidth": 1,
       "text": "for each shape that came:\n    the same stamp as mine?      applied\n    I do not have it?            take it\n    a higher version?            take it\n    the same version,\n      and a lower nonce?         take it\n    else:                        send mine back\none edit beat another that it had not seen?\n    both go to conflicts.jsonl\nnothing taken?  no write\nelse one write, then tell each open page",
       "textAlign": "left",
-      "updated": 1798720844053,
+      "updated": 1798723019546,
       "version": 1,
-      "versionNonce": 421231161,
+      "versionNonce": 2012399727,
       "verticalAlign": "top"
     },
     {
@@ -725,9 +725,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844053,
+      "updated": 1798723019546,
       "version": 1,
-      "versionNonce": 1545656088
+      "versionNonce": 2007162532
     },
     {
       "id": "n1-15",
@@ -763,9 +763,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844053,
+      "updated": 1798723019546,
       "version": 1,
-      "versionNonce": 249266839
+      "versionNonce": 518637629
     },
     {
       "id": "mA-16",
@@ -801,9 +801,9 @@
       "strokeColor": "#6741d9",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844053,
+      "updated": 1798723019546,
       "version": 1,
-      "versionNonce": 2107686238
+      "versionNonce": 1183961439
     },
     {
       "id": "t17",
@@ -837,9 +837,9 @@
       "strokeWidth": 1,
       "text": "what happens",
       "textAlign": "left",
-      "updated": 1798720844053,
+      "updated": 1798723019546,
       "version": 1,
-      "versionNonce": 694446004,
+      "versionNonce": 1453642013,
       "verticalAlign": "top"
     },
     {
@@ -874,9 +874,9 @@
       "strokeWidth": 1,
       "text": "what I see",
       "textAlign": "left",
-      "updated": 1798720844053,
+      "updated": 1798723019546,
       "version": 1,
-      "versionNonce": 66059438,
+      "versionNonce": 405583376,
       "verticalAlign": "top"
     },
     {
@@ -917,9 +917,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844053,
+      "updated": 1798723019547,
       "version": 1,
-      "versionNonce": 1558948844
+      "versionNonce": 2072379242
     },
     {
       "id": "t20",
@@ -953,9 +953,9 @@
       "strokeWidth": 1,
       "text": "I move a box, an agent colors it",
       "textAlign": "left",
-      "updated": 1798720844053,
+      "updated": 1798723019547,
       "version": 1,
-      "versionNonce": 934244817,
+      "versionNonce": 2143463992,
       "verticalAlign": "top"
     },
     {
@@ -990,9 +990,9 @@
       "strokeWidth": 1,
       "text": "One of the two edits is gone from the page: a shape is one value.\nBoth are in conflicts.jsonl, whoever won",
       "textAlign": "left",
-      "updated": 1798720844054,
+      "updated": 1798723019547,
       "version": 1,
-      "versionNonce": 615803295,
+      "versionNonce": 351613985,
       "verticalAlign": "top"
     },
     {
@@ -1027,9 +1027,9 @@
       "strokeWidth": 1,
       "text": "I color it once, an agent changed it twice",
       "textAlign": "left",
-      "updated": 1798720844054,
+      "updated": 1798723019547,
       "version": 1,
-      "versionNonce": 673612150,
+      "versionNonce": 1650031890,
       "verticalAlign": "top"
     },
     {
@@ -1064,9 +1064,9 @@
       "strokeWidth": 1,
       "text": "The one of the agent. But a drag is many steps, so a drag of mine beats ten edits of an agent",
       "textAlign": "left",
-      "updated": 1798720844054,
+      "updated": 1798723019547,
       "version": 1,
-      "versionNonce": 1256022668,
+      "versionNonce": 1458657088,
       "verticalAlign": "top"
     },
     {
@@ -1101,9 +1101,9 @@
       "strokeWidth": 1,
       "text": "An agent deletes it, or clears the page",
       "textAlign": "left",
-      "updated": 1798720844054,
+      "updated": 1798723019547,
       "version": 1,
-      "versionNonce": 2057520944,
+      "versionNonce": 1696607651,
       "verticalAlign": "top"
     },
     {
@@ -1138,9 +1138,9 @@
       "strokeWidth": 1,
       "text": "What I changed and did not send yet stays, and goes up. Work is worth more than a delete",
       "textAlign": "left",
-      "updated": 1798720844054,
+      "updated": 1798723019547,
       "version": 1,
-      "versionNonce": 2131020702,
+      "versionNonce": 1812470463,
       "verticalAlign": "top"
     },
     {
@@ -1175,9 +1175,9 @@
       "strokeWidth": 1,
       "text": "The answer to a push is lost",
       "textAlign": "left",
-      "updated": 1798720844054,
+      "updated": 1798723019547,
       "version": 1,
-      "versionNonce": 369249319,
+      "versionNonce": 313929783,
       "verticalAlign": "top"
     },
     {
@@ -1212,9 +1212,9 @@
       "strokeWidth": 1,
       "text": "The iPad sends it again. Same stamps, so nothing is written",
       "textAlign": "left",
-      "updated": 1798720844054,
+      "updated": 1798723019547,
       "version": 1,
-      "versionNonce": 2065654052,
+      "versionNonce": 1977171222,
       "verticalAlign": "top"
     },
     {
@@ -1249,9 +1249,9 @@
       "strokeWidth": 1,
       "text": "Both change the same text",
       "textAlign": "left",
-      "updated": 1798720844054,
+      "updated": 1798723019547,
       "version": 1,
-      "versionNonce": 2142225189,
+      "versionNonce": 542412942,
       "verticalAlign": "top"
     },
     {
@@ -1286,9 +1286,9 @@
       "strokeWidth": 1,
       "text": "One text wins as a whole. Words are not mixed",
       "textAlign": "left",
-      "updated": 1798720844054,
+      "updated": 1798723019547,
       "version": 1,
-      "versionNonce": 514417460,
+      "versionNonce": 1541965340,
       "verticalAlign": "top"
     },
     {
@@ -1323,9 +1323,9 @@
       "strokeWidth": 1,
       "text": "The clock of the iPad is wrong",
       "textAlign": "left",
-      "updated": 1798720844054,
+      "updated": 1798723019547,
       "version": 1,
-      "versionNonce": 1281352282,
+      "versionNonce": 1525113410,
       "verticalAlign": "top"
     },
     {
@@ -1360,9 +1360,9 @@
       "strokeWidth": 1,
       "text": "It does not matter",
       "textAlign": "left",
-      "updated": 1798720844054,
+      "updated": 1798723019547,
       "version": 1,
-      "versionNonce": 1921221696,
+      "versionNonce": 226104088,
       "verticalAlign": "top"
     },
     {
@@ -1399,9 +1399,9 @@
       "strokeColor": "#6741d9",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844054,
+      "updated": 1798723019547,
       "version": 1,
-      "versionNonce": 314223960
+      "versionNonce": 1066312656
     },
     {
       "id": "t33",
@@ -1445,9 +1445,9 @@
       "strokeWidth": 1,
       "text": "Two edits of one shape. Who wins?",
       "textAlign": "left",
-      "updated": 1798720844054,
+      "updated": 1798723019547,
       "version": 1,
-      "versionNonce": 236754140,
+      "versionNonce": 906812425,
       "verticalAlign": "top"
     },
     {
@@ -1482,9 +1482,9 @@
       "strokeWidth": 1,
       "text": "PICKED   the higher version, then the lower nonce. It is\n         the rule of Excalidraw\n+        no clock, no log. The files stay plain JSON that\n         agents read\n-        more steps beat later ones. The other edit is\n         only in a file\nINSTEAD  Yjs or Automerge: they merge words in a text.\n         Each agent would have to write through them, and\n         a shape is still one value\nINSTEAD  the last one to save the page: an old tab wipes\n         out the day\nSWITCH   two people write in one text at the same time",
       "textAlign": "left",
-      "updated": 1798720844054,
+      "updated": 1798723019547,
       "version": 1,
-      "versionNonce": 1308879269,
+      "versionNonce": 387729725,
       "verticalAlign": "top"
     },
     {
@@ -1493,7 +1493,7 @@
       "x": 2320,
       "y": 613,
       "width": 423,
-      "height": 90,
+      "height": 68,
       "angle": 0,
       "autoResize": true,
       "backgroundColor": "transparent",
@@ -1510,18 +1510,18 @@
       "link": null,
       "locked": false,
       "opacity": 100,
-      "originalText": "conflicts.jsonl does not exist yet: agents\nand I work on different pages, or on\ndifferent shapes. But until Dec 31 it had\nonly the pushes that lost.",
+      "originalText": "No two edits have clashed yet, so there is\nno conflicts.jsonl: agents and I work on\ndifferent pages, or on different shapes.",
       "roughness": 1,
       "roundness": null,
       "seed": 1934140373,
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "text": "conflicts.jsonl does not exist yet: agents\nand I work on different pages, or on\ndifferent shapes. But until Dec 31 it had\nonly the pushes that lost.",
+      "text": "No two edits have clashed yet, so there is\nno conflicts.jsonl: agents and I work on\ndifferent pages, or on different shapes.",
       "textAlign": "left",
-      "updated": 1798720844054,
+      "updated": 1798723019547,
       "version": 1,
-      "versionNonce": 462351031,
+      "versionNonce": 1620596534,
       "verticalAlign": "top"
     },
     {
@@ -1556,9 +1556,9 @@
       "strokeWidth": 1,
       "text": "2. The iPad was away for a week",
       "textAlign": "left",
-      "updated": 1798720844054,
+      "updated": 1798723019547,
       "version": 1,
-      "versionNonce": 95349152,
+      "versionNonce": 938870773,
       "verticalAlign": "top"
     },
     {
@@ -1593,9 +1593,9 @@
       "strokeWidth": 1,
       "text": "The order matters: a page must be on the Mac before its shapes come.",
       "textAlign": "left",
-      "updated": 1798720844054,
+      "updated": 1798723019547,
       "version": 1,
-      "versionNonce": 371246864,
+      "versionNonce": 1535080472,
       "verticalAlign": "top"
     },
     {
@@ -1636,9 +1636,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844054,
+      "updated": 1798723019547,
       "version": 1,
-      "versionNonce": 846940227
+      "versionNonce": 1446806645
     },
     {
       "id": "s1",
@@ -1682,9 +1682,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844054,
+      "updated": 1798723019547,
       "version": 1,
-      "versionNonce": 1573063923
+      "versionNonce": 1412084402
     },
     {
       "id": "s0-s1",
@@ -1734,9 +1734,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844054,
+      "updated": 1798723019547,
       "version": 1,
-      "versionNonce": 927789745
+      "versionNonce": 542020164
     },
     {
       "id": "s2",
@@ -1780,9 +1780,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844054,
+      "updated": 1798723019547,
       "version": 1,
-      "versionNonce": 2110637870
+      "versionNonce": 1120573037
     },
     {
       "id": "s1-s2",
@@ -1832,9 +1832,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844054,
+      "updated": 1798723019547,
       "version": 1,
-      "versionNonce": 1022072300
+      "versionNonce": 1332088923
     },
     {
       "id": "s3",
@@ -1878,9 +1878,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844054,
+      "updated": 1798723019547,
       "version": 1,
-      "versionNonce": 2139987581
+      "versionNonce": 1364547513
     },
     {
       "id": "s2-s3",
@@ -1930,9 +1930,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844054,
+      "updated": 1798723019547,
       "version": 1,
-      "versionNonce": 322928544
+      "versionNonce": 1605258115
     },
     {
       "id": "s4",
@@ -1972,9 +1972,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844054,
+      "updated": 1798723019547,
       "version": 1,
-      "versionNonce": 30753242
+      "versionNonce": 409653805
     },
     {
       "id": "s3-s4",
@@ -2024,9 +2024,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844054,
+      "updated": 1798723019547,
       "version": 1,
-      "versionNonce": 151084855
+      "versionNonce": 54614153
     },
     {
       "id": "mB-47",
@@ -2062,9 +2062,9 @@
       "strokeColor": "#6741d9",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844055,
+      "updated": 1798723019548,
       "version": 1,
-      "versionNonce": 582733396
+      "versionNonce": 1933126608
     },
     {
       "id": "pl",
@@ -2096,9 +2096,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844055,
+      "updated": 1798723019548,
       "version": 1,
-      "versionNonce": 1033423916
+      "versionNonce": 1477475920
     },
     {
       "id": "t49",
@@ -2132,9 +2132,9 @@
       "strokeWidth": 1,
       "text": "pull(page, have)",
       "textAlign": "left",
-      "updated": 1798720844055,
+      "updated": 1798723019548,
       "version": 1,
-      "versionNonce": 1998321727,
+      "versionNonce": 1630312084,
       "verticalAlign": "top"
     },
     {
@@ -2169,9 +2169,9 @@
       "strokeWidth": 1,
       "text": "have = the stamp of each shape I hold,\n       if the Mac confirmed it\n\nthe Mac gives back:\n    the id of every shape it has\n    only the shapes with another stamp\n    rev, the time of its file\n\nan id is missing: it was deleted there,\n  so it goes here too\n  unless I changed it and did not send it\nchanged on both sides: the rule of part 1",
       "textAlign": "left",
-      "updated": 1798720844055,
+      "updated": 1798723019548,
       "version": 1,
-      "versionNonce": 713298742,
+      "versionNonce": 1945539989,
       "verticalAlign": "top"
     },
     {
@@ -2208,9 +2208,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844055,
+      "updated": 1798723019548,
       "version": 1,
-      "versionNonce": 1896666969
+      "versionNonce": 1608291226
     },
     {
       "id": "t52",
@@ -2244,9 +2244,9 @@
       "strokeWidth": 1,
       "text": "What can go wrong",
       "textAlign": "left",
-      "updated": 1798720844055,
+      "updated": 1798723019548,
       "version": 1,
-      "versionNonce": 1427358237,
+      "versionNonce": 560568602,
       "verticalAlign": "top"
     },
     {
@@ -2281,9 +2281,9 @@
       "strokeWidth": 1,
       "text": "when",
       "textAlign": "left",
-      "updated": 1798720844055,
+      "updated": 1798723019548,
       "version": 1,
-      "versionNonce": 1877651863,
+      "versionNonce": 833110686,
       "verticalAlign": "top"
     },
     {
@@ -2318,9 +2318,9 @@
       "strokeWidth": 1,
       "text": "then",
       "textAlign": "left",
-      "updated": 1798720844055,
+      "updated": 1798723019548,
       "version": 1,
-      "versionNonce": 1456283352,
+      "versionNonce": 1731641327,
       "verticalAlign": "top"
     },
     {
@@ -2361,9 +2361,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844055,
+      "updated": 1798723019548,
       "version": 1,
-      "versionNonce": 1930577044
+      "versionNonce": 1884844877
     },
     {
       "id": "t56",
@@ -2397,9 +2397,9 @@
       "strokeWidth": 1,
       "text": "The Mac does not answer",
       "textAlign": "left",
-      "updated": 1798720844055,
+      "updated": 1798723019548,
       "version": 1,
-      "versionNonce": 1802332317,
+      "versionNonce": 862700104,
       "verticalAlign": "top"
     },
     {
@@ -2434,9 +2434,9 @@
       "strokeWidth": 1,
       "text": "The pen goes on. It asks again after 0.5 s, then twice as long, up to $max=15 s",
       "textAlign": "left",
-      "updated": 1798720844055,
+      "updated": 1798723019548,
       "version": 1,
-      "versionNonce": 819327313,
+      "versionNonce": 683093207,
       "verticalAlign": "top"
     },
     {
@@ -2471,9 +2471,9 @@
       "strokeWidth": 1,
       "text": "A push finds a full disk",
       "textAlign": "left",
-      "updated": 1798720844055,
+      "updated": 1798723019548,
       "version": 1,
-      "versionNonce": 1692130430,
+      "versionNonce": 61022512,
       "verticalAlign": "top"
     },
     {
@@ -2508,9 +2508,9 @@
       "strokeWidth": 1,
       "text": "It goes again after 3 s, doubling to 30 s. The app says \"Not saved to the Mac\"",
       "textAlign": "left",
-      "updated": 1798720844055,
+      "updated": 1798723019548,
       "version": 1,
-      "versionNonce": 808864200,
+      "versionNonce": 718059779,
       "verticalAlign": "top"
     },
     {
@@ -2545,9 +2545,9 @@
       "strokeWidth": 1,
       "text": "The Mac refuses one page",
       "textAlign": "left",
-      "updated": 1798720844055,
+      "updated": 1798723019548,
       "version": 1,
-      "versionNonce": 1870193527,
+      "versionNonce": 733829893,
       "verticalAlign": "top"
     },
     {
@@ -2582,9 +2582,9 @@
       "strokeWidth": 1,
       "text": "That page waits $again=10 s. The others do not wait for it",
       "textAlign": "left",
-      "updated": 1798720844055,
+      "updated": 1798723019548,
       "version": 1,
-      "versionNonce": 809552862,
+      "versionNonce": 418140723,
       "verticalAlign": "top"
     },
     {
@@ -2619,9 +2619,9 @@
       "strokeWidth": 1,
       "text": "The page was deleted",
       "textAlign": "left",
-      "updated": 1798720844055,
+      "updated": 1798723019548,
       "version": 1,
-      "versionNonce": 1773142637,
+      "versionNonce": 1603369945,
       "verticalAlign": "top"
     },
     {
@@ -2656,9 +2656,9 @@
       "strokeWidth": 1,
       "text": "My push brings it back out of the trash. Its notebook too, if that was deleted",
       "textAlign": "left",
-      "updated": 1798720844055,
+      "updated": 1798723019548,
       "version": 1,
-      "versionNonce": 823712465,
+      "versionNonce": 1126108680,
       "verticalAlign": "top"
     },
     {
@@ -2693,9 +2693,9 @@
       "strokeWidth": 1,
       "text": "The app is closed by the iPad",
       "textAlign": "left",
-      "updated": 1798720844055,
+      "updated": 1798723019548,
       "version": 1,
-      "versionNonce": 1916152917,
+      "versionNonce": 1843352802,
       "verticalAlign": "top"
     },
     {
@@ -2730,9 +2730,9 @@
       "strokeWidth": 1,
       "text": "All but the last 0.4 s is in the copy. Hiding the app saves at once",
       "textAlign": "left",
-      "updated": 1798720844055,
+      "updated": 1798723019548,
       "version": 1,
-      "versionNonce": 2013353590,
+      "versionNonce": 421103727,
       "verticalAlign": "top"
     },
     {
@@ -2767,9 +2767,9 @@
       "strokeWidth": 1,
       "text": "The iPad has no room",
       "textAlign": "left",
-      "updated": 1798720844055,
+      "updated": 1798723019548,
       "version": 1,
-      "versionNonce": 1104684439,
+      "versionNonce": 1341908854,
       "verticalAlign": "top"
     },
     {
@@ -2804,9 +2804,9 @@
       "strokeWidth": 1,
       "text": "The app says that new edits are not kept",
       "textAlign": "left",
-      "updated": 1798720844055,
+      "updated": 1798723019548,
       "version": 1,
-      "versionNonce": 573118263,
+      "versionNonce": 1321976368,
       "verticalAlign": "top"
     },
     {
@@ -2841,9 +2841,9 @@
       "strokeWidth": 1,
       "text": "Signed out",
       "textAlign": "left",
-      "updated": 1798720844055,
+      "updated": 1798723019548,
       "version": 1,
-      "versionNonce": 1945196320,
+      "versionNonce": 526313788,
       "verticalAlign": "top"
     },
     {
@@ -2878,9 +2878,9 @@
       "strokeWidth": 1,
       "text": "I draw on. A card asks me to sign in",
       "textAlign": "left",
-      "updated": 1798720844055,
+      "updated": 1798723019548,
       "version": 1,
-      "versionNonce": 403273619,
+      "versionNonce": 1151607850,
       "verticalAlign": "top"
     },
     {
@@ -2915,9 +2915,9 @@
       "strokeWidth": 1,
       "text": "Holes that these pages found, closed on Dec 31: one page that the Mac refused stopped the sync of all the\nothers. An agent that cleared a page took the edit I had not sent. A page I left while it was loading did not\ngo up by itself. A page in a deleted notebook could not come back. An edit that lost to mine was in no file.",
       "textAlign": "left",
-      "updated": 1798720844055,
+      "updated": 1798723019548,
       "version": 1,
-      "versionNonce": 17122005,
+      "versionNonce": 898421212,
       "verticalAlign": "top"
     },
     {
@@ -2954,9 +2954,9 @@
       "strokeColor": "#6741d9",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844055,
+      "updated": 1798723019548,
       "version": 1,
-      "versionNonce": 546859379
+      "versionNonce": 1284389499
     },
     {
       "id": "t72",
@@ -3000,9 +3000,9 @@
       "strokeWidth": 1,
       "text": "How does a device catch up? (my view)",
       "textAlign": "left",
-      "updated": 1798720844055,
+      "updated": 1798723019548,
       "version": 1,
-      "versionNonce": 470894971,
+      "versionNonce": 1612159794,
       "verticalAlign": "top"
     },
     {
@@ -3037,9 +3037,9 @@
       "strokeWidth": 1,
       "text": "PICKED   it says what it holds, the Mac sends the\n         difference\n+        no log to keep or to cut. It works after a year\n-        each pull names every shape: 30 KB for 700 of\n         them\nINSTEAD  a log of changes and a place in it: somebody\n         must cut the log, and an old device falls off\n         its end\nINSTEAD  send the whole page: 4.7 MB for one new dot\nSWITCH   a page has more than 10,000 shapes",
       "textAlign": "left",
-      "updated": 1798720844055,
+      "updated": 1798723019548,
       "version": 1,
-      "versionNonce": 799344422,
+      "versionNonce": 801568774,
       "verticalAlign": "top"
     },
     {
@@ -3074,9 +3074,9 @@
       "strokeWidth": 1,
       "text": "3. I move a page while the Mac sleeps",
       "textAlign": "left",
-      "updated": 1798720844055,
+      "updated": 1798723019548,
       "version": 1,
-      "versionNonce": 747896638,
+      "versionNonce": 1388408122,
       "verticalAlign": "top"
     },
     {
@@ -3111,9 +3111,9 @@
       "strokeWidth": 1,
       "text": "A folder cannot merge as shapes do. So the actions wait in a list, and each one has an id.",
       "textAlign": "left",
-      "updated": 1798720844055,
+      "updated": 1798723019548,
       "version": 1,
-      "versionNonce": 1384748451,
+      "versionNonce": 2134927876,
       "verticalAlign": "top"
     },
     {
@@ -3151,9 +3151,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844055,
+      "updated": 1798723019548,
       "version": 1,
-      "versionNonce": 1034592903
+      "versionNonce": 1654426782
     },
     {
       "id": "t77",
@@ -3187,9 +3187,9 @@
       "strokeWidth": 1,
       "text": "act, on the iPad",
       "textAlign": "left",
-      "updated": 1798720844055,
+      "updated": 1798723019548,
       "version": 1,
-      "versionNonce": 1357054335,
+      "versionNonce": 111509046,
       "verticalAlign": "top"
     },
     {
@@ -3224,9 +3224,9 @@
       "strokeWidth": 1,
       "text": "op = a new random id\ndo it in the list of pages here, at once\nput it at the end of the outbox\nwrite the outbox to the disk here\n\nthen, when the Mac answers:\n    send them in order, 200 at a time\n    done, or refused: out of the outbox\n    show why it was refused",
       "textAlign": "left",
-      "updated": 1798720844055,
+      "updated": 1798723019548,
       "version": 1,
-      "versionNonce": 1067446693,
+      "versionNonce": 2132298038,
       "verticalAlign": "top"
     },
     {
@@ -3263,9 +3263,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844055,
+      "updated": 1798723019549,
       "version": 1,
-      "versionNonce": 562521757
+      "versionNonce": 1492266306
     },
     {
       "id": "mC-80",
@@ -3301,9 +3301,9 @@
       "strokeColor": "#6741d9",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844055,
+      "updated": 1798723019549,
       "version": 1,
-      "versionNonce": 1791311593
+      "versionNonce": 1127913673
     },
     {
       "id": "hb",
@@ -3349,9 +3349,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844056,
+      "updated": 1798723019549,
       "version": 1,
-      "versionNonce": 730181313
+      "versionNonce": 867065168
     },
     {
       "id": "hb~1",
@@ -3385,9 +3385,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844056,
+      "updated": 1798723019549,
       "version": 1,
-      "versionNonce": 1348866082
+      "versionNonce": 230984698
     },
     {
       "id": "hb~2",
@@ -3421,9 +3421,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844056,
+      "updated": 1798723019549,
       "version": 1,
-      "versionNonce": 1859154730
+      "versionNonce": 1173966071
     },
     {
       "id": "hb~3",
@@ -3470,9 +3470,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844056,
+      "updated": 1798723019549,
       "version": 1,
-      "versionNonce": 2047717513
+      "versionNonce": 1615739216
     },
     {
       "id": "hb~4",
@@ -3519,9 +3519,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844056,
+      "updated": 1798723019549,
       "version": 1,
-      "versionNonce": 1843124210
+      "versionNonce": 306259567
     },
     {
       "id": "hb~5",
@@ -3568,9 +3568,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844056,
+      "updated": 1798723019549,
       "version": 1,
-      "versionNonce": 979363419
+      "versionNonce": 659044010
     },
     {
       "id": "t82",
@@ -3604,9 +3604,9 @@
       "strokeWidth": 1,
       "text": "it, and all after it,\nwait for the edits of\nits pages. So the\ntrash has them too",
       "textAlign": "left",
-      "updated": 1798720844056,
+      "updated": 1798723019549,
       "version": 1,
-      "versionNonce": 1222798142,
+      "versionNonce": 865029901,
       "verticalAlign": "top"
     },
     {
@@ -3657,9 +3657,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844056,
+      "updated": 1798723019549,
       "version": 1,
-      "versionNonce": 936405130
+      "versionNonce": 1924652492
     },
     {
       "id": "ao",
@@ -3696,9 +3696,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844056,
+      "updated": 1798723019549,
       "version": 1,
-      "versionNonce": 69006582
+      "versionNonce": 1054503679
     },
     {
       "id": "t85",
@@ -3732,9 +3732,9 @@
       "strokeWidth": 1,
       "text": "run(list), on the Mac",
       "textAlign": "left",
-      "updated": 1798720844056,
+      "updated": 1798723019549,
       "version": 1,
-      "versionNonce": 1938860416,
+      "versionNonce": 1896909690,
       "verticalAlign": "top"
     },
     {
@@ -3769,9 +3769,9 @@
       "strokeWidth": 1,
       "text": "fresh = those not in ops.jsonl\nwrite fresh to begun.json\nfor each, in order:\n    do it on the folders\n    add its id to ops.jsonl\nflush, delete begun.json\n\nat each start:\n    is there a begun.json?  run it",
       "textAlign": "left",
-      "updated": 1798720844056,
+      "updated": 1798723019549,
       "version": 1,
-      "versionNonce": 1495645277,
+      "versionNonce": 600060632,
       "verticalAlign": "top"
     },
     {
@@ -3822,9 +3822,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844056,
+      "updated": 1798723019549,
       "version": 1,
-      "versionNonce": 1990542776
+      "versionNonce": 2130634840
     },
     {
       "id": "n4-88",
@@ -3860,9 +3860,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844056,
+      "updated": 1798723019549,
       "version": 1,
-      "versionNonce": 298563452
+      "versionNonce": 376053142
     },
     {
       "id": "n5-89",
@@ -3898,9 +3898,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844056,
+      "updated": 1798723019549,
       "version": 1,
-      "versionNonce": 1768199708
+      "versionNonce": 1451643772
     },
     {
       "id": "t90",
@@ -3934,9 +3934,9 @@
       "strokeWidth": 1,
       "text": "The Mac is killed",
       "textAlign": "left",
-      "updated": 1798720844056,
+      "updated": 1798723019549,
       "version": 1,
-      "versionNonce": 850717332,
+      "versionNonce": 627080651,
       "verticalAlign": "top"
     },
     {
@@ -3971,9 +3971,9 @@
       "strokeWidth": 1,
       "text": "when",
       "textAlign": "left",
-      "updated": 1798720844056,
+      "updated": 1798723019549,
       "version": 1,
-      "versionNonce": 963688389,
+      "versionNonce": 2074585616,
       "verticalAlign": "top"
     },
     {
@@ -4008,9 +4008,9 @@
       "strokeWidth": 1,
       "text": "then",
       "textAlign": "left",
-      "updated": 1798720844056,
+      "updated": 1798723019549,
       "version": 1,
-      "versionNonce": 26996756,
+      "versionNonce": 1923607128,
       "verticalAlign": "top"
     },
     {
@@ -4051,9 +4051,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844056,
+      "updated": 1798723019549,
       "version": 1,
-      "versionNonce": 1831019179
+      "versionNonce": 236995342
     },
     {
       "id": "t94",
@@ -4087,9 +4087,9 @@
       "strokeWidth": 1,
       "text": "before begun.json",
       "textAlign": "left",
-      "updated": 1798720844056,
+      "updated": 1798723019549,
       "version": 1,
-      "versionNonce": 1806151438,
+      "versionNonce": 2146208864,
       "verticalAlign": "top"
     },
     {
@@ -4124,9 +4124,9 @@
       "strokeWidth": 1,
       "text": "nothing ran. The iPad\nsends the list again",
       "textAlign": "left",
-      "updated": 1798720844056,
+      "updated": 1798723019549,
       "version": 1,
-      "versionNonce": 1413379749,
+      "versionNonce": 1145700539,
       "verticalAlign": "top"
     },
     {
@@ -4161,9 +4161,9 @@
       "strokeWidth": 1,
       "text": "between two of them",
       "textAlign": "left",
-      "updated": 1798720844056,
+      "updated": 1798723019549,
       "version": 1,
-      "versionNonce": 1867138977,
+      "versionNonce": 969090820,
       "verticalAlign": "top"
     },
     {
@@ -4198,9 +4198,9 @@
       "strokeWidth": 1,
       "text": "the next start does the rest",
       "textAlign": "left",
-      "updated": 1798720844056,
+      "updated": 1798723019549,
       "version": 1,
-      "versionNonce": 1956230303,
+      "versionNonce": 465507020,
       "verticalAlign": "top"
     },
     {
@@ -4235,9 +4235,9 @@
       "strokeWidth": 1,
       "text": "in the middle of a line",
       "textAlign": "left",
-      "updated": 1798720844056,
+      "updated": 1798723019549,
       "version": 1,
-      "versionNonce": 389890841,
+      "versionNonce": 799663899,
       "verticalAlign": "top"
     },
     {
@@ -4272,9 +4272,9 @@
       "strokeWidth": 1,
       "text": "that line is skipped, and\nthe action runs again",
       "textAlign": "left",
-      "updated": 1798720844056,
+      "updated": 1798723019549,
       "version": 1,
-      "versionNonce": 997253041,
+      "versionNonce": 1817849520,
       "verticalAlign": "top"
     },
     {
@@ -4309,9 +4309,9 @@
       "strokeWidth": 1,
       "text": "before the answer",
       "textAlign": "left",
-      "updated": 1798720844056,
+      "updated": 1798723019549,
       "version": 1,
-      "versionNonce": 56350046,
+      "versionNonce": 1881021799,
       "verticalAlign": "top"
     },
     {
@@ -4346,9 +4346,9 @@
       "strokeWidth": 1,
       "text": "it comes again. What ran\nis known, and skipped",
       "textAlign": "left",
-      "updated": 1798720844056,
+      "updated": 1798723019549,
       "version": 1,
-      "versionNonce": 1420072153,
+      "versionNonce": 823332954,
       "verticalAlign": "top"
     },
     {
@@ -4383,9 +4383,9 @@
       "strokeWidth": 1,
       "text": "A test kills the server 244 times, before each step on the disk,\nand looks: all of the list or none of it.",
       "textAlign": "left",
-      "updated": 1798720844056,
+      "updated": 1798723019549,
       "version": 1,
-      "versionNonce": 1737432672,
+      "versionNonce": 629070536,
       "verticalAlign": "top"
     },
     {
@@ -4422,9 +4422,9 @@
       "strokeColor": "#6741d9",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844056,
+      "updated": 1798723019549,
       "version": 1,
-      "versionNonce": 1648216994
+      "versionNonce": 914926149
     },
     {
       "id": "t104",
@@ -4468,9 +4468,9 @@
       "strokeWidth": 1,
       "text": "I move a page, and there is no Mac",
       "textAlign": "left",
-      "updated": 1798720844056,
+      "updated": 1798723019549,
       "version": 1,
-      "versionNonce": 373957159,
+      "versionNonce": 934866760,
       "verticalAlign": "top"
     },
     {
@@ -4505,9 +4505,9 @@
       "strokeWidth": 1,
       "text": "PICKED   do it here, and keep the action in a list\n+        nothing waits for a network. The ids of new\n         pages are made here, so I can draw in them at\n         once\n-        the Mac may still refuse. Then it jumps back,\n         and the app says why\nINSTEAD  only with the Mac: it was so until Dec 22\nINSTEAD  merge the whole tree by a rule, as the shapes:\n         hard to say who wins when two folders go into\n         each other\nSWITCH   two people sort the same notebooks",
       "textAlign": "left",
-      "updated": 1798720844056,
+      "updated": 1798723019549,
       "version": 1,
-      "versionNonce": 646591653,
+      "versionNonce": 1193067148,
       "verticalAlign": "top"
     },
     {
@@ -4542,9 +4542,9 @@
       "strokeWidth": 1,
       "text": "4. Patterns",
       "textAlign": "left",
-      "updated": 1798720844056,
+      "updated": 1798723019549,
       "version": 1,
-      "versionNonce": 1743880366,
+      "versionNonce": 1764302131,
       "verticalAlign": "top"
     },
     {
@@ -4581,9 +4581,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844056,
+      "updated": 1798723019550,
       "version": 1,
-      "versionNonce": 1147069962
+      "versionNonce": 255519554
     },
     {
       "id": "t108",
@@ -4617,9 +4617,9 @@
       "strokeWidth": 1,
       "text": "Last writer wins, for each shape",
       "textAlign": "left",
-      "updated": 1798720844056,
+      "updated": 1798723019550,
       "version": 1,
-      "versionNonce": 224573824,
+      "versionNonce": 777809296,
       "verticalAlign": "top"
     },
     {
@@ -4654,9 +4654,9 @@
       "strokeWidth": 1,
       "text": "Here \"last\" means the most steps, not the latest time.\nA random number settles a tie.",
       "textAlign": "left",
-      "updated": 1798720844056,
+      "updated": 1798723019550,
       "version": 1,
-      "versionNonce": 161795655,
+      "versionNonce": 231000665,
       "verticalAlign": "top"
     },
     {
@@ -4691,9 +4691,9 @@
       "strokeWidth": 1,
       "text": "push, src/server/elements.ts",
       "textAlign": "left",
-      "updated": 1798720844056,
+      "updated": 1798723019550,
       "version": 1,
-      "versionNonce": 425569595,
+      "versionNonce": 924342825,
       "verticalAlign": "top"
     },
     {
@@ -4730,9 +4730,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844056,
+      "updated": 1798723019550,
       "version": 1,
-      "versionNonce": 585516644
+      "versionNonce": 1734693563
     },
     {
       "id": "t112",
@@ -4766,9 +4766,9 @@
       "strokeWidth": 1,
       "text": "Difference by stamps",
       "textAlign": "left",
-      "updated": 1798720844056,
+      "updated": 1798723019550,
       "version": 1,
-      "versionNonce": 776022315,
+      "versionNonce": 1167701035,
       "verticalAlign": "top"
     },
     {
@@ -4803,9 +4803,9 @@
       "strokeWidth": 1,
       "text": "Say what you hold, get the rest. As rsync does with files.",
       "textAlign": "left",
-      "updated": 1798720844056,
+      "updated": 1798723019550,
       "version": 1,
-      "versionNonce": 161618698,
+      "versionNonce": 1884386725,
       "verticalAlign": "top"
     },
     {
@@ -4840,9 +4840,9 @@
       "strokeWidth": 1,
       "text": "src/server/scene.ts",
       "textAlign": "left",
-      "updated": 1798720844056,
+      "updated": 1798723019550,
       "version": 1,
-      "versionNonce": 1619737486,
+      "versionNonce": 1805049532,
       "verticalAlign": "top"
     },
     {
@@ -4879,9 +4879,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844056,
+      "updated": 1798723019550,
       "version": 1,
-      "versionNonce": 2066168100
+      "versionNonce": 1376281235
     },
     {
       "id": "t116",
@@ -4915,9 +4915,9 @@
       "strokeWidth": 1,
       "text": "Outbox",
       "textAlign": "left",
-      "updated": 1798720844056,
+      "updated": 1798723019550,
       "version": 1,
-      "versionNonce": 1089619894,
+      "versionNonce": 678383651,
       "verticalAlign": "top"
     },
     {
@@ -4952,9 +4952,9 @@
       "strokeWidth": 1,
       "text": "What must be sent is on the disk before it is sent.",
       "textAlign": "left",
-      "updated": 1798720844056,
+      "updated": 1798723019550,
       "version": 1,
-      "versionNonce": 226358381,
+      "versionNonce": 1384649553,
       "verticalAlign": "top"
     },
     {
@@ -4989,9 +4989,9 @@
       "strokeWidth": 1,
       "text": "outbox, frontend/src/pages.ts",
       "textAlign": "left",
-      "updated": 1798720844056,
+      "updated": 1798723019550,
       "version": 1,
-      "versionNonce": 51262365,
+      "versionNonce": 1726354744,
       "verticalAlign": "top"
     },
     {
@@ -5028,9 +5028,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844057,
+      "updated": 1798723019550,
       "version": 1,
-      "versionNonce": 1051305313
+      "versionNonce": 1404868815
     },
     {
       "id": "t120",
@@ -5064,9 +5064,9 @@
       "strokeWidth": 1,
       "text": "Write down first what you begin",
       "textAlign": "left",
-      "updated": 1798720844057,
+      "updated": 1798723019550,
       "version": 1,
-      "versionNonce": 1974531984,
+      "versionNonce": 205297778,
       "verticalAlign": "top"
     },
     {
@@ -5101,9 +5101,9 @@
       "strokeWidth": 1,
       "text": "A list on the disk, before the first step. A crash finds it.",
       "textAlign": "left",
-      "updated": 1798720844057,
+      "updated": 1798723019550,
       "version": 1,
-      "versionNonce": 127093657,
+      "versionNonce": 1940219992,
       "verticalAlign": "top"
     },
     {
@@ -5138,9 +5138,9 @@
       "strokeWidth": 1,
       "text": "begun.json, src/server/tree.ts",
       "textAlign": "left",
-      "updated": 1798720844057,
+      "updated": 1798723019550,
       "version": 1,
-      "versionNonce": 1081133412,
+      "versionNonce": 1529197641,
       "verticalAlign": "top"
     },
     {
@@ -5177,9 +5177,9 @@
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "updated": 1798720844057,
+      "updated": 1798723019550,
       "version": 1,
-      "versionNonce": 304910251
+      "versionNonce": 1994118076
     },
     {
       "id": "t124",
@@ -5213,9 +5213,9 @@
       "strokeWidth": 1,
       "text": "An id for each action",
       "textAlign": "left",
-      "updated": 1798720844057,
+      "updated": 1798723019550,
       "version": 1,
-      "versionNonce": 260580795,
+      "versionNonce": 1374572280,
       "verticalAlign": "top"
     },
     {
@@ -5250,9 +5250,9 @@
       "strokeWidth": 1,
       "text": "The same action twice runs once. The last 5,000 ids are kept.",
       "textAlign": "left",
-      "updated": 1798720844057,
+      "updated": 1798723019550,
       "version": 1,
-      "versionNonce": 1659843838,
+      "versionNonce": 1657926027,
       "verticalAlign": "top"
     },
     {
@@ -5287,9 +5287,9 @@
       "strokeWidth": 1,
       "text": "ops.jsonl, src/server/tree.ts",
       "textAlign": "left",
-      "updated": 1798720844057,
+      "updated": 1798723019550,
       "version": 1,
-      "versionNonce": 669696149,
+      "versionNonce": 393561416,
       "verticalAlign": "top"
     },
     {
@@ -5324,9 +5324,9 @@
       "strokeWidth": 1,
       "text": "5. Ask yourself",
       "textAlign": "left",
-      "updated": 1798720844057,
+      "updated": 1798723019550,
       "version": 1,
-      "versionNonce": 229753233,
+      "versionNonce": 1298022257,
       "verticalAlign": "top"
     },
     {
@@ -5361,9 +5361,9 @@
       "strokeWidth": 1,
       "text": "The answers are at the end of Tables.",
       "textAlign": "left",
-      "updated": 1798720844057,
+      "updated": 1798723019550,
       "version": 1,
-      "versionNonce": 1909151415,
+      "versionNonce": 771280367,
       "verticalAlign": "top"
     },
     {
@@ -5398,9 +5398,9 @@
       "strokeWidth": 1,
       "text": "1. I color a shape once at 10:00. An agent changed it twice at 9:00. Whose edit stays? Is that right?\n2. The iPad was away for a year. What does it cost to catch up?\n3. I delete a page, and another device draws on it with no network. What is left?\n4. Why does a page action need an id, when a shape does not?",
       "textAlign": "left",
-      "updated": 1798720844057,
+      "updated": 1798723019550,
       "version": 1,
-      "versionNonce": 255883238,
+      "versionNonce": 1314783581,
       "verticalAlign": "top"
     },
     {
@@ -5428,16 +5428,16 @@
       "link": null,
       "locked": false,
       "opacity": 100,
-      "originalText": "Shape\nid        r12\nversion   7, +1 at each small step\nnonce     random, new at each step\ndeleted   yes or no\nand where, how large, what color",
+      "originalText": "Shape\nid        r12\nversion   7, +1 at each small step\nnonce     random, new at each step\ndeleted   yes: the Mac drops it\nand where, how large, what color",
       "roughness": 1,
       "roundness": null,
       "seed": 856188297,
       "strokeColor": "#212B36",
       "strokeStyle": "solid",
       "strokeWidth": 1,
-      "text": "Shape\nid        r12\nversion   7, +1 at each small step\nnonce     random, new at each step\ndeleted   yes or no\nand where, how large, what color",
+      "text": "Shape\nid        r12\nversion   7, +1 at each small step\nnonce     random, new at each step\ndeleted   yes: the Mac drops it\nand where, how large, what color",
       "textAlign": "left",
-      "updated": 1798720844053,
+      "updated": 1798723019546,
       "version": 1,
       "versionNonce": 60741101,
       "verticalAlign": "top"
@@ -5474,7 +5474,7 @@
       "strokeWidth": 1,
       "text": "1",
       "textAlign": "center",
-      "updated": 1798720844053,
+      "updated": 1798723019546,
       "version": 1,
       "versionNonce": 1009320588,
       "verticalAlign": "middle"
@@ -5511,7 +5511,7 @@
       "strokeWidth": 1,
       "text": "A",
       "textAlign": "center",
-      "updated": 1798720844053,
+      "updated": 1798723019546,
       "version": 1,
       "versionNonce": 2102377222,
       "verticalAlign": "middle"
@@ -5548,7 +5548,7 @@
       "strokeWidth": 1,
       "text": "A",
       "textAlign": "center",
-      "updated": 1798720844054,
+      "updated": 1798723019547,
       "version": 1,
       "versionNonce": 905420980,
       "verticalAlign": "middle"
@@ -5585,7 +5585,7 @@
       "strokeWidth": 1,
       "text": "The app opens\nfrom its copy",
       "textAlign": "center",
-      "updated": 1798720844054,
+      "updated": 1798723019547,
       "version": 1,
       "versionNonce": 1471752229,
       "verticalAlign": "middle"
@@ -5622,7 +5622,7 @@
       "strokeWidth": 1,
       "text": "Page actions go up,\nin their order",
       "textAlign": "center",
-      "updated": 1798720844054,
+      "updated": 1798723019547,
       "version": 1,
       "versionNonce": 385869472,
       "verticalAlign": "middle"
@@ -5659,7 +5659,7 @@
       "strokeWidth": 1,
       "text": "The page on screen:\npull, merge, push",
       "textAlign": "center",
-      "updated": 1798720844054,
+      "updated": 1798723019547,
       "version": 1,
       "versionNonce": 595757225,
       "verticalAlign": "middle"
@@ -5696,7 +5696,7 @@
       "strokeWidth": 1,
       "text": "Other pages I changed:\npush",
       "textAlign": "center",
-      "updated": 1798720844054,
+      "updated": 1798723019547,
       "version": 1,
       "versionNonce": 273601010,
       "verticalAlign": "middle"
@@ -5733,7 +5733,7 @@
       "strokeWidth": 1,
       "text": "All pages with another\nrev: pull, 4 at a time",
       "textAlign": "center",
-      "updated": 1798720844054,
+      "updated": 1798723019547,
       "version": 1,
       "versionNonce": 1768492577,
       "verticalAlign": "middle"
@@ -5770,7 +5770,7 @@
       "strokeWidth": 1,
       "text": "B",
       "textAlign": "center",
-      "updated": 1798720844055,
+      "updated": 1798723019548,
       "version": 1,
       "versionNonce": 1691628567,
       "verticalAlign": "middle"
@@ -5807,7 +5807,7 @@
       "strokeWidth": 1,
       "text": "2",
       "textAlign": "center",
-      "updated": 1798720844055,
+      "updated": 1798723019548,
       "version": 1,
       "versionNonce": 995969679,
       "verticalAlign": "middle"
@@ -5844,7 +5844,7 @@
       "strokeWidth": 1,
       "text": "B",
       "textAlign": "center",
-      "updated": 1798720844055,
+      "updated": 1798723019548,
       "version": 1,
       "versionNonce": 1590061098,
       "verticalAlign": "middle"
@@ -5881,7 +5881,7 @@
       "strokeWidth": 1,
       "text": "3",
       "textAlign": "center",
-      "updated": 1798720844055,
+      "updated": 1798723019549,
       "version": 1,
       "versionNonce": 1602216314,
       "verticalAlign": "middle"
@@ -5918,7 +5918,7 @@
       "strokeWidth": 1,
       "text": "C",
       "textAlign": "center",
-      "updated": 1798720844055,
+      "updated": 1798723019549,
       "version": 1,
       "versionNonce": 183703013,
       "verticalAlign": "middle"
@@ -5957,7 +5957,7 @@
       "strokeWidth": 1,
       "text": "a delete?",
       "textAlign": "center",
-      "updated": 1798720844056,
+      "updated": 1798723019549,
       "version": 1,
       "versionNonce": 1708262526,
       "verticalAlign": "bottom"
@@ -5994,7 +5994,7 @@
       "strokeWidth": 1,
       "text": "4",
       "textAlign": "center",
-      "updated": 1798720844056,
+      "updated": 1798723019549,
       "version": 1,
       "versionNonce": 38417509,
       "verticalAlign": "middle"
@@ -6031,7 +6031,7 @@
       "strokeWidth": 1,
       "text": "5",
       "textAlign": "center",
-      "updated": 1798720844056,
+      "updated": 1798723019549,
       "version": 1,
       "versionNonce": 48359681,
       "verticalAlign": "middle"
@@ -6068,7 +6068,7 @@
       "strokeWidth": 1,
       "text": "C",
       "textAlign": "center",
-      "updated": 1798720844056,
+      "updated": 1798723019549,
       "version": 1,
       "versionNonce": 495640363,
       "verticalAlign": "middle"
@@ -6105,7 +6105,7 @@
       "strokeWidth": 1,
       "text": "1",
       "textAlign": "center",
-      "updated": 1798720844056,
+      "updated": 1798723019550,
       "version": 1,
       "versionNonce": 460044788,
       "verticalAlign": "middle"
@@ -6142,7 +6142,7 @@
       "strokeWidth": 1,
       "text": "2",
       "textAlign": "center",
-      "updated": 1798720844056,
+      "updated": 1798723019550,
       "version": 1,
       "versionNonce": 2114232114,
       "verticalAlign": "middle"
@@ -6179,7 +6179,7 @@
       "strokeWidth": 1,
       "text": "3",
       "textAlign": "center",
-      "updated": 1798720844056,
+      "updated": 1798723019550,
       "version": 1,
       "versionNonce": 876477411,
       "verticalAlign": "middle"
@@ -6216,7 +6216,7 @@
       "strokeWidth": 1,
       "text": "4",
       "textAlign": "center",
-      "updated": 1798720844057,
+      "updated": 1798723019550,
       "version": 1,
       "versionNonce": 200303792,
       "verticalAlign": "middle"
@@ -6253,7 +6253,7 @@
       "strokeWidth": 1,
       "text": "5",
       "textAlign": "center",
-      "updated": 1798720844057,
+      "updated": 1798723019550,
       "version": 1,
       "versionNonce": 569119798,
       "verticalAlign": "middle"

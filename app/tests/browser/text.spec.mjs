@@ -1,5 +1,6 @@
-import { expect, test } from '@playwright/test'
-import { openBlank, still, take } from './fixtures.mjs'
+import { existsSync } from 'node:fs'
+import { expect, test, webkit } from '@playwright/test'
+import { drawn, openBlank, still, take } from './fixtures.mjs'
 
 // The text tool places a text box on a tap: mouse, and a finger on a touch screen (frontend/src/Touch.tsx).
 
@@ -152,4 +153,27 @@ test('words stay open while another tab is in front, and the click back does not
   await page.mouse.click(800, 300)
   await expect(field(page)).toHaveCount(0)
   await expect.poll(() => words(request)).toEqual(['Half done', 28])
+})
+
+// Agents write their columns with fixed spaces (board.py). WebKit takes a letter a font lacks from another font, at its width.
+test('a fixed space is as wide as a space, in each font, on the iPad too', async ({ baseURL }) => {
+  test.skip(!existsSync(webkit.executablePath()), 'no WebKit here')
+  const browser = await webkit.launch()
+  try {
+    const page = await browser.newPage({ baseURL, serviceWorkers: 'block' })
+    await page.goto('/')
+    await drawn(page)
+    const wide = () =>
+      page.evaluate(() => {
+        const pen = document.createElement('canvas').getContext('2d')
+        return ['Excalifont', 'Nunito', 'Comic Shanns', 'Virgil', 'Cascadia', 'Lilita One'].flatMap(font => {
+          pen.font = `20px "${font}"`
+          const [plain, fixed] = ['a  b', 'a\u00a0\u00a0b'].map(t => pen.measureText(t).width.toFixed(1))
+          return plain === fixed ? [] : [`${font}: ${fixed}, not ${plain}`]
+        })
+      })
+    await expect.poll(wide).toEqual([])
+  } finally {
+    await browser.close()
+  }
 })

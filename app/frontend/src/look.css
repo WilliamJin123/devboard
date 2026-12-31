@@ -150,11 +150,12 @@ textarea, input { caret-color: var(--accent); }
 .cp-custom input { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; opacity: 0; cursor: pointer; }
 
 /* The checkboxes of a list, in each font of the canvas (scripts/build-check-font.py). The weight is the one Excalidraw
-   gives that font: another weight would be a font of its own, with two letters in it. */
+   gives that font: another weight would be a font of its own, with two letters in it. Comic Shanns gets its fixed space
+   here too. */
 @font-face { font-family: "Excalifont"; font-weight: 400; src: url(./checks.woff2) format("woff2"); unicode-range: U+2610-2611; }
 @font-face { font-family: "Virgil"; font-weight: 400; src: url(./checks.woff2) format("woff2"); unicode-range: U+2610-2611; }
 @font-face { font-family: "Cascadia"; font-weight: 400; src: url(./checks.woff2) format("woff2"); unicode-range: U+2610-2611; }
-@font-face { font-family: "Comic Shanns"; font-weight: 400; src: url(./checks.woff2) format("woff2"); unicode-range: U+2610-2611; }
+@font-face { font-family: "Comic Shanns"; font-weight: 400; src: url(./checks.woff2) format("woff2"); unicode-range: U+A0, U+2610-2611; }
 @font-face { font-family: "Lilita One"; font-weight: 400; src: url(./checks.woff2) format("woff2"); unicode-range: U+2610-2611; }
 @font-face { font-family: "Nunito"; font-weight: 500; src: url(./checks.woff2) format("woff2"); unicode-range: U+2610-2611; }
 

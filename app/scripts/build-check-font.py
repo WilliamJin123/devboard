@@ -3,6 +3,8 @@
 # ///
 """The checkboxes of a list, ☐ and ☑, as a font of two letters: none of Excalidraw's fonts has them, so each device
 would draw its own, of its own width. Both have one width: a tick moves no words.
+Also the fixed space (U+00A0) of Comic Shanns, whose files leave it out: WebKit took one half as wide from another font,
+and no column of an agent's text lined up on the iPad.
 Out: assets/fonts/Checks.ttf (the server's pictures) and frontend/src/checks.woff2 (the page).
 Usage: uv run scripts/build-check-font.py"""
 
@@ -15,6 +17,7 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 
 APP = Path(__file__).resolve().parent.parent
 WIDTH = 760  # of 1000 to the em
+SPACE = 550  # every letter of Comic Shanns
 LEFT, FOOT, SIDE = 70, -30, 620  # the box
 LINE = 62  # how thick its lines are
 ROUND = 110
@@ -79,13 +82,14 @@ def drawn(ticked):
 
 
 empty = TTGlyphPen(None).glyph()
-names = [".notdef", "open", "ticked"]
+names = [".notdef", "space", "open", "ticked"]
 font = FontBuilder(1000, isTTF=True)
 font.setupGlyphOrder(names)
-font.setupCharacterMap({0x2610: "open", 0x2611: "ticked"})
-font.setupGlyf({".notdef": empty, "open": drawn(False), "ticked": drawn(True)})
+# WebKit gives a fixed space the width of the font's own space, so that one is here too
+font.setupCharacterMap({0x20: "space", 0xA0: "space", 0x2610: "open", 0x2611: "ticked"})
+font.setupGlyf({".notdef": empty, "space": empty, "open": drawn(False), "ticked": drawn(True)})
 glyf = font.font["glyf"]
-font.setupHorizontalMetrics({n: (WIDTH, getattr(glyf[n], "xMin", 0)) for n in names})
+font.setupHorizontalMetrics({n: (SPACE if n == "space" else WIDTH, getattr(glyf[n], "xMin", 0)) for n in names})
 font.setupHorizontalHeader(ascent=886, descent=-374)
 font.setupNameTable(
     {

@@ -20,13 +20,13 @@ r2, b2 = box('me', 1220, A - 20, 'merge, on the Mac', 'for each shape that came:
 t1 = table(0, max(b1, b2) + 50, [620, 1200], [
  ('I move a box, an agent colors it', 'One of the two edits is gone from the page: a shape is one value.\nBoth are in conflicts.jsonl, whoever won'),
  ('I color it once, an agent changed it twice', 'The one of the agent. But a drag is many steps, so a drag of mine beats ten edits of an agent'),
- ('An agent deletes it, or clears the page', 'What I changed and did not send yet stays, and goes up. Work is worth more than a delete'),
+ ('An agent deletes it, or clears the page', 'I changed it and did not send it yet? It goes up. A higher version than the\ndeleted one: the shape is back. Else it stays away, and mine is in conflicts.jsonl'),
  ('The answer to a push is lost', 'The iPad sends it again. Same stamps, so nothing is written'),
  ('It is lost, and an agent deletes the shape', 'The same push comes again, and the shape stays away. The Mac knows\nfor 90 days what was deleted, with its stamp'),
  ('Both change the same text', 'One text wins as a whole. Words are not mixed'),
  ('The clock of the iPad is wrong', 'It does not matter')], ('what happens', 'what I see'))
 ya = choice('A', 2260, A - 20, 'Two edits of one shape. Who wins?', 'the higher version, then the lower nonce. It is the rule of Excalidraw', 'no clock, no log. The files stay plain JSON that agents read', 'more steps beat later ones. The other edit is only in a file', ['Yjs or Automerge: they merge words in a text. Each agent would have to write through them, and a shape is still one value', 'the last one to save the page: an old tab wipes out the day'], 'two people write in one text at the same time')
-text(2320, ya + 30, 'No two edits have clashed yet, so there is\nno conflicts.jsonl: agents and I work on\ndifferent pages, or on different shapes.', 18)
+text(2320, ya + 30, 'There is no conflicts.jsonl yet. But until\nDec 31 an edit that lost to mine was in\nno file, so nobody knows if some clashed.', 18)
 
 # 2. catch up
 Y = max(t1, ya + 100) + 60
@@ -65,7 +65,7 @@ text(1420, D - 20, 'The Mac is killed', 24)
 t3 = table(1420, D + 24, [330, 460], [
  ('before begun.json', 'nothing ran. The iPad\nsends the list again'),
  ('between two of them', 'the next start does the rest'),
- ('in the middle of a line', 'that line is skipped, and\nthe action runs again'),
+ ('in the middle of a line', 'the line is skipped, and\nthe action runs again. It\nwas the last: no harm'),
  ('before the answer', 'it comes again. What ran\nis known, and skipped')], ('when', 'then'))
 text(860, b5 + 24, 'A test kills the server 244 times, before each step on the disk,\nand looks: all of the list or none of it.', 18)
 yc = choice('D', 2260, D - 20, 'I move a page, and there is no Mac', 'do it here, and keep the action in a list', 'nothing waits for a network. The ids of new pages are made here, so I can draw in them at once', 'the Mac may still refuse. Then it jumps back, and the app says why', ['only with the Mac: it was so until Dec 22', 'merge the whole tree by a rule, as the shapes: hard to say who wins when two folders go into each other'], 'two people sort the same notebooks')

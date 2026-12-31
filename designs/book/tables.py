@@ -16,14 +16,14 @@ a = table(0, Y + 70, [330, 250, 640], [
  ('waiting', 'confirmed', 'the Mac lists it in "applied"'),
  ('waiting', 'replaced', 'the Mac has a higher version. Both are kept in a file'),
  ('confirmed', 'waiting', 'the Mac has another id: it came back from its backup'),
- ('confirmed', 'gone', 'the Mac does not have it any more. A waiting one stays'),
+ ('confirmed', 'gone', 'the Mac does not have it. A waiting one goes up first'),
  ('a page: live', 'in the trash', 'a delete'),
  ('in the trash', 'live', 'Undo, or a push from a device that drew on it.\nAlso when its whole notebook was deleted')], ('from', 'to', 'when'))
 b = table(1340, Y + 70, [360, 250, 670], [
  ('the page on screen: loading', 'ready', 'pulled and merged. Now a push may go'),
- ('loading', 'failed', 'the Mac said no. Again after 5 s'),
+ ('loading', 'failed', 'the Mac said no. It asks again after 5 s'),
  ('ready', 'loading', 'I turn the page, or the line is gone'),
- ('a page on the Mac: open', 'closed', 'a 25th opens. No screen shows it, 10 min with no use'),
+ ('a page on the Mac: open', 'closed', '24 are open, no screen shows it, and 10 min with no use'),
  ('open', 'fenced', 'the disk failed after the rename. Until a restart'),
  ('a page action: waits', 'done', 'it ran, or it was refused with a reason')], ('from', 'to', 'when'))
 
@@ -33,7 +33,7 @@ a = table(0, Y + 100, [430, 270, 520], [
  ('an edit, to the copy here', '0.4 s', 'After the pen lifts, or the app hides'),
  ('an edit, to the Mac', '1.2 s', 'After the last change'),
  ('a push, the disk of the Mac is full', '3 to 30 s', 'Doubles each time'),
- ('a page that the Mac refuses', '10 s', 'Then again. The other pages go on'),
+ ('a page that the Mac refuses', '10 s', 'Then again. The page on screen: 5 s'),
  ('a sync that stopped half way', '10 s', 'Then the whole run again. What came is kept'),
  ('connect again', '0.5 to 15 s', 'Doubles. At once when the network is back'),
  ('one request', '10 s', 'And 1 s more for each 100 KB that goes up'),
@@ -72,14 +72,14 @@ b = table(1340, Y + 70, [430, 850], [
  ('app/frontend/src/useScene.ts', 'The page on screen, and its sync'),
  ('app/frontend/src/device.ts', 'All other pages, and their sync'),
  ('app/frontend/src/macStore.ts', 'Is it still the same Mac?'),
- ('bin/draw, agent.mjs', 'The command of the agents. The 4 jobs of the Mac')], ('file', 'what it holds'))
+ ('bin/draw, agent.mjs', 'The command of the agents. What launchd runs on the Mac:\nthe server, the tunnel, a push each hour, a commit at 3:30')], ('file', 'what it holds'))
 
 Y = max(a, b) + 60
 head(Y, 'When something fails')
 a = table(0, Y + 70, [430, 780], [
  ('The Mac sleeps', 'I draw on. No agents, no handwriting, no old versions'),
  ('The server stops', 'launchd starts it again. The iPad connects, and pulls'),
- ('The file of one page is broken', 'That page says 500, the others work. The backup at night\nleaves it out: git keeps its last good version. The log says so'),
+ ('The file of one page is broken', 'That page says 500, the others work. The commit at 3:30\nleaves it out: git keeps its last good version. The log says so'),
  ('The disk of the Mac is full', 'No save, no yes. The edits wait on the iPad')], ('what', 'then'))
 b = table(1340, Y + 70, [430, 850], [
  ('The Mac is gone', 'Clone the pages from GitHub. The iPad sends the last hour,\nwhich the backup lacks. A test reads each page back'),
@@ -118,6 +118,6 @@ answers(a + 60,
  ('Saves, versions, ink, door', [
   ('Flush before the rename', 'The disk may do the rename first and the bytes later. When the power goes in between, the name points at an empty file. The flush makes sure that the bytes are there before the name is.'),
   ('Ten agents at once', 'All of them wait for one process. A save of 11 ms is about 90 a second, so saves are fine. Pictures of large pages are not: up to 0.4 s each, and nothing else runs. The fix is to make the whole picture in the second process.'),
-  ('A restore, and an iPad with edits', 'The old page, and my edits where they have a higher version. The restore adds only 1 to each version, so one drag offline is enough and mine wins. New shapes I drew offline are there too. So is a shape that the restore took away, if I had changed it.'),
+  ('A restore, and an iPad with edits', 'The old page, and my edits where they have a higher version. The restore adds only 1 to each version, so one drag offline is enough and mine wins. New shapes I drew offline are there too. So is a shape that the restore took away, if my version of it is higher.'),
   ('I write on while it reads', 'None from the first answer: it is thrown away. When I rest for 0.9 s, all of the ink is asked again, old and new together. So a word is never read in two halves.')]))
 done()

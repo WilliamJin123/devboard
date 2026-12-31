@@ -40,7 +40,7 @@ e2 = promises('sv', S, W, 'The server', 'one Node program, a store in memory for
 arrow('dk', 'sv', both=True)
 shape('fi', 'files', 2270, e2 + 130, 'page files'); arrow('sv', 'fi', both=True); mark('A', 2420, e2 + 116); text(2180, e2 + 290, 'A folder for each page,\na JSON file for its shapes.\nWritten whole, each time.', 18)
 shape('gt', 'database', 1790, e2 + 130, 'git'); arrow('fi', 'gt', 'a version, 3 min after the last edit'); text(1770, e2 + 290, 'Every version\nof every page.', 18)
-shape('gh', 'cloud', 1420, e2 + 125, 'GitHub'); arrow('gt', 'gh'); text(1400, e2 + 290, 'Private, each hour.\nThe way back if the\nMac dies. The iPad has\nthe last hour.', 18)
+shape('gh', 'cloud', 1420, e2 + 125, 'GitHub'); arrow('gt', 'gh'); text(1400, e2 + 290, 'Private, each hour.\nThe way back if the\nMac dies. The iPad has\nwhat is newer.', 18)
 shape('ag', 'agent', 3110, W + 230, 'agents'); arrow('ag', 'sv', both=True); text(2930, W + 385, 'Sessions of Claude, by the\ncommand "draw". This page\nwas drawn that way.', 18); mark('C', 3224, W + 220)
 shape('ri', 'chip', 2740, e2 + 135, 'read-ink'); arrow('sv', 'ri'); text(2690, e2 + 290, 'Reads handwriting.\nA program apart, so\na crash stays there.', 18)
 

@@ -79,6 +79,28 @@ const until = async (what, test) => {
   throw new Error(`never: ${what}`)
 }
 
+const PIXEL = 'data:image/png;base64,iVBORw0KGgo='
+const gone = id => rect(id, { version: 9, versionNonce: 5, isDeleted: true })
+/** A page with a scratch frame ("area") that holds a shape and an image, and an image beside it. */
+const scratchPage = async name => {
+  const id = uuid()
+  await ops({ do: 'create', id, kind: 'page', name, parent: null })
+  const v = { version: 1, versionNonce: 5 }
+  const files = ['in', 'out'].map(f => ({ id: f, dataURL: PIXEL, mimeType: 'image/png', created: 1 }))
+  await call('/api/files', { method: 'POST', board: id, tab: true, body: { files } })
+  const push = elements =>
+    call('/api/elements/push', { method: 'POST', board: id, tab: true, body: { elements } }).then(r => {
+      assert.equal(r.applied?.length, elements.length, JSON.stringify(r))
+    })
+  await push([
+    { ...rect('area', { ...v, width: 100, height: 100 }), type: 'frame', name: 'Scratch' },
+    rect('idea', { ...v, x: 20 }),
+    { ...rect('pic', { ...v, x: 40, fileId: 'in' }), type: 'image' },
+    { ...rect('shown', { ...v, x: 400, fileId: 'out' }), type: 'image' },
+  ])
+  return { id, push }
+}
+
 const tests = {
   'an agent writes to a page no tab shows, and only there': async () => {
     await call('/api/projects/open', { method: 'POST', body: { name: 'Systems/Queue' } })
@@ -389,20 +411,7 @@ const tests = {
     assert.equal((await call('/api/elements/push', { method: 'POST', board: 'main', tab: true, body })).status, 413)
   },
   'scratch work: an agent does not see it, its images, or write over it': async () => {
-    const id = uuid()
-    await ops({ do: 'create', id, kind: 'page', name: 'Rough', parent: null })
-    const v = { version: 1, versionNonce: 5 }
-    const PIXEL = 'data:image/png;base64,iVBORw0KGgo='
-    const files = ['in', 'out'].map(f => ({ id: f, dataURL: PIXEL, mimeType: 'image/png', created: 1 }))
-    await call('/api/files', { method: 'POST', board: id, tab: true, body: { files } })
-    const elements = [
-      { ...rect('area', { ...v, width: 100, height: 100 }), type: 'frame', name: 'Scratch' },
-      rect('idea', { ...v, x: 20 }),
-      { ...rect('pic', { ...v, x: 40, fileId: 'in' }), type: 'image' },
-      { ...rect('shown', { ...v, x: 400, fileId: 'out' }), type: 'image' },
-    ]
-    const r = await call('/api/elements/push', { method: 'POST', board: id, tab: true, body: { elements } })
-    assert.equal(r.applied?.length, 4, JSON.stringify(r))
+    const { id } = await scratchPage('Rough')
     const ids = async tab => (await call('/api/elements', { board: id, tab })).elements.map(e => e.id).sort()
     assert.deepEqual(await ids(false), ['area', 'shown'])
     assert.deepEqual((await call('/api/files?only=ids', { board: id })).ids, ['out'])
@@ -415,6 +424,53 @@ const tests = {
     assert.deepEqual(await ids(true), ['area', 'idea', 'new', 'pic'])
     const frame = (await call('/api/elements', { board: id, tab: true })).elements.find(e => e.id === 'area')
     assert.equal(frame.type, 'frame')
+  },
+  "scratch work: an image only it uses is no one else's to read or delete": async () => {
+    const { id } = await scratchPage('Rough images')
+    const status = (url, more) => call(url, { board: id, ...more }).then(r => r.status)
+    assert.equal(await status('/api/files/in'), 404)
+    assert.equal(await status('/api/files/out'), 200)
+    assert.equal(await status('/api/files/in', { tab: true }), 200)
+    assert.equal(await status(`/api/files/in?board=${id}`, { board: 'main' }), 404, 'asked from another page')
+    assert.equal(await status(`/api/files/in?board=${id}`, { board: 'main', tab: true }), 200)
+    assert.equal(await status('/api/files/in', { method: 'DELETE' }), 404)
+    const bytes = dataURL => ({ method: 'POST', body: { files: [{ id: 'in', dataURL, mimeType: 'image/png' }] } })
+    assert.equal(await status('/api/files', bytes('data:image/png;base64,AAAA')), 409)
+    assert.equal(await status('/api/files', bytes(PIXEL)), 200, 'the same image is the same id')
+    assert.equal(await status('/api/files/in'), 404, "and still not the agent's")
+  },
+  'scratch work: what was scratch in a snapshot stays hidden, and a restore keeps what he took out': async () => {
+    const { id, push } = await scratchPage('Rough past')
+    const at = (url, more) => call(url, { board: id, ...more })
+    const ids = r => r.elements.map(e => e.id).sort()
+    const save = name => at('/api/snapshots', { method: 'POST', body: { name } })
+    assert.equal((await save('before')).elementCount, 2)
+    // he erases the frame and the picture; the idea stays, in the open now
+    await push([gone('area'), gone('pic')])
+    const read = await at('/api/snapshots/before')
+    assert.deepEqual(ids(read.snapshot), ['area', 'shown'])
+    assert.equal((await at('/api/snapshots')).snapshots[0].elementCount, 2)
+    assert.equal((await at('/api/snapshots', { tab: true })).snapshots[0].elementCount, 4)
+    assert.equal(ids((await at('/api/snapshots/before', { tab: true })).snapshot).length, 4)
+    assert.deepEqual((await at('/api/files?only=ids')).ids, ['out'], 'the snapshot still has the image as scratch')
+    const cli = (...args) =>
+      execFileSync(process.execPath, [path.join(app, 'dist/bin.js'), ...args], {
+        env: { ...process.env, DRAW_BOARD: id, EXPRESS_SERVER_URL: base, EXCALIDRAW_NO_AUTOSTART: '1' },
+        encoding: 'utf8',
+      })
+    assert.equal(JSON.parse(cli('snapshot', 'restore', 'before')).restored, 2)
+    assert.deepEqual(ids(await at('/api/elements', { tab: true })), ['area', 'idea', 'shown'])
+    assert.deepEqual(ids(await at('/api/elements')), ['area', 'shown'], 'back under its frame, and hidden again')
+  },
+  "scratch work: an agent's sync neither writes over it nor counts it": async () => {
+    const { id } = await scratchPage('Rough sync')
+    const body = { elements: [rect('area'), rect('idea', { x: 900 }), rect('new', { x: 500 })] }
+    const r = await call('/api/elements/sync', { method: 'POST', board: id, body })
+    assert.deepEqual([r.count, r.beforeCount, r.afterCount], [1, 2, 2])
+    const all = (await call('/api/elements', { board: id, tab: true })).elements
+    assert.deepEqual(all.map(e => e.id).sort(), ['area', 'idea', 'new', 'pic'])
+    assert.equal(all.find(e => e.id === 'area').type, 'frame')
+    assert.equal(all.find(e => e.id === 'idea').x, 20)
   },
   'a stop before the version: the next start makes it': async () => {
     const id = uuid()
@@ -485,6 +541,82 @@ const tests = {
     fs.rmSync(lock)
     assert.equal(no.status, 500)
     assert.equal((await call('/api/elements', { board: id })).elements[0].version, 8)
+  },
+  'history: a page cleared to nothing says who did it': async () => {
+    const id = uuid()
+    await ops({ do: 'create', id, kind: 'page', name: 'Emptied', parent: null })
+    const list = async () => (await call(`/api/history?page=${id}`, { tab: true })).versions
+    const draw = el => call('/api/elements/push', { method: 'POST', board: id, tab: true, body: { elements: [el] } })
+    await draw(rect('e1', { version: 1, versionNonce: 5 }))
+    await until('a first version', async () => (await list()).length === 1)
+    await draw(gone('e1'))
+    await until('the empty version', async () => (await list()).length === 2)
+    assert.deepEqual((await list())[0].by, ['tab'])
+  },
+  'history: a page git had staged when the server stopped gets its version': async () => {
+    const id = uuid()
+    await ops({ do: 'create', id, kind: 'page', name: 'Staged', parent: null })
+    await stop() // before any version
+    execFileSync('git', ['add', '-A', '--', 'Staged'], { cwd: projects })
+    await start()
+    await until('its version', async () => (await call(`/api/history?page=${id}`, { tab: true })).versions.length)
+  },
+  'history and the nightly backup leave out a video that is still coming in': async () => {
+    const id = uuid()
+    const git = (...args) => execFileSync('git', args, { cwd: projects, encoding: 'utf8' })
+    fs.writeFileSync(path.join(projects, '.media/.tmp-half.in'), 'half a video')
+    await ops({ do: 'create', id, kind: 'page', name: 'Filmed', parent: null })
+    await call('/api/elements', { method: 'POST', board: id, body: rect('f1') })
+    await until('a version', async () => (await call(`/api/history?page=${id}`, { tab: true })).versions.length)
+    assert.doesNotMatch(git('ls-files', '.media'), /tmp/)
+    fs.copyFileSync(path.join(app, '../agent.mjs'), path.join(root, 'agent.mjs'))
+    // there is no GitHub to push to: it stops there, after its commit
+    fs.writeFileSync(path.join(projects, 'by-hand.txt'), 'x')
+    assert.throws(
+      () => execFileSync(process.execPath, [path.join(root, 'agent.mjs'), 'backup'], { stdio: 'pipe' }),
+      /origin/,
+    )
+    assert.match(git('ls-files'), /^by-hand\.txt$/m)
+    assert.doesNotMatch(git('ls-files', '.media'), /tmp/)
+    fs.rmSync(path.join(projects, '.media/.tmp-half.in'))
+  },
+  'a note no one heard waits for its session; one to all, for the first session within a day': async () => {
+    const day = 86_400_000
+    const old = [
+      { id: Date.now() - 3 * day, to: '', text: 'old, to all', waits: true },
+      { id: Date.now() - 3 * day + 1, to: 'late', text: 'old, to late', waits: true },
+      { id: Date.now() - 1000, to: '', text: 'heard by another' },
+    ]
+    await stop()
+    const line = n => `${JSON.stringify({ at: '', project: 'main', ids: [], ...n })}\n`
+    fs.writeFileSync(path.join(root, 'notes.jsonl'), old.map(line).join(''))
+    await start()
+    // a copy, so its watch folder is this run's
+    fs.mkdirSync(path.join(root, 'app/scripts'), { recursive: true })
+    const script = path.join(root, 'app/scripts/watch.mjs')
+    fs.copyFileSync(path.join(app, 'scripts/watch.mjs'), script)
+    const heard = async (name, then) => {
+      const w = spawn(process.execPath, [script, '--name', name], { env: { ...process.env, EXPRESS_SERVER_URL: base } })
+      let out = ''
+      let on = false
+      w.stdout.on('data', d => (out += d))
+      w.stderr.on('data', () => (on = true))
+      await until('it listens', () => on)
+      await then?.()
+      await new Promise(r => setTimeout(r, 500)) // what waits comes at once
+      const gone = new Promise(r => w.once('exit', r))
+      w.kill()
+      await gone
+      return [...out.matchAll(/: "(.*?)"\./g)].map(m => m[1])
+    }
+    const note = (text, to) => call('/api/notify', { method: 'POST', board: 'main', body: { text, to } })
+    assert.equal((await note('to all')).reached, 0)
+    await note('to late', 'late')
+    assert.deepEqual(await heard('first'), ['to all'])
+    assert.deepEqual(await heard('second'), [], 'one session took it')
+    assert.deepEqual(await heard('late'), ['old, to late', 'to late'])
+    assert.deepEqual(await heard('late'), [], 'each comes once')
+    assert.deepEqual(await heard('live', () => note('now', 'live')), ['now'], 'and one sent while it listens')
   },
   'an empty text or a line with no points does not stop the picture of its page': async () => {
     await call('/api/projects/open', { method: 'POST', body: { name: 'Blank' } })

@@ -14,7 +14,7 @@ Three interfaces drive the same live canvas. Pick the first one that applies:
    ```bash
    draw <command>
    ```
-   `draw` wraps the pinned global `excalidraw-canvas` (mcp-excalidraw-server 2.1.2) against the launchd canvas.
+   `draw` runs this repo's own build (`app/dist/bin.js`) against the launchd canvas.
 3. **REST API** (last resort, e.g. from application code): HTTP endpoints on `http://127.0.0.1:3100` — see `references/cheatsheet.md` for payloads.
 
 ### This Mac's setup
@@ -32,7 +32,7 @@ Three interfaces drive the same live canvas. Pick the first one that applies:
 - Notes from the canvas: William selects shapes, taps **Send to Claude**, and types or speaks a note. The SessionStart hook (`bin/session-hook`) tells each session to listen as `cc-<first 8 of its session id>`: run `draw watch --once --name cc-<id>` with Bash in the background, act on the note when it exits, then start it again. His "To" picker lists every live session by its name; ones not listening are greyed out. Outside that hook, `draw watch --name <name>` in the **Monitor** tool (timeout_ms 1800000, re-arm on expiry) also works.
 - Each note is one line: `[canvas note <id>] project <p>, marked area | N shape(s) at x y wxh: "<text>". Look: <command>`. A marked area is a box William dragged over the canvas. Run the Look command (`draw screenshot --area x,y,w,h`, `--ids ...` or `draw describe`), read the image, then do what the note asks. The scene is saved before the note goes out. `project` names the page it came from: draw there.
 - Scratch areas: a frame named `Scratch…` holds William's rough work. You never see what is inside it (reads, search, screenshots and notes all skip it). Do not draw inside it, and do not move or delete it (the server refuses). A clear or a replace keeps it.
-- A restarted watch with the same name gets the notes it missed. `--all` replays the last 200.
+- A restarted watch with the same name gets the notes it missed. A new name gets the notes no one heard: those to it, and those to all from the last day. `--all` replays the last 200.
 
 Screenshots and image exports render headless inside the canvas server, so you never need a browser tab to check your own work. Only mermaid conversion and viewport control need an open tab (CLI exits with code 4 when it's missing; ask William to open the iPad page).
 

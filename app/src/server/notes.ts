@@ -12,6 +12,7 @@ export const WATCHER_NAME = /^[a-z0-9][a-z0-9-]{0,40}$/ // `draw watch --name`, 
 // Local patch: notes to Claude Code sessions. The canvas posts a note (text + the selected ids);
 // `draw watch` holds GET /api/events open (Server-Sent Events) and prints one line per note.
 // The last 200 notes stay in notes.jsonl, so a watcher that reconnects gets the ones it missed.
+// A note no watcher heard waits: one to a name for that name, one to all for the first watcher within a day.
 type Note = {
   id: number
   at: string
@@ -24,6 +25,8 @@ type Note = {
   enter?: true
   // A note from a page on this Mac (Storybook's Agentation Send): the page it is about.
   link?: string
+  // No watcher has heard it yet.
+  waits?: true
 }
 
 const NOTES_FILE =
@@ -53,9 +56,21 @@ const notes: Note[] = (() => {
 
 const watchers = new Map<Response, string>()
 
+const saveNotes = () => {
+  if (!NOTES_FILE) return
+  try {
+    projectFs.writeFileSync(`${NOTES_FILE}.tmp`, `${notes.map(n => JSON.stringify(n)).join('\n')}\n`)
+    projectFs.renameSync(`${NOTES_FILE}.tmp`, NOTES_FILE)
+  } catch (e) {
+    logger.warn('Could not write notes file', e)
+  }
+}
+
 const sendNote = (res: Response, n: Note) => res.write(`id: ${n.id}\ndata: ${JSON.stringify(n)}\n\n`)
 
 const forWatcher = (n: Note, name: string) => !n.to || n.to === name
+const WAIT_MS = 24 * 60 * 60_000 // a note to all from days ago says nothing to a session of today
+const waitsFor = (n: Note, name: string) => !!n.waits && (n.to ? n.to === name : Date.now() - n.id < WAIT_MS)
 
 const alive = (pid: number) => {
   try {
@@ -164,16 +179,6 @@ export function mountNotes(app: Express): void {
       ...(shell ? { enter: true as const } : {}),
       ...(local ? { link } : {}),
     }
-    notes.push(note)
-    if (notes.length > 200) notes.splice(0, notes.length - 200)
-    if (NOTES_FILE) {
-      try {
-        projectFs.writeFileSync(`${NOTES_FILE}.tmp`, `${notes.map(n => JSON.stringify(n)).join('\n')}\n`)
-        projectFs.renameSync(`${NOTES_FILE}.tmp`, NOTES_FILE)
-      } catch (e) {
-        logger.warn('Could not write notes file', e)
-      }
-    }
     let reached = 0
     watchers.forEach((name, w) => {
       if (forWatcher(note, name)) {
@@ -181,6 +186,10 @@ export function mountNotes(app: Express): void {
         reached++
       }
     })
+    if (!reached) note.waits = true
+    notes.push(note)
+    if (notes.length > 200) notes.splice(0, notes.length - 200)
+    saveNotes()
     if (shell) terminals.get(shell)?.write(`data: ${JSON.stringify({ pid: shell })}\n\n`)
     logger.info(`Note ${note.id} to ${to || 'all'}: ${reached} watcher(s)${shell ? `, Enter in shell ${shell}` : ''}`)
     res.json({ success: true, id: note.id, reached, entered: !!shell })
@@ -191,12 +200,19 @@ export function mountNotes(app: Express): void {
     const since = Number(req.header('last-event-id') ?? req.query.since ?? NaN)
     res.writeHead(200, {
       'Content-Type': 'text/event-stream',
-      'Cache-Control': 'no-cache',
+      'Cache-Control': 'no-cache, no-transform', // compression would hold each note back until it had more
       Connection: 'keep-alive',
       'X-Accel-Buffering': 'no',
     })
     res.write(': hello\n\n')
-    if (Number.isFinite(since)) for (const n of notes) if (n.id > since && forWatcher(n, name)) sendNote(res, n)
+    // `new`: this name never had a note, so it takes those that wait as well
+    const fresh = req.query.new === '1'
+    const missed = notes.filter(n => (n.id > since && forWatcher(n, name)) || (fresh && waitsFor(n, name)))
+    for (const n of missed) sendNote(res, n)
+    if (missed.some(n => n.waits)) {
+      for (const n of missed) delete n.waits
+      saveNotes()
+    }
     watchers.set(res, name)
     const beat = setInterval(() => res.write(': beat\n\n'), 25000)
     req.on('close', () => {

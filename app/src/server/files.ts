@@ -88,7 +88,7 @@ export function mountFiles(app: Express): void {
   // Local patch: one image as raw bytes. An id never changes its bytes (see prepareFileWrites): cache forever.
   // ?board= reads a closed board's image (preload).
   app.get('/api/files/:id', (req: Request, res: Response) => {
-    const file = boardFile(req.query.board, req.params.id as string)
+    const file = boardFile(req, req.query.board, req.params.id as string)
     if (!file) return fail(res, 404, 'no such file')
     const comma = file.dataURL.indexOf(',')
     const body = file.dataURL.slice(comma + 1)
@@ -107,6 +107,10 @@ export function mountFiles(app: Express): void {
       // the memory-only request contract.
       const fileList = (Array.isArray(body) ? body : body?.files || []) as unknown[]
       const preparedFiles = prepareFileWrites(fileList)
+      // in memory a write may change an image; one only scratch work uses is not the agent's to change
+      const hidden = filesHidden(req)
+      const changed = preparedFiles.find(f => hidden.has(f.id) && board().files.get(f.id)?.dataURL !== f.dataURL)
+      if (changed) return fail(res, 409, new CanvasFileImmutabilityError(changed.id).message)
 
       commitCanvasMutation(() => {
         for (const file of preparedFiles) board().files.set(file.id, file)
@@ -125,7 +129,7 @@ export function mountFiles(app: Express): void {
   app.delete('/api/files/:id', (req: Request, res: Response) => {
     try {
       const id = req.params.id as string
-      if (!board().files.has(id)) {
+      if (!board().files.has(id) || filesHidden(req).has(id)) {
         return fail(res, 404, `File with ID ${id} not found`)
       }
       commitCanvasMutation(() => board().files.delete(id))

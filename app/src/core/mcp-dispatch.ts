@@ -677,7 +677,7 @@ export async function callExcalidrawTool(
         }
 
         // One atomic replace: a snapshot the server rejects leaves the canvas as is
-        const restored = await replaceElementsOnCanvas(snapshot.elements)
+        const restored = await replaceElementsOnCanvas(snapshot.elements, params.name)
         if (!restored) {
           throw new Error(
             `Failed to restore snapshot "${params.name}": the canvas rejected it or is unreachable (current canvas unchanged)`,

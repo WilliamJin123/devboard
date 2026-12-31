@@ -30,7 +30,7 @@ export async function snapshot(argv: string[]): Promise<void> {
         throw new Error(`Snapshot "${name}" not found`)
       }
       // One atomic replace: a snapshot the server rejects leaves the canvas as is
-      await replaceElementsStrict(snap.elements)
+      await replaceElementsStrict(snap.elements, name)
       printJson({ success: true, name, restored: snap.elements.length })
       return
     }

@@ -303,6 +303,31 @@ test('a Pencil tap in open words moves the caret, and the writing lands there', 
   expect(await field(page).evaluate(f => f.selectionEnd)).toBe(8)
 })
 
+test('after the Pencil wrote in open words, a finger still presses buttons', async ({ page, request }) => {
+  await open(page, request, [['milk']])
+  await take(page, 'Text')
+  await penTap(page, 300, 300)
+  await expect(field(page)).toBeFocused()
+  await scrawl(page, 310, 290)
+  await expect(field(page)).toHaveValue('milk')
+  /** Is a touch on the open words kept from the iPad? Chromium has no touchType; Safari does. */
+  const kept = touchType =>
+    field(page).evaluate((f, touchType) => {
+      const e = new Event('touchstart', { bubbles: true, cancelable: true })
+      Object.assign(e, { touches: [], changedTouches: [{ touchType }] })
+      return !f.dispatchEvent(e)
+    }, touchType)
+  expect(await kept('stylus')).toBe(true)
+  expect(await kept('direct')).toBe(false)
+  await fire(page, 'pointerdown', 320, 300)
+  expect(await kept('direct')).toBe(true) // the pen is down: a touch now is the hand
+  await fire(page, 'pointerup', 320, 300)
+  await page.waitForTimeout(600) // a finger right after the Pencil is the palm
+  const at = await page.getByRole('button', { name: 'Send to Claude' }).boundingBox()
+  await page.touchscreen.tap(at.x + at.width / 2, at.y + at.height / 2)
+  await expect(page.getByLabel('Message to Claude')).toBeVisible()
+})
+
 test('the pen writes in a shape whose words are open', async ({ page, request }) => {
   const box = { ...look, id: 'b', type: 'rectangle', x: 300, y: 300, width: 300, height: 120, label: { text: 'Queue' } }
   await open(page, request, [['of jobs']], [box])

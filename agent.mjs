@@ -39,7 +39,7 @@ if (mode === 'canvas') {
       if (path.basename(f) === 'canvas-state-v1.json' && !f.startsWith('.git'))
         JSON.parse(fs.readFileSync(path.join(DIR, 'projects', f), 'utf8')) // a broken board stops the backup
     }
-    git('add', '-A')
+    git('add', '-A', '--', '.', ':(exclude,glob).media/.tmp-*') // not a video still coming in
     if (git('diff', '--cached', '--name-only').trim())
       git(
         '-c',

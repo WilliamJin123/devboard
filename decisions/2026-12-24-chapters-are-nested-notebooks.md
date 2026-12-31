@@ -6,7 +6,7 @@ area: Notebooks
 replaces: []
 replaced_by: []
 covers: [app/src/server/boards.ts, app/src/server/tree.ts, app/frontend/src/board.ts]
-verified: 1a291f8
+verified: c3b0840
 sources: [designs/2026-12-22-ipad-notebooks.md, ui-proof/2026-12-25-chapters-and-page-slider.md]
 ---
 ## Problem

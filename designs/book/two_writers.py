@@ -16,12 +16,13 @@ A = Y + 150
 entity('el', -8, A - 20, 'Shape', 'id        r12', 'version   7, +1 at each small step', 'nonce     random, new at each step', 'deleted   yes: the Mac drops it', 'and where, how large, what color', width=470)
 text(0, A + 185, 'version and nonce together\nare its stamp: 7:4401.\nTwo sides with the same\nstamp have the same shape.', 18)
 r1, b1 = box('pu', 540, A - 20, 'push, on the iPad', 'acked = the stamp the Mac confirmed,\n        for each shape\n\n$wait=1.2 s after the last change:\n    sent = shapes with a stamp not in acked\n    first the images the Mac does not have\n    then sent, in parts of $part=5 MB, and\n      for each: seen, the stamps I know of\nthe answer:\n    applied    write its stamp in acked\n    rejected   take the shape of the Mac', width=520); arrow('el', 'pu')
-r2, b2 = box('me', 1220, A - 20, 'merge, on the Mac', 'for each shape that came:\n    the same stamp as mine?      applied\n    I do not have it?            take it\n    a higher version?            take it\n    the same version,\n      and a lower nonce?         take it\n    else:                        send mine back\none edit beat another that it had not seen?\n    both go to conflicts.jsonl\nnothing taken?  no write\nelse one write, then tell each open page', width=560); arrow('pu', 'me', both=True); dot(1, r2 - 30, A - 44); mark('A', 1196, A - 44)
+r2, b2 = box('me', 1220, A - 20, 'merge, on the Mac', 'for each shape that came:\n    the same stamp as mine?      applied\n    I do not have it?            take it. Or it was\n      deleted here, no newer?    say: deleted\n    a higher version?            take it\n    the same version,\n      and a lower nonce?         take it\n    else:                        send mine back\none edit beat another that it had not seen?\n    both go to conflicts.jsonl\nnothing taken?  no write\nelse one write, then tell each open page', width=560); arrow('pu', 'me', both=True); dot(1, r2 - 30, A - 44); mark('A', 1196, A - 44)
 t1 = table(0, max(b1, b2) + 50, [620, 1200], [
  ('I move a box, an agent colors it', 'One of the two edits is gone from the page: a shape is one value.\nBoth are in conflicts.jsonl, whoever won'),
  ('I color it once, an agent changed it twice', 'The one of the agent. But a drag is many steps, so a drag of mine beats ten edits of an agent'),
  ('An agent deletes it, or clears the page', 'What I changed and did not send yet stays, and goes up. Work is worth more than a delete'),
  ('The answer to a push is lost', 'The iPad sends it again. Same stamps, so nothing is written'),
+ ('It is lost, and an agent deletes the shape', 'The same push comes again, and the shape stays away. The Mac knows\nfor 90 days what was deleted, with its stamp'),
  ('Both change the same text', 'One text wins as a whole. Words are not mixed'),
  ('The clock of the iPad is wrong', 'It does not matter')], ('what happens', 'what I see'))
 ya = choice('A', 2260, A - 20, 'Two edits of one shape. Who wins?', 'the higher version, then the lower nonce. It is the rule of Excalidraw', 'no clock, no log. The files stay plain JSON that agents read', 'more steps beat later ones. The other edit is only in a file', ['Yjs or Automerge: they merge words in a text. Each agent would have to write through them, and a shape is still one value', 'the last one to save the page: an old tab wipes out the day'], 'two people write in one text at the same time')
@@ -47,15 +48,17 @@ t2 = table(640, C + 44, [430, 1080], [
  ('The page was deleted', 'My push brings it back out of the trash. Its notebook too, if that was deleted'),
  ('The app is closed by the iPad', 'All but the last 0.4 s is in the copy. Hiding the app saves at once'),
  ('The iPad has no room', 'The app says that new edits are not kept'),
- ('Signed out', 'I draw on. A card asks me to sign in')], ('when', 'then'))
-text(640, t2 + 24, 'Holes that these pages found, closed on Dec 31: one page that the Mac refused stopped the sync of all the\nothers. An agent that cleared a page took the edit I had not sent. A page I left while it was loading did not\ngo up by itself. A page in a deleted notebook could not come back. An edit that lost to mine was in no file.', 18)
+ ('The Mac comes back from its backup', 'It has another id. So the iPad drops nothing, sends all that it holds, makes\nthe pages that the Mac lacks, and only then keeps the new id'),
+ ('Signed out', 'I draw on. A card asks me to sign in')], ('when', 'then')); dot(6, 2094, C - 14); dot(7, 2148, C - 14); mark('C', 2202, C - 14)
+text(640, t2 + 24, 'Holes that these pages found, closed on Dec 31: one page that the Mac refused stopped the sync of all the\nothers. An agent that cleared a page took the edit I had not sent. A page I left while it was loading did not\ngo up by itself. A page in a deleted notebook could not come back. An edit that lost to mine was in no file.\nA Mac that came back from its backup made the iPad delete the last hour of work, the only copy there was.', 18)
 yb = choice('B', 2260, B - 10, 'How does a device catch up?', 'it says what it holds, the Mac sends the difference', 'no log to keep or to cut. It works after a year', 'each pull names every shape: 30 KB for 700 of them', ['a log of changes and a place in it: somebody must cut the log, and an old device falls off its end', 'send the whole page: 4.7 MB for one new dot'], 'a page has more than 10,000 shapes', True)
+yd = choice('C', 2260, yb + 40, 'A shape is on the iPad and not on the Mac. Was it deleted, or did the Mac forget?', 'the Mac has an id, outside of its backup. A new id: it forgot', 'one word in each answer, and I need to do nothing', 'a page deleted in the last hour before the crash comes back', ['I keep the iPad offline after a crash: it was so until Dec 31. One forgotten switch, and the work is gone', 'a list of all deletes, for ever: then nothing is a guess, and the list only grows'], 'two Macs serve the same pages')
 
 # 3. page actions
-Y = max(b3, t2 + 90, yb) + 60
+Y = max(b3, t2 + 130, yd) + 60
 head(Y, '3. I move a page while the Mac sleeps', 'A folder cannot merge as shapes do. So the actions wait in a list, and each one has an id.')
 D = Y + 150
-r4, b4 = box('ac', 0, D - 20, 'act, on the iPad', 'op = a new random id\ndo it in the list of pages here, at once\nput it at the end of the outbox\nwrite the outbox to the disk here\n\nthen, when the Mac answers:\n    send them in order, 200 at a time\n    done, or refused: out of the outbox\n    show why it was refused', width=500); dot(3, r4 - 30, D - 44); mark('C', -24, D - 44)
+r4, b4 = box('ac', 0, D - 20, 'act, on the iPad', 'op = a new random id\ndo it in the list of pages here, at once\nput it at the end of the outbox\nwrite the outbox to the disk here\n\nthen, when the Mac answers:\n    send them in order, 200 at a time\n    done, or refused: out of the outbox\n    show why it was refused', width=500); dot(3, r4 - 30, D - 44); mark('D', -24, D - 44)
 gate('hb', 640, D + 60, 'a delete?', 'it, and all after it,\nwait for the edits of\nits pages. So the\ntrash has them too', 18); arrow('ac', 'hb')
 r5, b5 = box('ao', 860, D - 20, 'run(list), on the Mac', 'fresh = those not in ops.jsonl\nwrite fresh to begun.json\nfor each, in order:\n    do it on the folders\n    add its id to ops.jsonl\nflush, delete begun.json\n\nat each start:\n    is there a begun.json?  run it', width=480); arrow('hb', 'ao'); dot(4, r5 - 30, D - 44); dot(5, r5 + 14, D + 200)
 text(1420, D - 20, 'The Mac is killed', 24)
@@ -65,7 +68,7 @@ t3 = table(1420, D + 24, [330, 460], [
  ('in the middle of a line', 'that line is skipped, and\nthe action runs again'),
  ('before the answer', 'it comes again. What ran\nis known, and skipped')], ('when', 'then'))
 text(860, b5 + 24, 'A test kills the server 244 times, before each step on the disk,\nand looks: all of the list or none of it.', 18)
-yc = choice('C', 2260, D - 20, 'I move a page, and there is no Mac', 'do it here, and keep the action in a list', 'nothing waits for a network. The ids of new pages are made here, so I can draw in them at once', 'the Mac may still refuse. Then it jumps back, and the app says why', ['only with the Mac: it was so until Dec 22', 'merge the whole tree by a rule, as the shapes: hard to say who wins when two folders go into each other'], 'two people sort the same notebooks')
+yc = choice('D', 2260, D - 20, 'I move a page, and there is no Mac', 'do it here, and keep the action in a list', 'nothing waits for a network. The ids of new pages are made here, so I can draw in them at once', 'the Mac may still refuse. Then it jumps back, and the app says why', ['only with the Mac: it was so until Dec 22', 'merge the whole tree by a rule, as the shapes: hard to say who wins when two folders go into each other'], 'two people sort the same notebooks')
 
 Y = max(b5 + 100, t3, yc, D + 300) + 60
 head(Y, '4. Patterns')
@@ -73,8 +76,10 @@ P = [('Last writer wins, for each shape', 'Here "last" means the most steps, not
  ('Difference by stamps', 'Say what you hold, get the rest. As rsync does with files.', 'src/server/scene.ts'),
  ('Outbox', 'What must be sent is on the disk before it is sent.', 'outbox, frontend/src/pages.ts'),
  ('Write down first what you begin', 'A list on the disk, before the first step. A crash finds it.', 'begun.json, src/server/tree.ts'),
- ('An id for each action', 'The same action twice runs once. The last 5,000 ids are kept.', 'ops.jsonl, src/server/tree.ts')]
+ ('An id for each action', 'The same action twice runs once. The last 5,000 ids are kept.', 'ops.jsonl, src/server/tree.ts'),
+ ('An id for the store', 'The same name, but not the same memory. A new id says so, and\nall that was "confirmed" is not.', 'store-id, frontend/src/macStore.ts'),
+ ('Remember the delete', '"I do not have it" can mean two things. A small line for each\ndelete says which. It is called a tombstone.', 'deleted.jsonl, src/server/deleted.ts')]
 Y = patterns(Y + 80, P) + 20
 head(Y, '5. Ask yourself', 'The answers are at the end of Tables.')
-text(0, Y + 90, '1. I color a shape once at 10:00. An agent changed it twice at 9:00. Whose edit stays? Is that right?\n2. The iPad was away for a year. What does it cost to catch up?\n3. I delete a page, and another device draws on it with no network. What is left?\n4. Why does a page action need an id, when a shape does not?', 22)
+text(0, Y + 90, '1. I color a shape once at 10:00. An agent changed it twice at 9:00. Whose edit stays? Is that right?\n2. The iPad was away for a year. What does it cost to catch up?\n3. I delete a page, and another device draws on it with no network. What is left?\n4. Why does a page action need an id, when a shape does not?\n5. The Mac dies at 10:00, and comes back from its backup of 9:00. The iPad has all of it. What must it not believe?', 22)
 done()

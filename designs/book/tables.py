@@ -15,6 +15,7 @@ a = table(0, Y + 70, [330, 250, 640], [
  ('a shape: confirmed', 'waiting', 'any edit on this device. The version goes up'),
  ('waiting', 'confirmed', 'the Mac lists it in "applied"'),
  ('waiting', 'replaced', 'the Mac has a higher version. Both are kept in a file'),
+ ('confirmed', 'waiting', 'the Mac has another id: it came back from its backup'),
  ('confirmed', 'gone', 'the Mac does not have it any more. A waiting one stays'),
  ('a page: live', 'in the trash', 'a delete'),
  ('in the trash', 'live', 'Undo, or a push from a device that drew on it.\nAlso when its whole notebook was deleted')], ('from', 'to', 'when'))
@@ -45,6 +46,7 @@ b = table(1340, Y + 100, [430, 330, 540], [
  ('notebooks in notebooks', '4 deep', 'And a page in the last one'),
  ('a page name', '48 letters', 'What a folder can be called'),
  ('page actions it remembers', '5,000', 'The last lines of ops.jsonl'),
+ ('deleted shapes it remembers', '90 days', 'One line for each, in deleted.jsonl'),
  ('notes it keeps', '200', 'For a session that was not listening')], ('what', 'now', ''))
 
 Y = max(a, b) + 60
@@ -64,10 +66,12 @@ b = table(1340, Y + 70, [430, 850], [
  ('app/src/server/elements.ts', 'The merge, and all that an agent may do to a shape'),
  ('app/src/server/tree.ts, boards.ts', 'Page actions. Folders, ids, open pages'),
  ('app/src/server/history.ts', 'Versions and restore'),
+ ('app/src/server/deleted.ts', 'What was deleted, with its stamp'),
  ('app/src/server/door.ts', 'Both ports, passkeys, sessions'),
  ('app/src/core/canvas-persistence.ts', 'One save. The lock'),
  ('app/frontend/src/useScene.ts', 'The page on screen, and its sync'),
  ('app/frontend/src/device.ts', 'All other pages, and their sync'),
+ ('app/frontend/src/macStore.ts', 'Is it still the same Mac?'),
  ('bin/draw, agent.mjs', 'The command of the agents. The 4 jobs of the Mac')], ('file', 'what it holds'))
 
 Y = max(a, b) + 60
@@ -75,10 +79,10 @@ head(Y, 'When something fails')
 a = table(0, Y + 70, [430, 780], [
  ('The Mac sleeps', 'I draw on. No agents, no handwriting, no old versions'),
  ('The server stops', 'launchd starts it again. The iPad connects, and pulls'),
- ('The file of one page is broken', 'That page says 500, the others work. The backup at night stops'),
+ ('The file of one page is broken', 'That page says 500, the others work. The backup at night\nleaves it out: git keeps its last good version. The log says so'),
  ('The disk of the Mac is full', 'No save, no yes. The edits wait on the iPad')], ('what', 'then'))
 b = table(1340, Y + 70, [430, 850], [
- ('The Mac is gone', 'Clone the pages from GitHub. A test reads each one back'),
+ ('The Mac is gone', 'Clone the pages from GitHub. The iPad sends the last hour,\nwhich the backup lacks. A test reads each page back'),
  ('The iPad is gone', 'What was not sent yet is gone. A new one pulls every page'),
  ('A picture crashes', 'The step to PNG is a process of its own. One error'),
  ('A bad build', 'git revert, npm run build, ./install.sh')], ('what', 'then'))
@@ -99,7 +103,7 @@ a = table(0, Y + 100, [650, 1500], [
  ('A backup that fails is quiet', 'It is a line in a log. A git that was killed can leave its lock file, and then no page gets a version.\nThe list of sessions on the iPad could say "no backup since Monday"'),
  ('A shape is one value', 'I move it, an agent colors it: one is lost from the page, though both fit. A version for each field would keep both'),
  ('conflicts.jsonl has no reader', 'The lost edit is safe, but nobody tells me that there is one'),
- ('The Mac forgets what was deleted', 'A device that changed the shape brings it back, also a year later. A list of deleted ids, kept for 90 days, would settle it'),
+ ('A restore on the same Mac', 'Its id is still there, so the iPad takes the old pages for the new ones. I must delete the file store-id first.\nREADME says so, but a rule that a person must know is a weak one'),
  ('A page action that meets a full disk', 'No room for the list: all of it waits. Room for the list but not for the step: dropped, with a message'),
  ('Two tabs of one browser share one outbox', 'The last one to write wins, so an action of the other is gone if that tab is killed before it is sent.\nI read this in the code, and did not test it'),
  ('One process does all', 'Ten agents that draw and look at large pages hold each other up, and my pen\'s saves too')], ('what', 'why it matters'))
@@ -109,7 +113,8 @@ answers(a + 60,
   ('One edit at 10:00, two at 9:00', 'The agent\'s, with two steps. The rule counts steps, it does not know the time. Had I dragged it, mine: a drag is many steps. The other one is in conflicts.jsonl. It is not "right", but every device comes to the same answer with no clock, and that is what the rule is for.'),
   ('Away for a year', 'One question for each page that changed, with a stamp for each shape. Then only the shapes that differ. Nothing gets longer with time, since there is no log to replay.'),
   ('Deleted, and drawn on', 'The page, with the new drawing. The push finds it in the trash and brings it back, with its notebook if that was deleted. Work is worth more than a delete.'),
-  ('Why an id for an action', 'A shape carries its state: to take the same state twice changes nothing. An action is a step. I move a page to A, then to B. If the first one comes again, the page is back in A. So the step needs an id, and the Mac a memory of ids.')]),
+  ('Why an id for an action', 'A shape carries its state: to take the same state twice changes nothing. An action is a step. I move a page to A, then to B. If the first one comes again, the page is back in A. So the step needs an id, and the Mac a memory of ids.'),
+  ('Back from the backup', '"It is not on the Mac, so it was deleted", and "it is confirmed, so it is safe there". Both were true until 9:00. The Mac says another id, so the iPad knows that it talks to a Mac with less memory. It counts nothing as confirmed, sends all it has, and the higher version of each shape wins. It keeps the new id at the end, so a round that is cut off starts again. The price: a page I deleted at 9:30 is back.')]),
  ('Saves, versions, ink, door', [
   ('Flush before the rename', 'The disk may do the rename first and the bytes later. When the power goes in between, the name points at an empty file. The flush makes sure that the bytes are there before the name is.'),
   ('Ten agents at once', 'All of them wait for one process. A save of 11 ms is about 90 a second, so saves are fine. Pictures of large pages are not: up to 0.4 s each, and nothing else runs. The fix is to make the whole picture in the second process.'),

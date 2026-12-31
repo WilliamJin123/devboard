@@ -6,7 +6,7 @@ area: Trust
 replaces: [2026-10-22-tunnel-behind-access]
 replaced_by: []
 covers: [app/src/server/door.ts, bin/door.mjs, agent.mjs]
-verified: dc17247
+verified: 1a291f8
 sources: [designs/2026-12-22-ipad-notebooks.md]
 ---
 ## Problem

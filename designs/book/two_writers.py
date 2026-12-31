@@ -43,6 +43,7 @@ t2 = table(640, C + 44, [430, 1080], [
  ('The Mac does not answer', 'The pen goes on. It asks again after 0.5 s, then twice as long, up to $max=15 s'),
  ('A push finds a full disk', 'It goes again after 3 s, doubling to 30 s. The app says "Not saved to the Mac"'),
  ('The Mac refuses one page', 'That page waits $again=10 s. The others do not wait for it'),
+ ('One download fails', 'The sync stops, and runs again after $again=10 s. What came is kept'),
  ('The page was deleted', 'My push brings it back out of the trash. Its notebook too, if that was deleted'),
  ('The app is closed by the iPad', 'All but the last 0.4 s is in the copy. Hiding the app saves at once'),
  ('The iPad has no room', 'The app says that new edits are not kept'),

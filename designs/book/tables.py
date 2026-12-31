@@ -33,6 +33,7 @@ a = table(0, Y + 100, [430, 270, 520], [
  ('an edit, to the Mac', '1.2 s', 'After the last change'),
  ('a push, the disk of the Mac is full', '3 to 30 s', 'Doubles each time'),
  ('a page that the Mac refuses', '10 s', 'Then again. The other pages go on'),
+ ('a sync that stopped half way', '10 s', 'Then the whole run again. What came is kept'),
  ('connect again', '0.5 to 15 s', 'Doubles. At once when the network is back'),
  ('one request', '10 s', 'And 1 s more for each 100 KB that goes up'),
  ('pages, images, small pictures', '4, 6, 8', 'At the same time, in a sync'),

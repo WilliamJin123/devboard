@@ -1,7 +1,7 @@
 ---
 title: "Per-element merge: version, then lower versionNonce, with a copy per page in IndexedDB"
 covers: [app/src/server/elements.ts, app/frontend/src/useScene.ts, app/frontend/src/store.ts]
-verified: dc17247
+verified: 1a291f8
 ---
 ## In one line
 
@@ -30,6 +30,7 @@ Last-writer-wins register per element, with a random tie-break; the scene is a m
 - **Same push twice.** Same stamp: listed as applied, nothing changes.
 - **Unknown page.** A push names its page by id; an id the Mac does not know is 404, never a write elsewhere. Edits stay in the page's copy. A page in the trash comes back with the edits, and with the notebook it was deleted in. On the screen too: a load that finds the page gone pushes the unsent work, then loads again.
 - **A page the Mac refuses.** It waits 10 s and goes again; the other pages do not wait for it. A push over 5 MB goes in parts, as the Mac takes 10 MB at once.
+- **A sync that stops half way.** One request with no answer ends the run. It goes again after 10 s, also with nothing to send, and fetches only what is still missing.
 - **Label of a beaten shape.** The tab's shape lost: its label text is not taken, since the label may say something else now. The tab expands the label again from the Mac's shape and pushes both.
 - **Page turned mid-push, or before it was level.** The answer is dropped: its acks belong to the page before. The page left behind syncs from its copy.
 - **Pen down.** The shape under the pen stays the object Excalidraw draws on, so a change by an agent does not cut the stroke.

@@ -1,5 +1,6 @@
 import type { ServerElement } from '../types.js'
 import { bodyOf, groupsOf, INK, shapeOf } from './shapes.js'
+import { unhung } from './text-look.js'
 
 // Build an AI-readable description of the current canvas: element types,
 // positions, connections, labels, spatial layout, and bounding box.
@@ -48,7 +49,7 @@ export function describeScene(scene: ServerElement[]): string {
     if (el.width || el.height) {
       parts.push(`size ${Math.round(el.width || 0)}x${Math.round(el.height || 0)}`)
     }
-    if (el.text) parts.push(`text: "${el.text}"`)
+    if (el.text) parts.push(`text: "${unhung(el.text)}"`)
     const label = labels.get(el.id)
     const said = label ? (label.originalText ?? label.text) : el.label?.text
     if (said) parts.push(`label: "${said}"`)

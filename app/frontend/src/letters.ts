@@ -3,6 +3,7 @@
 import { CaptureUpdateAction, FONT_FAMILY, restoreElements } from '@excalidraw/excalidraw'
 import type { ExcalidrawElement, ExcalidrawTextElement } from '@excalidraw/excalidraw/element/types'
 import type { AppState, ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
+import { lookOf, moved, plain, withLook } from '../../src/core/text-look'
 import { edited } from './edits'
 import { listed } from './lists'
 import { fitted, follow } from './ShapeLabel'
@@ -58,7 +59,22 @@ function lettered(text: ExcalidrawTextElement, change: Change, box: El | undefin
   if (!now) return text
   const { fontFamily, fontSize, lineHeight, textAlign, width, height } = now
   const x = along(textAlign, text.x, text.width, width)
-  return edited(text, { fontFamily, fontSize, lineHeight, textAlign, width, height, text: now.text, originalText, x })
+  const look = lookOf(text)
+  const data = plain(look)
+    ? {}
+    : { customData: withLook(text.customData, moved(look, text.originalText, originalText)) }
+  return edited(text, {
+    fontFamily,
+    fontSize,
+    lineHeight,
+    textAlign,
+    width,
+    height,
+    text: now.text,
+    originalText,
+    x,
+    ...data,
+  })
 }
 
 /** The label in its place again; its shape too, when it had to grow. */

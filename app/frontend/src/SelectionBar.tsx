@@ -5,11 +5,13 @@ import { CaptureUpdateAction, getCommonBounds, newElementWith } from '@excalidra
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { useEffect, useState } from 'react'
-import { CopyPlus, Minus, Plus, Trash } from './icons'
+import { Bold, CopyPlus, Link, Minus, OpenLink, Plus, Trash } from './icons'
+import { link } from './LinkBox'
 import { ListMenu } from './ListMenu'
 import { type Align, FONTS, nextSize, setLetters, wordsPicked } from './letters'
 import { kindNow } from './listing'
 import type { Kind } from './lists'
+import { boldNow, linkPicked, pageIn, shortly, toggleBold } from './looks'
 import { copyPicked, withPicked } from './place'
 import { Typed } from './Slide'
 import { ONE_ROW, PHONE, TEXT_MAX, TEXT_MIN, TEXT_STYLES } from './tune'
@@ -26,10 +28,16 @@ type Bar = {
   words: boolean
   list: Kind | null
   align: Align | null
+  bold: boolean
+  /** where the link of the text goes */
+  href: string | null
+  /** bold and link are on the bar, not in its menu */
+  wide: boolean
 }
 
 const [ROW, TWO_ROWS] = [48, 92] // px high; the bar takes two rows where its buttons would get too small
 const NARROW = 456 // px wide, as in look.css
+const WIDE = 640
 // px from the selection: from words being typed; from a line, whose ends have handles; over the handle that turns a
 // shape; under it
 const [GAP, LINE_GAP, TURN_GAP, UNDER_GAP] = [14, 24, 48, 28]
@@ -61,15 +69,18 @@ function barFor(api: ExcalidrawImperativeAPI): Bar | null {
     words: words.length > 0,
     list: kindNow(api),
     align: same(words.map(w => w.textAlign as Align)),
+    bold: boldNow(api),
+    href: typing ? null : linkPicked(api),
+    wide: window.innerWidth >= WIDE,
   }
 }
 
 // Over the selection; under it when the bars at the top leave no room; else low on the page, near the thumb.
-function placeOf({ box, low, ends, typing, words }: Bar) {
+function placeOf({ box, low, ends, typing, words, wide, href }: Bar) {
   const w = window.innerWidth
   const rows = words && !typing && w < NARROW
   const height = rows ? TWO_ROWS : ROW
-  const half = Math.min(w / 2 - 8, typing || rows ? 170 : words ? 220 : 50)
+  const half = Math.min(w / 2 - 8, rows ? 170 : words ? (typing ? 170 : 220) + (wide ? 44 : 0) + (href ? 22 : 0) : 50)
   const left = Math.min(w - 8 - half, Math.max(8 + half, box.x + box.w / 2))
   const roof = w >= ONE_ROW || w <= PHONE ? 76 : 132
   const near = typing ? GAP : ends ? LINE_GAP : null
@@ -105,8 +116,12 @@ export function SelectionBar({ api, flush }: { api: ExcalidrawImperativeAPI | nu
     read()
     const off = api.onChange(read)
     window.visualViewport?.addEventListener('resize', read)
+    // the caret moved in open words
+    const caret = () => api.getAppState().editingTextElement && read()
+    document.addEventListener('selectionchange', caret)
     return () => {
       off()
+      document.removeEventListener('selectionchange', caret)
       window.visualViewport?.removeEventListener('resize', read)
     }
   }, [api])
@@ -214,12 +229,40 @@ export function SelectionBar({ api, flush }: { api: ExcalidrawImperativeAPI | nu
             </Popover.Portal>
           </Popover.Root>
           {step(1)}
-          <ListMenu api={api} kind={bar.list} align={bar.align} then={then} />
+          {bar.wide && (
+            <>
+              <button
+                type="button"
+                className="bar-btn"
+                aria-label="Bold"
+                title="Bold"
+                aria-pressed={bar.bold}
+                onClick={() => then(toggleBold(api))}
+              >
+                <Bold size={18} />
+              </button>
+              <button type="button" className="bar-btn" aria-label="Link" title="Link" onClick={() => link.ask()}>
+                <Link size={18} />
+              </button>
+            </>
+          )}
+          <ListMenu api={api} kind={bar.list} align={bar.align} bold={bar.wide ? null : bar.bold} then={then} />
           {!bar.typing && <hr className="break" />}
         </>
       )}
       {!bar.typing && (
         <>
+          {bar.href && (
+            <button
+              type="button"
+              className="bar-btn"
+              aria-label={`Open ${pageIn(bar.href) ? 'the page' : shortly(bar.href)}`}
+              title={`Open ${pageIn(bar.href) ? 'the page' : shortly(bar.href)}`}
+              onClick={() => bar.href && link.go(bar.href)}
+            >
+              <OpenLink size={20} />
+            </button>
+          )}
           <button
             type="button"
             className="bar-btn"

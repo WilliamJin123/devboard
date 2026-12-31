@@ -7,7 +7,7 @@ Each choice as problem → card, oldest first, by area. Indented: a later card t
 ## Data
 
 - **2026-10-22** The code repo went public; boards hold private work and must be backed up.
-  → [Boards in their own private git repo, committed and pushed nightly](decisions/2026-10-22-boards-in-own-private-repo.md)
+  → [Boards in their own private git repo, pushed every hour](decisions/2026-10-22-boards-in-own-private-repo.md)
 - **2026-11-02** An mp4 plays on a board, stored once, and opening a board downloads no video.
   → [Videos: content-addressed media store, linked from an embeddable](decisions/2026-11-02-content-addressed-media.md)
 - **2026-12-22** The owner wants to see and restore earlier versions of a page. The nightly backup kept one a day.
@@ -17,8 +17,8 @@ Each choice as problem → card, oldest first, by area. Indented: a later card t
 
 - **2026-12-24** The iPad turns Pencil writing into text only in native text fields (Scribble). A web page gets the strokes and no reader.
   → [Handwriting to text: Apple's own reader, on the Mac](decisions/2026-12-24-handwriting-read-on-the-mac.md)
-- **2026-12-30** He wants bullets, numbers, checkboxes and levels in the words on a page. Excalidraw's text is one string with one look.
-  → [Lists: plain letters in Excalidraw's own text](decisions/2026-12-30-lists-are-plain-letters.md)
+- **2026-12-30** He wants bullets, numbers, checkboxes, levels, bold words and links in the words on a page. Excalidraw's text is one string with one look.
+  → [Lists, bold and links: Excalidraw's own text, with the look beside the words](decisions/2026-12-30-lists-are-plain-letters.md)
 
 ## Notebooks
 

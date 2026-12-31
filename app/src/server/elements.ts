@@ -5,6 +5,7 @@ import { board } from '../core/board-store.js'
 import { commitCanvasMutation } from '../core/canvas-persistence.js'
 import { normalizePoints } from '../core/normalize.js'
 import { bodyOf, isPart, SHAPE_NAMES, shapeOf } from '../core/shapes.js'
+import { lookOf, moved, plain, unhung, withLook } from '../core/text-look.js'
 import logger from '../logger.js'
 import {
   type BatchCreatedMessage,
@@ -413,8 +414,9 @@ export function mountElements(app: Express): void {
       // If originalText lags behind text, rendered wrapping/position can drift.
       const hasTextUpdate = Object.hasOwn(body, 'text')
       const hasOriginalTextUpdate = Object.hasOwn(body, 'originalText')
+      if (hasTextUpdate && updates.text) updatedElement.text = unhung(updates.text)
       if (updatedElement.type === EXCALIDRAW_ELEMENT_TYPES.TEXT && hasTextUpdate && !hasOriginalTextUpdate) {
-        const incomingText = updates.text ?? ''
+        const incomingText = unhung(updates.text ?? '')
         const existingText = typeof existingElement.text === 'string' ? existingElement.text : ''
         const existingOriginalText =
           typeof existingElement.originalText === 'string' ? existingElement.originalText : ''
@@ -430,6 +432,14 @@ export function mountElements(app: Express): void {
         } else {
           updatedElement.originalText = incomingText
         }
+      }
+      // bold and links stay on their words, unless the agent says where they go
+      if (updatedElement.type === EXCALIDRAW_ELEMENT_TYPES.TEXT && updates.customData === undefined) {
+        const look = lookOf(existingElement)
+        const was = existingElement.originalText ?? existingElement.text ?? ''
+        const now = updatedElement.originalText ?? updatedElement.text ?? ''
+        if (!plain(look) && was !== now)
+          updatedElement.customData = withLook(existingElement.customData, moved(look, was, now))
       }
 
       // Moving/resizing a shape must drag its bound arrows along. Keep the

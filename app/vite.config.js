@@ -4,6 +4,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { crowFeet } from './scripts/crow-feet.mjs'
+import { askTextLook } from './scripts/text-look.mjs'
 
 // Local patch: whiteboard-marker pen. Excalidraw hard-codes its freehand options; make the line
 // steadier (less pressure thinning) and smoother (more smoothing and streamline).
@@ -33,6 +34,24 @@ const crowFeetEnds = () => {
     },
     buildEnd(error) {
       if (!error && !done) throw new Error('crow-feet: arrow end code not found')
+    },
+  }
+}
+
+// Bold words, links and list items that hang (src/core/text-look.ts)
+const textLook = () => {
+  let done = false
+  return {
+    name: 'text-look',
+    apply: 'build',
+    transform(code, id) {
+      const out = id.includes('@excalidraw/excalidraw') ? askTextLook(code) : null
+      if (out === null) return null
+      done = true
+      return { code: out, map: null }
+    },
+    buildEnd(error) {
+      if (!error && !done) throw new Error('text-look: text code not found')
     },
   }
 }
@@ -249,6 +268,7 @@ export default defineConfig({
     markerPen(),
     crowFeetEnds(),
     arrowWords(),
+    textLook(),
     guidesSkipArrows(),
     keepWords(),
     whiteExport(),

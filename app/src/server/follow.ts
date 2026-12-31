@@ -1,5 +1,6 @@
 import { board } from '../core/board-store.js'
 import { drawParts, drawShape, fitShape, isSolid, partsOf, type ShapeName, shapeOf, textSize } from '../core/shapes.js'
+import { moved as lookAfter, lookOf, plain, withLook } from '../core/text-look.js'
 import { normalizeFontFamily, type ServerElement } from '../types.js'
 
 // What moves, grows or goes with an element: the label bound in it and, for a drawn shape, its lines.
@@ -82,7 +83,9 @@ export function follow(
       const [w, h] = textSize(said, patch.fontSize ?? text.fontSize, patch.fontFamily ?? text.fontFamily)
       x += ((text.width ?? 0) - w) / 2
       y += ((text.height ?? 0) - h) / 2
+      const [look, was] = [lookOf(text), text.originalText ?? text.text ?? '']
       Object.assign(patch, { text: said, originalText: said, width: w, height: h })
+      if (!plain(look)) patch.customData = withLook(text.customData, lookAfter(look, was, said))
     }
     if (words === '') also.push(next(text, { isDeleted: true }))
     else if (x !== text.x || y !== text.y || Object.keys(patch).length) also.push(next(text, { ...patch, x, y }))

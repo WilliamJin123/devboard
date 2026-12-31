@@ -62,6 +62,8 @@ Results are JSON on stdout — except `describe` (plain text) and raw-content ou
 The CLI and MCP tools accept the same agent-friendly format and normalize it automatically:
 
 - **Labels**: put `"text": "My Label"` on any shape — converted to Excalidraw's bound-label format for you.
+- **Bold and links in a text**: `"customData": {"look": {"bold": [[4, 8]], "links": [[14, 18, "https://..."]]}}`, each as [from, to) in its `originalText`. They stay on their words when you change `text`. A written-out address is a link by itself; `#page=<page id>` links to a page. For a shape's label, set it on the bound text element.
+- **Lists**: lines that start with `• `, `1. `, `☐ ` or `☑ `, four spaces for each level.
 - **Arrow binding**: `"startElementId": "a"` / `"endElementId": "b"` — arrows auto-route to element edges.
 - **fontFamily**: pass a string name (`"helvetica"`, `"cascadia"`, `"excalifont"`, ...) or string number `"1"`–`"8"`.
 - **points**: both `[[x,y], ...]` tuples and `[{"x":..,"y":..}]` objects are accepted.

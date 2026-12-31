@@ -12,19 +12,24 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
 import { crowFeet } from './crow-feet.mjs'
+import { askTextLook } from './text-look.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const mermaidStub = path.join(root, 'scripts/mermaid-stub.mjs')
 
-let patched = false
-const crowFeetEnds = {
-  name: 'crow-feet',
+const patched = new Set()
+const ours = {
+  name: 'local-patches',
   setup(b) {
     b.onLoad({ filter: /@excalidraw[\\/]excalidraw[\\/]dist[\\/].*\.js$/ }, async ({ path: file }) => {
-      const out = crowFeet(await readFile(file, 'utf8'))
-      if (out === null) return null
-      patched = true
-      return { contents: out, loader: 'js' }
+      let contents = await readFile(file, 'utf8')
+      for (const patch of [crowFeet, askTextLook]) {
+        const out = patch(contents)
+        if (out === null) continue
+        patched.add(patch.name)
+        contents = out
+      }
+      return { contents, loader: 'js' }
     })
   },
 }
@@ -33,7 +38,7 @@ await build({
   entryPoints: [path.join(root, 'scripts/excalidraw-node-entry.mjs')],
   outfile: path.join(root, 'dist/render/excalidraw-node.mjs'),
   bundle: true,
-  plugins: [crowFeetEnds],
+  plugins: [ours],
   minify: true,
   platform: 'node',
   format: 'esm',
@@ -50,5 +55,5 @@ await build({
   logLevel: 'warning',
 })
 
-if (!patched) throw new Error('crow-feet: arrow end code not found')
+if (patched.size < 2) throw new Error(`Excalidraw code to patch not found; done: ${[...patched].join() || 'none'}`)
 process.stderr.write('Built dist/render/excalidraw-node.mjs\n')

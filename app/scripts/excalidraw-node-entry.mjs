@@ -15,3 +15,5 @@ export {
   serializeAsJSON,
 } from '@excalidraw/excalidraw'
 export { cleanElementForExcalidraw, prepareServerScene } from '../frontend/src/utils/scene.ts'
+
+import '../src/core/text-look.ts'

@@ -1,11 +1,25 @@
-// Lists, on the bar over the words: the kind, a level in or out, and which side the lines start at.
+// Lists, on the bar over the words: the kind, a level in or out, and which side the lines start at. On a phone bold and
+// links are here too: the bar has no room for them.
 import { Popover } from '@base-ui/react/popover'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import { useState } from 'react'
-import { AlignCentre, AlignLeft, AlignRight, Bullets, Checks, IndentLess, IndentMore, Numbers } from './icons'
+import {
+  AlignCentre,
+  AlignLeft,
+  AlignRight,
+  Bold,
+  Bullets,
+  Checks,
+  IndentLess,
+  IndentMore,
+  Link,
+  Numbers,
+} from './icons'
+import { link } from './LinkBox'
 import { type Align, setLetters } from './letters'
 import { setList, shift } from './listing'
 import type { Kind } from './lists'
+import { toggleBold } from './looks'
 
 const KINDS = [
   ['bullet', 'Bullets', Bullets],
@@ -22,9 +36,11 @@ type Props = {
   api: ExcalidrawImperativeAPI
   kind: Kind | null
   align: Align | null
+  /** null: the bar has it */
+  bold: boolean | null
   then: (work: void | Promise<void>) => void
 }
-export function ListMenu({ api, kind, align, then }: Props) {
+export function ListMenu({ api, kind, align, bold, then }: Props) {
   const [open, setOpen] = useState(false)
   const Now = KINDS.find(([k]) => k === kind)?.[2] ?? Bullets
   return (
@@ -36,6 +52,32 @@ export function ListMenu({ api, kind, align, then }: Props) {
         <Popover.Positioner className="over" side="top" sideOffset={10} collisionPadding={12}>
           {/* the words being typed keep the keyboard */}
           <Popover.Popup className="menu small text-menu list-menu" initialFocus={false} finalFocus={false}>
+            {bold !== null && (
+              <>
+                <button
+                  type="button"
+                  className="menu-row"
+                  aria-pressed={bold}
+                  onClick={() => {
+                    setOpen(false)
+                    then(toggleBold(api))
+                  }}
+                >
+                  <Bold size={20} /> Bold
+                </button>
+                <button
+                  type="button"
+                  className="menu-row"
+                  onClick={() => {
+                    setOpen(false)
+                    link.ask()
+                  }}
+                >
+                  <Link size={20} /> Link
+                </button>
+                <div className="menu-gap" />
+              </>
+            )}
             {KINDS.map(([k, name, Icon]) => (
               <button
                 key={k}

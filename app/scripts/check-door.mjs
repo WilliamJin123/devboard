@@ -207,6 +207,26 @@ async function page() {
       const { devices, passkeys } = await rig.call('/api/local/devices')
       assert.deepEqual([devices, passkeys], [[], []])
     })
+    await step('two devices with one code at the same moment: one gets in', async () => {
+      const { code } = await rig.call('/api/local/invite', { method: 'POST', body: {} })
+      const answers = await tab.evaluate(async code => {
+        const post = (to, body) =>
+          fetch(`/api/auth/${to}`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(body),
+          })
+        const key = async () => {
+          const options = await (await post('join/options', { code })).json()
+          const publicKey = PublicKeyCredential.parseCreationOptionsFromJSON(options)
+          return (await navigator.credentials.create({ publicKey })).toJSON()
+        }
+        const keys = [await key(), await key()]
+        return (await Promise.all(keys.map(response => post('join', { code, response })))).map(r => r.status)
+      }, code)
+      assert.deepEqual(answers.sort(), [200, 401])
+      assert.equal((await rig.call('/api/local/devices')).passkeys.length, 1)
+    })
   } catch (error) {
     await shot('fail')
     throw error

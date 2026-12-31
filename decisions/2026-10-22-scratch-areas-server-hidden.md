@@ -19,7 +19,7 @@ Not recorded.
 
 ## Choice
 
-A frame named "Scratch (Claude ignores)". The server drops its contents from every agent read, search, export and note, and an image that only scratch work uses. Only the canvas tab (header `x-devboard-tab`) sees them. Agent clear, replace and sync keep them; agents cannot move or delete the frame.
+A frame named "Scratch (Claude ignores)". The server drops its contents from every agent read, search, export and note, and an image that only scratch work uses. What was scratch when a snapshot was taken stays hidden in it, also after the frame is gone. Only the canvas tab (header `x-devboard-tab`) sees them. Agent clear, replace and sync keep them; an agent's snapshot restore also keeps what the owner took out of the frame since; agents cannot move or delete the frame.
 
 ## When to switch
 

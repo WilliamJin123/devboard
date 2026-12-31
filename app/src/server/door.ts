@@ -118,7 +118,7 @@ const answered = (challenge: string) => {
   return until > Date.now()
 }
 
-// 20 tries a minute from one address. A code has 50 bits and lives minutes: no rate makes a guess likely.
+// 20 tries a minute from one address. A code has 54 bits and lives minutes: no rate makes a guess likely.
 const tries = new Map<string, { n: number; until: number }>()
 const slow = (req: Request, res: Response, next: NextFunction) => {
   const from = req.get('cf-connecting-ip') ?? req.socket.remoteAddress ?? ''
@@ -206,6 +206,8 @@ function mountSignIn(door: Express): void {
     if (!verified) return fail(res, 401, 'the passkey was not accepted')
     const { credential } = registrationInfo
     const b = read()
+    // another device may have used it, or `devices rm --all` ended it, while this one was checked
+    if (!b.invites.includes(invite)) return fail(res, 401, 'that code is wrong or too old')
     b.invites = b.invites.filter(i => i !== invite)
     b.passkeys.push({
       id: credential.id,

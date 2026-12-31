@@ -18,6 +18,7 @@ import { broadcast } from './ws.js'
 const QUIET_MS = Number(process.env.DEVBOARD_HISTORY_QUIET_MS ?? 3 * 60_000)
 const STEADY_MS = Math.max(QUIET_MS, 20 * 60_000)
 
+const NO_TEMP = ':(exclude,glob).media/.tmp-*' // media.ts names them so; agent.mjs leaves them out too
 const TRAILER = 'Page: '
 const BY = 'By: ' // who edited since the version before: tab, agent or both
 const editors = new Map<string, Set<Actor>>() // by page id, until a commit takes them
@@ -43,8 +44,8 @@ export function savePaths(paths: string[], note: string): Promise<boolean> {
       const known = (await git('ls-files', '-z', '--', ...paths.map(p => `:(literal)${p}`))).length > 0
       const live = paths.filter(p => fs.existsSync(projectDir(p)))
       if (live.length) await git('add', '-A', '--', ...live.map(p => `:(literal)${p}`))
-      // the videos too: a version pushed without its video could not be restored
-      if (fs.existsSync(path.join(PROJECTS_DIR as string, '.media'))) await git('add', '-A', '--', ':(literal).media')
+      // the videos too: a version pushed without its video could not be restored. Not one still coming in
+      if (fs.existsSync(path.join(PROJECTS_DIR as string, '.media'))) await git('add', '-A', '--', '.media', NO_TEMP)
       const gone = paths.filter(p => !live.includes(p))
       if (gone.length && known)
         await git('rm', '-r', '-q', '--cached', '--ignore-unmatch', '--', ...gone.map(p => `:(literal)${p}`))
@@ -90,16 +91,22 @@ const saveNow = (store: BoardStore): Promise<boolean> => {
 /** Pages whose timer a stop cut off: a version of each, now. */
 export async function saveMissed(): Promise<void> {
   if (!repo()) return
-  const left = await serial(() => git('ls-files', '-z', '-m', '-o', '--exclude-standard')).catch(() => '')
+  // staged too: a stop between git's add and its commit
+  const left = await serial(
+    async () =>
+      (await git('ls-files', '-z', '-m', '-o', '--exclude-standard')) +
+      (await git('diff', '--cached', '--name-only', '-z')),
+  ).catch(() => '')
   const changed = new Set(left.split('\0').map(f => f.normalize('NFC')))
   for (const n of tree())
     if (n.kind === 'page' && changed.has(`${n.path}/${STATE_FILE}`)) await savePaths([n.path], `edit ${n.path}`)
 }
-onSaved(store => {
+onSaved((store, hadElements) => {
   if (!store.id || !repo()) return
   const since = waiting.get(store)?.since ?? Date.now()
   // a page just made is nobody's edit
-  if (store.elements.size) editors.set(store.id, (editors.get(store.id) ?? new Set<Actor>()).add(actor()))
+  if (store.elements.size || hadElements)
+    editors.set(store.id, (editors.get(store.id) ?? new Set<Actor>()).add(actor()))
   clearTimeout(waiting.get(store)?.quiet)
   const wait = Math.max(0, Math.min(QUIET_MS, since + STEADY_MS - Date.now()))
   const quiet = setTimeout(() => void saveNow(store), wait)

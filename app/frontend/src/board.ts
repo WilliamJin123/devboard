@@ -76,7 +76,7 @@ export function removeNodes(board: Board, ns: readonly PageNode[]): void {
 
 /** Beside which one; with none, at the end. */
 export type Spot = { before: PageNode } | { after: PageNode } | null
-/** Put them there, side by side, in the order they had. `fresh`: into a notebook that has no name of its own yet. */
+/** Put them there, side by side, in the order they had. `fresh`: into a notebook or a chapter that has no name of its own yet. */
 export function placeNodes(ns: readonly PageNode[], parent: string | null, spot: Spot = null, fresh = false): void {
   const t = tree()
   const beside = childrenOf(t.nodes, parent)
@@ -95,7 +95,8 @@ export function placeNodes(ns: readonly PageNode[], parent: string | null, spot:
     }),
   )
   if (ns.every(n => n.parent === parent)) return // he sees it land
-  const to = fresh ? 'a new notebook' : parent ? t.byId.get(parent)?.name : 'your library'
+  const into = parent ? t.byId.get(parent) : undefined
+  const to = fresh ? `a new ${into?.parent ? 'chapter' : 'notebook'}` : parent ? into?.name : 'your library'
   const landed = tree().byId
   say(`Moved ${ns.length > 1 ? `${some(ns)} ` : ''}to ${to}`, {
     Undo: () => actAll(ns.flatMap(n => back(n, parent, landed.get(n.id)?.name))),

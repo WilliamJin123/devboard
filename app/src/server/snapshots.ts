@@ -4,7 +4,7 @@ import { commitCanvasMutation } from '../core/canvas-persistence.js'
 import logger from '../logger.js'
 import type { Snapshot } from '../types.js'
 import { fail, mutationErrorStatus } from './reply.js'
-import { visibleTo } from './scratch.js'
+import { visibleThen } from './scratch.js'
 
 export function mountSnapshots(app: Express): void {
   // Snapshots: save
@@ -31,7 +31,7 @@ export function mountSnapshots(app: Express): void {
       res.json({
         success: true,
         name,
-        elementCount: snapshot.elements.length,
+        elementCount: visibleThen(req, snapshot.elements).length,
         createdAt: snapshot.createdAt,
       })
     } catch (error) {
@@ -41,11 +41,11 @@ export function mountSnapshots(app: Express): void {
   })
 
   // Snapshots: list
-  app.get('/api/snapshots', (_req: Request, res: Response) => {
+  app.get('/api/snapshots', (req: Request, res: Response) => {
     try {
       const list = Array.from(board().snapshots.values()).map(s => ({
         name: s.name,
-        elementCount: s.elements.length,
+        elementCount: visibleThen(req, s.elements).length,
         createdAt: s.createdAt,
       }))
 
@@ -72,7 +72,7 @@ export function mountSnapshots(app: Express): void {
 
       res.json({
         success: true,
-        snapshot: { ...snapshot, elements: visibleTo(req, snapshot.elements) },
+        snapshot: { ...snapshot, elements: visibleThen(req, snapshot.elements) },
       })
     } catch (error) {
       logger.error('Error fetching snapshot:', error)

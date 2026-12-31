@@ -116,7 +116,11 @@ export function Notify({ api, flush }: { api: ExcalidrawImperativeAPI | null; fl
       setText('')
       setArea(null)
       setStatus(
-        (d.reached ? `Sent to ${d.reached} session${d.reached > 1 ? 's' : ''}` : 'Kept. No session is watching now') +
+        (d.reached
+          ? `Sent to ${d.reached} session${d.reached > 1 ? 's' : ''}`
+          : to
+            ? 'Kept until that session listens again'
+            : 'Kept. The next session to listen within a day gets it') +
           (d.entered ? '. Enter pressed on the Mac' : ''),
       )
     } catch (e) {
@@ -236,7 +240,7 @@ export function Notify({ api, flush }: { api: ExcalidrawImperativeAPI | null; fl
                       ? 'The Mac does not answer'
                       : listening
                         ? `${listening} listening`
-                        : 'None is listening. The note waits for one.',
+                        : 'None is listening. The next one within a day gets it.',
                 )}
                 {sessions
                   .filter(x => x.listening)

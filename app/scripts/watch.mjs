@@ -24,7 +24,7 @@ const url = process.env.EXPRESS_SERVER_URL ?? 'http://127.0.0.1:3100'
 const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../watch')
 const lastFile = path.join(dir, `${name}.last`)
 fs.mkdirSync(dir, { recursive: true })
-// First run starts from now; --all replays the kept history.
+// First run starts from now, plus the notes that wait for a session; --all replays the kept history.
 const saved = (() => {
   try {
     return Number(fs.readFileSync(lastFile, 'utf8').trim())
@@ -83,12 +83,13 @@ setInterval(() => {
   if (process.ppid !== parent) process.exit(0)
 }, 2000).unref()
 let last = args.includes('--all') ? 0 : saved || Date.now()
+const fresh = saved ? '' : '&new=1'
 
 const show = n => {
   // A note from a page (Storybook's Agentation): its text holds the marks; the link opens the page.
   if (n.link) {
     console.log(`[page note ${n.id}]${n.to ? ` to @${n.to}` : ''} on ${n.link}:\n${n.text || '(no text)'}`)
-    last = n.id
+    last = Math.max(last, n.id) // one that waited is older than this start
     fs.writeFileSync(lastFile, `${last}\n`)
     if (once) setTimeout(() => process.exit(0), 300)
     return
@@ -103,7 +104,7 @@ const show = n => {
   console.log(
     `[canvas note ${n.id}] project ${n.project}${n.to ? ` to @${n.to}` : ''}, ${what}${box}: "${n.text || '(no text)'}".${look}`,
   )
-  last = n.id
+  last = Math.max(last, n.id)
   fs.writeFileSync(lastFile, `${last}\n`)
   if (once) setTimeout(() => process.exit(0), 300)
 }
@@ -111,7 +112,7 @@ const show = n => {
 let down = false
 for (let wait = 1000; ; wait = Math.min(wait * 2, 30000)) {
   try {
-    const res = await fetch(`${url}/api/events?name=${name}`, { headers: { 'last-event-id': String(last) } })
+    const res = await fetch(`${url}/api/events?name=${name}${fresh}`, { headers: { 'last-event-id': String(last) } })
     if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`)
     if (down && !once) console.log(`[canvas watch] connected again as ${name}`)
     else console.error(`[canvas watch] watching as ${name}`)

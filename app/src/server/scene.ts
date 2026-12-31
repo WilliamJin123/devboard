@@ -4,19 +4,19 @@ import { compact } from '../core/compact.js'
 import type { ExcalidrawFile } from '../types.js'
 import { findNode, storeOf } from './boards.js'
 import { fail } from './reply.js'
-import { isTab } from './scratch.js'
+import { filesHidden, isTab } from './scratch.js'
 
 // Local patch: any page's scene by delta, for an instant turn and for the copies a device keeps.
 // Designs: 2026-11-02-board-pins.md (Switch), 2026-12-22-ipad-notebooks.md (3).
 
 const stampOf = (el: { version?: number; versionNonce?: number }) => `${el.version}:${el.versionNonce ?? 0}`
 
-// one image: of the page `ref` names, else of this request's board
-export function boardFile(ref: unknown, id: string): ExcalidrawFile | null {
+// one image: of the page `ref` names, else of this request's board; none when only scratch work there uses it
+export function boardFile(req: Request, ref: unknown, id: string): ExcalidrawFile | null {
   const node = ref ? findNode(ref) : null
   if (ref && node?.kind !== 'page') return null
-  const { files } = node ? storeOf(node) : board()
-  return files.get(id) ?? null
+  const store = node ? storeOf(node) : board()
+  return onBoard(store, () => (filesHidden(req).has(id) ? null : (store.files.get(id) ?? null)))
 }
 
 export function mountScene(app: Express): void {

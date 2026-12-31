@@ -490,8 +490,9 @@ export function Touch({ api }: { api: ExcalidrawImperativeAPI | null }) {
     // Excalidraw drops the selection when a second finger lands, and takes any two quick touches for a double tap,
     // however far apart. Two taps of one finger in one place reach it as a double click.
     const touch = (e: TouchEvent) => {
-      // the Pencil writes in open words: the iPad's own writing in fields stays out of it
-      if (boxed && e.cancelable) return swallow(e)
+      // the Pencil writes in open words: the iPad's own writing in fields stays out of it. A finger later is a tap
+      const pencil = [...e.changedTouches].some(t => (t as Touch & { touchType?: string }).touchType === 'stylus')
+      if (boxed && (pens.size || pencil) && e.cancelable) return swallow(e)
       if (!onCanvas(e)) return
       if (e.type === 'touchstart' || e.touches.length) swallow(e)
       if (e.type !== 'touchstart' || !twice || e.touches.length > 1) return

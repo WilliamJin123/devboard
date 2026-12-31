@@ -10,8 +10,8 @@ export const SCRATCH_NAME = /^scratch/i
 export const isTab = (req: Request) => req.get('x-devboard-tab') === '1'
 export const isScratchFrame = (e: ServerElement | undefined) =>
   !!e && e.type === 'frame' && SCRATCH_NAME.test(String(e.name ?? ''))
-export function scratchHidden(): Set<string> {
-  const all = Array.from(board().elements.values())
+/** What lies in a scratch frame: on the board now, or in the elements given. */
+export function scratchHidden(all: ServerElement[] = [...board().elements.values()]): Set<string> {
   const frames = all.filter(isScratchFrame)
   const hidden = new Set<string>()
   if (!frames.length) return hidden
@@ -29,9 +29,11 @@ export function scratchHidden(): Set<string> {
   return hidden
 }
 // What an agent's clear, replace or overwrite keeps: scratch frames and their contents. A tab keeps nothing.
-export function scratchKept(req: Request): ServerElement[] {
+// `restored`: a snapshot the agent brings back. What was scratch in it is not in what the agent got, so what he
+// took out of the frame since stays too: the restore could not bring it back.
+export function scratchKept(req: Request, restored: ServerElement[] = []): ServerElement[] {
   if (isTab(req)) return []
-  const hidden = scratchHidden()
+  const hidden = new Set([...scratchHidden(), ...scratchHidden(restored)])
   return Array.from(board().elements.values()).filter(e => hidden.has(e.id) || isScratchFrame(e))
 }
 export function visibleTo<T extends { id: string }>(req: Request, list: T[]): T[] {
@@ -39,14 +41,23 @@ export function visibleTo<T extends { id: string }>(req: Request, list: T[]): T[
   const hidden = scratchHidden()
   return hidden.size ? list.filter(e => !hidden.has(e.id)) : list
 }
-// Images only scratch work uses. An agent gets neither the bytes nor the ids.
+/** A snapshot's elements: what was scratch when it was taken stays hidden too, though the frame may be gone now. */
+export function visibleThen(req: Request, list: ServerElement[]): ServerElement[] {
+  if (isTab(req)) return list
+  const hidden = scratchHidden(list)
+  return visibleTo(req, list).filter(e => !hidden.has(e.id))
+}
+// Images only scratch work uses, on the board or in a snapshot. An agent gets neither the bytes nor the ids.
 export function filesHidden(req: Request): Set<string> {
-  const hidden = isTab(req) ? new Set<string>() : scratchHidden()
-  if (!hidden.size) return new Set()
-  const used = (inside: boolean) =>
-    [...board().elements.values()].flatMap(e => (e.fileId && hidden.has(e.id) === inside ? [String(e.fileId)] : []))
-  const seen = new Set(used(false))
-  return new Set(used(true).filter(id => !seen.has(id)))
+  if (isTab(req)) return new Set()
+  const used = (list: ServerElement[], inside: boolean) => {
+    const hidden = scratchHidden(list)
+    return list.flatMap(e => (e.fileId && hidden.has(e.id) === inside ? [String(e.fileId)] : []))
+  }
+  const now = [...board().elements.values()]
+  const seen = new Set(used(now, false))
+  const lists = [now, ...[...board().snapshots.values()].map(s => s.elements)]
+  return new Set(lists.flatMap(l => used(l, true)).filter(id => !seen.has(id)))
 }
 // An agent may not read, change or delete scratch work, nor move or delete a scratch frame.
 export function scratchBlock(req: Request, res: Response, id: string, write: boolean): boolean {

@@ -1,11 +1,16 @@
 // What was deleted, and the way back. The Mac keeps it.
 import { useEffect, useState } from 'react'
 import { fetchJson } from './api'
-import { File, Notebook, RotateCcw } from './icons'
+import { Chapter, File, Notebook, RotateCcw, Subchapter } from './icons'
 import { ago } from './names'
 import { act, type PageNode, usePages } from './pages'
 
 type Gone = { id: string; kind: PageNode['kind']; name: string; path: string; at: string }
+/** As BookIcon has it; what is deleted has only its path left to say how deep it was. */
+const Mark = ({ kind, path }: Gone) => {
+  const Icon = kind === 'page' ? File : ([Notebook, Chapter][path.split('/').length - 1] ?? Subchapter)
+  return <Icon size={18} />
+}
 export function Deleted() {
   const { waiting } = usePages()
   const [items, setItems] = useState<Gone[] | null | 'away'>(null)
@@ -24,7 +29,7 @@ export function Deleted() {
     <ul className="gone">
       {items.map(g => (
         <li key={g.id}>
-          {g.kind === 'notebook' ? <Notebook size={18} /> : <File size={18} />}
+          <Mark {...g} />
           <div>
             <b>{g.name}</b>
             <small>{ago(Date.parse(g.at))}</small>

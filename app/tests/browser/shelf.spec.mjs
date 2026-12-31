@@ -343,6 +343,20 @@ test('a new chapter made from Find shows, and the slider follows a changed noteb
   await expect(page.locator('.pager-count')).toHaveAttribute('aria-label', /^Page 3 of 7/)
 })
 
+test('a deleted chapter has the mark of a chapter, a notebook that of a notebook', async ({ page, request }) => {
+  const { id, one, book, lib } = await shelf(page, request)
+  await ops(request, { do: 'delete', id: await idOf(request, `${book}/${one}`) })
+  await ops(request, { do: 'delete', id })
+  await lib.getByRole('button', { name: 'Deleted' }).click()
+  const mark = name =>
+    lib
+      .locator('.gone li', { has: page.getByText(name, { exact: true }) })
+      .locator('svg')
+      .first()
+  await expect(mark(one)).toHaveClass(/lucide-chapter/)
+  await expect(mark(book)).toHaveClass(/lucide-notebook/)
+})
+
 test('several pages picked go into one new chapter, and by name stand in order', async ({ page, request }) => {
   const { book, one, two, lib } = await shelf(page, request)
   const menu = name => page.getByRole('menuitem', { name, exact: true })
@@ -352,6 +366,7 @@ test('several pages picked go into one new chapter, and by name stand in order',
   await lib.getByRole('button', { name: 'A', exact: true }).click()
   await page.getByRole('button', { name: 'Move 2 pages' }).click()
   await menu('New chapter').click()
+  await expect(page.getByText('Moved 2 pages to a new chapter')).toBeVisible()
   await expect.poll(kids(request, book, 'page')).toBe('')
   await expect
     .poll(async () => (await tree(request)).filter(n => /^[AB]$/.test(n.name) && n.path.startsWith(book)).length)

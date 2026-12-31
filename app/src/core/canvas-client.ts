@@ -20,7 +20,11 @@ export interface SyncResponse {
 
 // Helper functions to sync with Express server (canvas)
 type SyncPayload = (Partial<ServerElement> & { id: string }) | ServerElement[]
-export async function syncToCanvas(operation: string, data: SyncPayload): Promise<SyncResponse | null> {
+export async function syncToCanvas(
+  operation: string,
+  data: SyncPayload,
+  snapshot?: string,
+): Promise<SyncResponse | null> {
   if (!ENABLE_CANVAS_SYNC) {
     logger.debug('Canvas sync disabled, skipping')
     return null
@@ -78,7 +82,7 @@ export async function syncToCanvas(operation: string, data: SyncPayload): Promis
         options = {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ elements: data, replace: true }),
+          body: JSON.stringify({ elements: data, replace: true, snapshot }),
         }
         break
 
@@ -151,9 +155,12 @@ export async function importElementsToCanvas(elementsData: ServerElement[]): Pro
 // Atomically replace the canvas only after the server validates and prepares
 // the complete incoming batch. This prevents a rejected import from erasing
 // the scene that was already on the canvas.
-export async function replaceElementsOnCanvas(elementsData: ServerElement[]): Promise<ServerElement[] | null> {
+export async function replaceElementsOnCanvas(
+  elementsData: ServerElement[],
+  snapshot?: string,
+): Promise<ServerElement[] | null> {
   if (!ENABLE_CANVAS_SYNC) return elementsData
-  const result = await syncToCanvas('replace_elements', elementsData)
+  const result = await syncToCanvas('replace_elements', elementsData, snapshot)
   return result?.elements ?? null
 }
 
@@ -319,11 +326,12 @@ export async function batchCreateElementsStrict(elements: ServerElement[]): Prom
 
 // Strict counterpart of replaceElementsOnCanvas: the server validates the whole
 // batch before clearing, so a rejected restore leaves the canvas untouched.
-export async function replaceElementsStrict(elements: ServerElement[]): Promise<ServerElement[]> {
+// `snapshot`: its name, so the server keeps what the snapshot hid from us.
+export async function replaceElementsStrict(elements: ServerElement[], snapshot: string): Promise<ServerElement[]> {
   const data = await requestJson<ApiResponse>('/api/elements/batch', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ elements, replace: true }),
+    body: JSON.stringify({ elements, replace: true, snapshot }),
   })
   return data.elements || []
 }

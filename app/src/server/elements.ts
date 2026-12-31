@@ -603,7 +603,7 @@ export function mountElements(app: Express): void {
   // Batch create elements
   app.post('/api/elements/batch', (req: Request, res: Response) => {
     try {
-      const { elements: elementsToCreate, replace = false, loaded = false } = req.body ?? {}
+      const { elements: elementsToCreate, replace = false, loaded = false, snapshot } = req.body ?? {}
 
       if (!Array.isArray(elementsToCreate)) {
         return fail(res, 400, 'Expected an array of elements')
@@ -612,7 +612,7 @@ export function mountElements(app: Express): void {
         return fail(res, 400, 'replace must be a boolean')
       }
 
-      const kept = replace ? scratchKept(req) : []
+      const kept = replace ? scratchKept(req, board().snapshots.get(snapshot)?.elements) : []
       const createdElements: ServerElement[] = []
       // only a restore or an import replaces a board
       const schema = replace || loaded === true ? LoadedElementSchema : CreateElementSchema
@@ -722,7 +722,8 @@ export function mountElements(app: Express): void {
       })
 
       // Record element count before sync
-      const beforeCount = board().elements.size
+      const count = () => visibleTo(req, [...board().elements.values()]).length
+      const beforeCount = count()
       let successCount = 0
       const processedElements: ServerElement[] = []
 
@@ -734,6 +735,7 @@ export function mountElements(app: Express): void {
           try {
             // Ensure element has ID, generate one if missing
             const elementId = element.id || generateId()
+            if (kept.some(e => e.id === elementId)) return // scratch work: ours stays
 
             // Add server metadata
             const processedElement: ServerElement = {
@@ -772,7 +774,7 @@ export function mountElements(app: Express): void {
         count: successCount,
         syncedAt: new Date().toISOString(),
         beforeCount,
-        afterCount: board().elements.size,
+        afterCount: count(),
       })
     } catch (error) {
       logger.error('Sync error:', error)

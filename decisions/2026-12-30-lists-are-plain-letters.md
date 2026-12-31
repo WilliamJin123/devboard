@@ -6,7 +6,7 @@ area: Drawing
 replaces: []
 replaced_by: []
 covers: [app/frontend/src/lists.ts, app/frontend/src/listing.ts, app/frontend/src/ListMenu.tsx, app/scripts/build-check-font.py, app/src/core/text-look.ts, app/scripts/text-look.mjs, app/frontend/src/looks.ts, app/frontend/src/LinkBox.tsx]
-verified: d8ee0db
+verified: 05987ac
 sources: []
 ---
 ## Problem

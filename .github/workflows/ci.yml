@@ -20,10 +20,37 @@ jobs:
       - run: npm run gates
       - run: npm test
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:canvas
       # this and the offline check run after a failure too: one must not hide another
       - if: ${{ !cancelled() }}
         run: npm run test:door
       # WebKit and the handwriting reader are left to the Mac
       - if: ${{ !cancelled() }}
         run: node scripts/check-offline.mjs chromium
+  # On its own machines: with the rest in one job a slow machine passed the time limit
+  canvas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:canvas -- --shard=${{ matrix.part }}/2
+      # how a test failed: the console, the requests and the page at each step
+      - if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: failed-${{ matrix.part }}
+          path: app/test-results
+          retention-days: 14

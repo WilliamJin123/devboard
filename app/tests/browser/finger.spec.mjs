@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { openBlank, take } from './fixtures.mjs'
+import { openBlank, take, tap } from './fixtures.mjs'
 
 // Fingers on an iPad (frontend/src/Touch.tsx, reach.ts, pinch.ts) and the bar over a selection (SelectionBar.tsx, letters.ts).
 test.describe.configure({ mode: 'parallel' }) // so --shard can split this file
@@ -69,11 +69,6 @@ async function drag(page, from, to, { type = 'touch', id = 1, lift = true } = {}
       type,
     )
   if (lift) await fire(page, 'pointerup', id, ...to, type)
-}
-async function tap(page, ...points) {
-  for (const [i, p] of points.entries()) await fire(page, 'pointerdown', i + 1, ...p)
-  for (const [i, p] of points.entries()) await fire(page, 'pointerup', i + 1, ...p)
-  await page.waitForTimeout(60)
 }
 const at = (request, id) => async () => {
   const e = await one(request, id)

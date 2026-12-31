@@ -461,3 +461,16 @@ test('a page action is on this device before it is sent', async ({ page, request
   await expect.poll(() => page.evaluate(() => window.sent)).toBeGreaterThan(0)
   expect(await page.evaluate(() => window.early)).toEqual([])
 })
+
+test('a page that did not come down once comes a little later, with nothing to send', async ({ page, request }) => {
+  const [id, other] = (await book(request, 2)).pages
+  await add(request, other, rect('theirs'))
+  let lost = 0
+  await page.route(SCENE, route =>
+    route.request().postDataJSON().page === other && !lost++ ? route.abort('connectionreset') : route.continue(),
+  )
+  await open(page, id)
+  await expect.poll(() => lost, LONG).toBeGreaterThan(0)
+  await has(page, other, ['theirs'])
+  await saved(page)
+})

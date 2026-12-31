@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { openBlank, take } from './fixtures.mjs'
+import { openBlank, take, tap } from './fixtures.mjs'
 
 // A finger held on a thing (frontend/src/Touch.tsx): the menu that opens acts on what was picked when it opened.
 test.describe.configure({ mode: 'parallel' }) // so --shard can split this file
@@ -68,11 +68,6 @@ async function drag(page, points, { type = 'touch', id = 1, lift = true, keys = 
       await fire(page, 'pointermove', id, at, type, keys)
     }
   if (lift) await fire(page, 'pointerup', id, points.at(-1), type, keys)
-}
-async function tap(page, ...points) {
-  for (const [i, p] of points.entries()) await fire(page, 'pointerdown', i + 1, p)
-  for (const [i, p] of points.entries()) await fire(page, 'pointerup', i + 1, p)
-  await page.waitForTimeout(60)
 }
 const undo = page => tap(page, [40, 620], [120, 620])
 

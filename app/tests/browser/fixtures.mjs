@@ -21,6 +21,35 @@ export async function take(page, tool) {
   await page.locator('.shape-menu').getByLabel(`Draw a ${tool.toLowerCase()}`).click()
 }
 
+/**
+ * A tap of one finger or more, at these points. Sent in one go and stamped as the glass stamps it: a call from here for
+ * each event takes longer on a slow machine than the app gives a tap (300 ms), and an undo tap was then a hold.
+ */
+export async function tap(page, ...points) {
+  await page.evaluate(async points => {
+    const start = performance.now()
+    for (const [n, type] of ['pointerdown', 'pointerup'].entries())
+      for (const [i, [clientX, clientY]] of points.entries()) {
+        const e = new PointerEvent(type, {
+          pointerId: i + 1,
+          pointerType: 'touch',
+          clientX,
+          clientY,
+          bubbles: true,
+          cancelable: true,
+          isPrimary: true,
+          button: 0,
+          buttons: n ? 0 : 1,
+          pressure: n ? 0 : 0.5,
+        })
+        Object.defineProperty(e, 'timeStamp', { value: start + n * 40 + i * 5 })
+        document.querySelector('canvas.interactive').dispatchEvent(e)
+        await new Promise(r => setTimeout(r)) // between real events the page catches up
+      }
+  }, points)
+  await page.waitForTimeout(60)
+}
+
 // Issue #109's native frame shape: no skeleton-only `children` property.
 const base = {
   x: 0,

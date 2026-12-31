@@ -3,7 +3,7 @@
 // Design: designs/2026-12-22-ipad-notebooks.md (3).
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import { useSyncExternalStore } from 'react'
-import { failure, fetchJson, getBlob, on, post, postBinary, postJson, Refused, type Reply } from './api'
+import { failure, fetchJson, getBlob, isGone, on, post, postBinary, postJson, Refused, type Reply } from './api'
 import { act, flush, orderAfter, type PageNode, pullPages, setUnsentIn, tree, unsentDeleted } from './pages'
 import {
   dropReplica,
@@ -18,13 +18,15 @@ import {
   readFile,
   readReplica,
   revOf,
+  sceneVersion,
   stamp,
+  workIn,
   writeReplica,
 } from './store'
 import { thumbFromCopy } from './thumbs'
 import { canvasFontsLoaded } from './utils/fonts'
 import type { ServerElement } from './utils/scene'
-import { cleanElementForExcalidraw, prepareServerScene } from './utils/scene'
+import { cleanElementForExcalidraw, prepareServerScene, unframed } from './utils/scene'
 
 export type DeviceState = {
   /** Pages with edits the Mac has not confirmed. */
@@ -60,6 +62,7 @@ export function markWaiting(page: string, yes: boolean): void {
   set({ waiting })
   void keep('waiting', [...waiting]).catch(() => {})
 }
+export const isWaiting = (page: string): boolean => state.waiting.has(page)
 export function markTouched(page: string, yes: boolean): void {
   if (state.touched.has(page) === yes) return
   const touched = new Set(state.touched)
@@ -69,7 +72,12 @@ export function markTouched(page: string, yes: boolean): void {
   void keep('touched', [...touched]).catch(() => {})
 }
 export async function loadDevice(): Promise<void> {
-  const [waiting, touched] = await Promise.all([kept<string[]>('waiting'), kept<string[]>('touched')])
+  const [waiting, touched, sent] = await Promise.all([
+    kept<string[]>('waiting'),
+    kept<string[]>('touched'),
+    kept<typeof unanswered>('sent'),
+  ])
+  unanswered = { ...sent, ...unanswered }
   set({ waiting: new Set([...(waiting ?? []), ...state.waiting]), touched: new Set(touched ?? []) })
 }
 
@@ -98,16 +106,44 @@ function parts(sent: readonly ExcalidrawElement[]): ExcalidrawElement[][] {
   }
   return all
 }
-/** Send elements of a page, their images first, so no element points at a missing file. */
+// Per page and element, the stamps that went up with no answer yet. The Mac may have taken one and the answer got
+// lost: what it holds then is his own older step, and no edit he never saw.
+let unanswered: Record<string, Record<string, string[]>> = {}
+/** The acks of this page's last push are in its copy. */
+export function answered(page: string): void {
+  if (!unanswered[page]) return
+  const { [page]: _done, ...rest } = unanswered
+  unanswered = rest
+  void keep('sent', unanswered).catch(() => {})
+}
+/** Which image files the Mac has. A page in the trash comes out for a push only, so an empty one goes first. */
+const macFiles = async (page: string): Promise<Set<string>> => {
+  const ask = () => fetchJson<{ ids: string[] }>('/api/files?only=ids', { headers: on(page) })
+  const { ids } = await ask().catch(async error => {
+    if (!isGone(error)) throw error
+    await post('/api/elements/push', { elements: [] }, on(page))
+    return ask()
+  })
+  return new Set(ids)
+}
+/**
+ * Send elements of a page, their images first, so no element points at a missing file. `acked`: per element, the
+ * Mac's version it was made from. The Mac keeps an edit that this push beats and this device never saw.
+ */
 export async function pushElements(
   page: string,
   sent: readonly ExcalidrawElement[],
+  acked: Record<string, string>,
   known?: Set<string>,
 ): Promise<Reply<Pushed>> {
+  const up = { ...unanswered[page] }
+  for (const el of sent) up[el.id] = [...new Set([...(up[el.id] ?? []), stamp(el)])]
+  unanswered = { ...unanswered, [page]: up }
+  void keep('sent', unanswered).catch(() => {})
+  const seenOf = (el: ExcalidrawElement) => [...(acked[el.id] ? [acked[el.id]] : []), ...(up[el.id] ?? [])]
   const used = new Set(sent.flatMap(el => (el.type === 'image' && !el.isDeleted && el.fileId ? [el.fileId] : [])))
   if (used.size) {
-    const there =
-      known ?? new Set((await fetchJson<{ ids: string[] }>('/api/files?only=ids', { headers: on(page) })).ids)
+    const there = known ?? (await macFiles(page))
     for (const id of used) {
       if (there.has(id)) continue
       const f = await readFile(id)
@@ -118,14 +154,15 @@ export async function pushElements(
         on(page),
       )
       if (up.status === 404) return { ok: false, status: 404, data: { applied: [], rejected: [] } } // no such page
-      if (!up.ok) throw new Refused(`Image upload failed: HTTP ${up.status}`)
+      if (!up.ok) throw new Refused(`Image upload failed: HTTP ${up.status}`, up.status)
       there.add(id)
     }
   }
   const data: Pushed = { applied: [], rejected: [] }
   let last: Reply<Pushed> = { ok: true, status: 200, data }
   for (const elements of parts(sent)) {
-    last = await post<Pushed>('/api/elements/push', { elements }, on(page))
+    const seen = Object.fromEntries(elements.map(el => [el.id, seenOf(el)]))
+    last = await post<Pushed>('/api/elements/push', { elements, seen }, on(page))
     if (!last.ok) return last // what went up before is there; it goes again and changes nothing
     data.applied.push(...last.data.applied)
     data.rejected.push(...last.data.rejected)
@@ -133,55 +170,67 @@ export async function pushElements(
   return { ...last, data }
 }
 
-const newer = (a: { version?: number; versionNonce?: number }, b: ExcalidrawElement) =>
-  (a.version ?? 0) > b.version || (a.version === b.version && (a.versionNonce ?? 0) < b.versionNonce)
-
 async function pushCopy(page: string): Promise<void> {
   const copy = await readReplica(page)
   const sent = copy ? pendingIn(copy) : []
+  let left = false
   if (copy && sent.length) {
-    const r = await pushElements(page, sent)
+    const r = await pushElements(page, sent, copy.acked)
     if (!r.ok) throw failure(r)
-    const acked = { ...copy.acked }
+    // the copy as it is now: he may have turned to the page meanwhile, and drawn on it
+    const now = (await readReplica(page)) ?? copy
+    const acked = { ...now.acked }
     for (const a of r.data.applied) acked[a.id] = stamp(a)
     // the losers: the pull that follows brings the Mac's version
-    const lost = new Set(r.data.rejected.map(e => e.id))
-    const elements = copy.elements.filter(el => !lost.has(el.id) && !(el.isDeleted && acked[el.id] === stamp(el)))
+    const beaten = new Set(r.data.rejected.map(e => e.id))
+    const lost = new Map(sent.flatMap(el => (beaten.has(el.id) ? [[el.id, stamp(el)]] : [])))
+    const elements = now.elements.filter(
+      el => lost.get(el.id) !== stamp(el) && !(el.isDeleted && acked[el.id] === stamp(el)),
+    )
     // rev 0: what the Mac holds now is this plus maybe more, so pull
-    await writeReplica(page, { ...copy, elements, acked, rev: 0 }, true)
+    const next = { ...now, elements, acked, rev: 0 }
+    await writeReplica(page, next, true)
+    answered(page)
+    left = pendingIn(next).length > 0
   }
-  markWaiting(page, false)
+  markWaiting(page, left)
 }
 
-/** True: the page changed there, so its picture is old. */
+const drawnState = (r: Replica | undefined) => r && `${sceneVersion(r.elements)}/${pendingIn(r).length}`
+
+/** True: the page changed there, so its picture is old. An edit not sent yet stays: only its push may lose. */
 async function pullCopy(n: PageNode): Promise<boolean> {
   const copy = await readReplica(n.id)
   const acked = copy?.acked ?? {}
   const held = new Map((copy?.elements ?? []).filter(el => acked[el.id] === stamp(el)).map(el => [el.id, el]))
   const r = await pullDelta(n.id, Object.fromEntries([...held.values()].map(el => [el.id, stamp(el)])))
-  const mine = new Map((copy ? pendingIn(copy) : []).map(el => [el.id, el]))
+  if (n.id === onScreen()) return false
+  if (drawnState(await readReplica(n.id)) !== drawnState(copy)) {
+    syncSoon() // he drew on it meanwhile
+    return false
+  }
+  const mine = new Map(workIn(copy).map(el => [el.id, el]))
   const changed = new Map(r.changed.map(el => [el.id, el]))
   const acks: Record<string, string> = {}
   const scene = r.ids.flatMap(id => {
     const theirs = changed.get(id)
     const local = mine.get(id)
+    if (theirs && local && stamp(theirs) === stamp(local))
+      mine.delete(id) // it went up, and the answer was lost
+    else if (local) return []
     if (theirs) acks[id] = stamp(theirs)
-    if (theirs && local && !newer(theirs, local)) return [local] // ours is newer: it stays pending
-    mine.delete(id)
     if (theirs) return [cleanElementForExcalidraw(theirs)]
     const el = held.get(id)
     if (!el) throw new Error('Scene delta missed an element')
     acks[id] = stamp(el)
     return [el]
   })
-  const shown = new Set(scene.map(el => el.id))
-  const live = [...mine.values()].filter(el => !shown.has(el.id))
+  for (const { id } of mine.values()) if (acked[id]) acks[id] = acked[id]
   const measured = canvasFontsLoaded()
-  const deletes = live.filter(el => el.isDeleted)
-  const prepared =
-    changed.size || !copy
-      ? prepareServerScene([...scene, ...live.filter(el => !el.isDeleted)], { refreshDimensions: measured })
-      : [...(scene as ExcalidrawElement[]), ...live.filter(el => !el.isDeleted)]
+  const deletes = [...mine.values()].filter(el => el.isDeleted)
+  const live = [...mine.values()].filter(el => !el.isDeleted)
+  const all = live.length ? unframed([...(scene as ExcalidrawElement[]), ...live]) : (scene as ExcalidrawElement[])
+  const prepared = changed.size || !copy ? prepareServerScene(all, { refreshDimensions: measured }) : all
   const next: Replica = {
     elements: [...prepared, ...deletes],
     acked: acks,
@@ -268,7 +317,7 @@ async function adoptOldCopies(): Promise<void> {
     const old = await kept<Omit<Replica, 'rev'>>(key)
     const unsent = old ? pendingIn({ ...old, rev: 0 }) : []
     if (old && unsent.length) {
-      const sent = await pushElements(encodeURIComponent(path), unsent, new Set())
+      const sent = await pushElements(encodeURIComponent(path), unsent, old.acked, new Set())
       if (sent.status === 404) {
         const id = crypto.randomUUID()
         await writeReplica(id, { ...old, acked: {}, rev: 0 })
@@ -360,7 +409,7 @@ export function syncDevice(): Promise<void> {
           if (!tree().byId.has(page)) {
             // deleted elsewhere while this device drew on it: the push brings it back
             const copy = await readReplica(page)
-            if (!copy || !pendingIn(copy).length) {
+            if (!workIn(copy).length) {
               markWaiting(page, false)
               continue
             }

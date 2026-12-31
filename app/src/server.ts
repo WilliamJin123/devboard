@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import compression from 'compression'
 import dotenv from 'dotenv'
 import express, { type NextFunction, type Request, type Response } from 'express'
-import { board, defaultStore, onBoard, setDefaultStore } from './core/board-store.js'
+import { type BoardStore, board, defaultStore, onBoard, setDefaultStore } from './core/board-store.js'
 import {
   acquireDurableStateLock,
   durableStatePath,
@@ -15,7 +15,7 @@ import {
 import { isMainModule } from './core/entry.js'
 import { removePidFile, writePidFile } from './core/pidfile.js'
 import logger from './logger.js'
-import { closeStores, currentNode, findNode, PROJECTS_DIR, storeOf } from './server/boards.js'
+import { closeStores, currentNode, findNode, PROJECTS_DIR, setCurrent, storeOf, tree } from './server/boards.js'
 import {
   admitAtDoor,
   admitLocal,
@@ -252,38 +252,41 @@ server.on('error', (error: NodeJS.ErrnoException) => {
   process.exit(1)
 })
 
-async function startServer(): Promise<void> {
-  let durableState: ReturnType<typeof loadDurableState>
-  if (PROJECTS_DIR) {
-    // the page shown last is ready before the first request; the others load when asked for
-    const store = storeOf(currentNode())
-    setDefaultStore(store)
-    durableState = {
-      enabled: true,
-      loaded: true,
-      path: durableStatePath(),
-      elements: store.elements.size,
-      files: store.files.size,
-      snapshots: store.snapshots.size,
+/** The page shown last, or the newest that loads: a broken or locked page is alone with its error. */
+function firstStore(): BoardStore | null {
+  const last = currentNode()
+  const others = tree().filter(n => n.kind === 'page' && n.id !== last.id)
+  for (const node of [last, ...others.sort((a, b) => b.rev - a.rev)]) {
+    try {
+      const store = storeOf(node)
+      if (node !== last) setCurrent(node)
+      return store
+    } catch (error) {
+      logger.error(`Could not load "${node.path}"; the start goes on without it:`, error)
     }
-  } else {
+  }
+  return null
+}
+
+async function startServer(): Promise<void> {
+  if (!PROJECTS_DIR) {
     acquireDurableStateLock()
+    let durableState: ReturnType<typeof loadDurableState>
     try {
       durableState = loadDurableState()
     } catch (error) {
       releaseDurableStateLockSafely()
       throw error
     }
-  }
-
-  if (durableState.loaded) {
-    logger.info('Loaded durable canvas state', {
-      elements: durableState.elements,
-      files: durableState.files,
-      snapshots: durableState.snapshots,
-    })
-  } else if (durableState.enabled) {
-    logger.info('Durable canvas state enabled; starting without an existing checkpoint')
+    if (durableState.loaded) {
+      logger.info('Loaded durable canvas state', {
+        elements: durableState.elements,
+        files: durableState.files,
+        snapshots: durableState.snapshots,
+      })
+    } else if (durableState.enabled) {
+      logger.info('Durable canvas state enabled; starting without an existing checkpoint')
+    }
   }
 
   if (LOOPBACK_GUARD_HOSTS.has(HOST)) {
@@ -300,7 +303,10 @@ async function startServer(): Promise<void> {
   }
 
   if (PROJECTS_DIR) {
-    finishBegun() // before the first request, and only once no other server runs
+    // before the first request, and only once no other server runs: that one holds its pages' locks
+    finishBegun()
+    const store = firstStore()
+    if (store) setDefaultStore(store)
     void saveMissed()
   }
 

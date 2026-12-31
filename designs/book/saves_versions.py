@@ -21,7 +21,7 @@ gate('lk', 1230, A + 60, 'whose page?', 'at the first use:\n1. the lock is free:
 t1 = table(1480, A - 20, [330, 380], [
  ('while it writes .tmp', 'the old page. The iPad\nsends the edit again'),
  ('after the rename', 'the new page. The iPad\nsends it again: no change'),
- ('the file is broken', 'this page says 500,\nthe others work')], ('the Mac stops', 'then'))
+ ('the file is broken', 'this page says 500, the\nothers work. Also after\na restart')], ('the Mac stops', 'then'))
 ya = choice('A', 2260, A - 20, 'Write the whole page for each dot?', 'yes, one file, each time', 'one rename is the whole trick. The file is always complete', 'the largest page takes 84 ms, and every other request waits', ['a row for each shape in SQLite: fast, but git and agents see one closed file', 'add each change to a log: it needs a reader, and a job that cuts it'], 'the log often says "Slow save", which it does above $slow=250 ms. So far: never')
 
 # 2. versions
@@ -33,7 +33,7 @@ shape('ti', 'clock', 330, B - 5, 'wait', width=90, height=110); arrow('sa', 'ti'
 shape('gi', 'database', 640, B - 10, 'git commit'); arrow('ti', 'gi'); text(590, B + 160, 'Page: its id. A new name\ndoes not break the trail.\nBy: tab, agent, or both.', 18); mark('B', 780, B - 34); dot(2, 600, B - 34)
 shape('gu', 'cloud', 1020, B - 10, 'GitHub'); arrow('gi', 'gu', 'each hour'); text(1010, B + 160, 'If the Mac dies: 80 min\nof work are gone at most.\nThe iPad still has them.', 18)
 r2, b2 = box('re', 1400, B - 20, 'restore(page, version)', 'make a version of today. No? Then stop\nfor each shape of the old version:\n    its version = the higher of both, + 1\nfor each shape that is new since then:\n    deleted, its version + 1\none save, tell each open page', width=500); arrow('gi', 're', via=(1000, B - 50)); dot(3, r2 - 30, B - 44)
-text(1400, b2 + 22, 'A restore is a set of new edits. So it wins the\nmerge on each device, also on one that is away.', 18)
+text(1400, b2 + 22, 'A restore is a set of new edits. It wins the merge,\nbut not over a drag made on a device that is away.', 18)
 text(0, B + 260, 'A hole that this page found. Until Dec 31 the timer was only in memory. A restart in those 3 minutes, and\nthat page got no version until its next edit, or the night. Now each start makes the ones that are missing.', 18)
 yb = choice('B', 2260, B - 20, 'Where are the old versions?', 'in git: a commit for each page', 'no second store, and the backup has the history too', 'each version holds the whole page. The list of a page takes 0.2 s, and more with each commit', ['a table of copies: one more thing to back up', 'a log of all edits: it needs another way to merge'], 'the list takes 1 s, or the repo has 1 GB. Today 30 MB')
 
@@ -60,8 +60,8 @@ shape('sv', 'service', 960, D - 10, 'the server', width=260, height=110); arrow(
 gate('g2', 1450, D + 50, 'port 3100', 'only from this Mac,\nand not from a web\npage of somebody else.\nNo sign-in', 18); shape('dr', 'terminal', 1680, D - 10, 'draw, agents'); arrow('dr', 'g2'); arrow('g2', 'sv')
 t4 = table(0, D + 250, [430, 1300], [
  ('A new device', '"draw invite" on the Mac gives a code: one use, $valid=10 min. The device makes a passkey with it'),
- ('Later', 'Face ID, then a session of 365 days. The Mac keeps only a hash of it'),
- ('The iPad is lost', '"draw devices rm" ends its session and closes its sockets. The pages on it stay on it'),
+ ('Later', 'Face ID, then a session. It ends after 365 days with no use. The Mac keeps only a hash of it'),
+ ('The iPad is lost', '"draw devices rm --all" ends each session and each passkey. The pages on it stay on it'),
  ('Somebody guesses codes', '20 tries a minute from one address, then 429. A code has 11 letters')], ('when', 'then'))
 yd = choice('D', 2260, D - 20, 'Who may come in from outside?', 'who has a passkey, checked by our own server', 'no page of somebody else to sign in on. An ended session does not stop the pen', 'our own code to keep right. A stolen, open iPad is in until I remove it', ['Tailscale: a VPN that must stay on', 'the sign-in of Cloudflare: it was so until Dec 22. A month at most, and the app came up blank'], 'a second person needs in')
 

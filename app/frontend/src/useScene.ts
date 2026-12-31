@@ -5,9 +5,11 @@ import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import type { AppState, BinaryFileData, ExcalidrawImperativeAPI, SceneData } from '@excalidraw/excalidraw/types'
 import type { MermaidConfig } from '@excalidraw/mermaid-to-excalidraw'
 import { useEffect, useRef, useState } from 'react'
-import { onGate, probeGate, setShownPage } from './api'
+import { isGone, onGate, probeGate, setShownPage } from './api'
 import {
+  answered,
   calm,
+  isWaiting,
   loadDevice,
   markTouched,
   markWaiting,
@@ -38,7 +40,7 @@ import {
 import { thumbFromCanvas } from './thumbs'
 import { canvasFontsLoaded, fontsFor, haveFonts, preloadCanvasFonts } from './utils/fonts'
 import type { ServerElement } from './utils/scene'
-import { assertScenePreserved, cleanElementForExcalidraw, LAST_NONCE, prepareServerScene } from './utils/scene'
+import { assertScenePreserved, cleanElementForExcalidraw, isWork, prepareServerScene, unframed } from './utils/scene'
 import { rememberView, viewFor } from './view'
 import { applyViewport } from './viewport'
 
@@ -85,6 +87,7 @@ const SCENE_MUTATIONS = new Set([
   'element_deleted',
   'elements_batch_created',
   'elements_merged',
+  'canvas_cleared',
 ])
 const LAST_PAGE = 'devboard-page'
 const lastPage = (): string | null => {
@@ -115,7 +118,8 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
   const shownRef = useRef<string | null>(null) // the page whose shapes are on the canvas
   const revRef = useRef(0) // the Mac's number for what is on screen
   const lateFontsRef = useRef(false)
-  const ackedRef = useRef<Map<string, string>>(new Map()) // per element: the version the Mac confirmed
+  // per element: the Mac's version it is, or for an unsent edit, was made from
+  const ackedRef = useRef<Map<string, string>>(new Map())
   const measuredRef = useRef<Set<string>>(new Set()) // pages sized with this device's fonts
   const statusRef = useRef<SceneStatus>('loading')
   const generationRef = useRef(0)
@@ -136,6 +140,7 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
   const thumbTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const isPending = (el: ExcalidrawElement): boolean => ackedRef.current.get(el.id) !== stamp(el)
+  const isUnsentWork = (el: ExcalidrawElement): boolean => isPending(el) && isWork(el)
   const canSync = (): boolean => statusRef.current === 'ready' && socketRef.current?.readyState === WebSocket.OPEN
 
   const pause = (status: SceneStatus = 'loading'): number => {
@@ -235,13 +240,29 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
     if (list.length) a.addFiles(list)
   }
 
+  /** The stroke or shape he draws at this moment. */
+  const underPen = (): ExcalidrawElement | undefined => {
+    const id = apiRef.current?.getAppState().newElement?.id
+    return id ? apiRef.current?.getSceneElements().find(el => el.id === id) : undefined
+  }
+
   // Replace the visible scene with a prepared one. restoreElements() can silently filter elements,
   // so the API readback is checked. Deletes this device has not pushed yet stay in the scene.
-  const show = (id: string, prepared: readonly ExcalidrawElement[], generation: number, files?: ServerFiles): void => {
+  const show = (id: string, made: readonly ExcalidrawElement[], generation: number, files?: ServerFiles): void => {
     const a = apiRef.current
     if (!a || generation !== generationRef.current) return
     const previous = a.getSceneElementsIncludingDeleted()
     const turned = shownRef.current !== id
+    if (turned) saveCopy() // the pen was live on the page before until now
+    let prepared = made
+    const live = turned ? undefined : underPen()
+    if (live) {
+      // Excalidraw goes on drawing on this very object: a copy in its place would end the stroke here
+      if (live.frameId && !made.some(el => el.id === live.frameId)) Object.assign(live, { frameId: null })
+      const others = made.filter(el => el.id !== live.id)
+      const above = others.findIndex(el => (el.index ?? '') > (live.index ?? ''))
+      prepared = others.toSpliced(above < 0 ? others.length : above, 0, live)
+    }
     const ids = new Set(prepared.map(el => el.id))
     const unsentDeletes = turned ? [] : previous.filter(el => el.isDeleted && !ids.has(el.id) && isPending(el))
     try {
@@ -263,7 +284,9 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
       refusalsRef.current = 0
       setRefused(false)
       a.history.clear() // its undo steps would replay the old page's shapes here
+      const left = shownRef.current
       shownRef.current = id
+      if (left && isWaiting(left)) syncSoon()
       setShownPage(id)
       setShown(id)
       // a reload opens this page again; an invite link keeps its code until it is used
@@ -286,7 +309,8 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
       id = shownRef.current
     lateFontsRef.current = statusRef.current !== 'ready' // not now: when the page is level with the Mac
     if (!a || !id || lateFontsRef.current) return
-    const current = a.getSceneElements()
+    const live = underPen()
+    const current = a.getSceneElements().filter(el => el !== live)
     if (!current.some(el => el.type === 'text')) return
     try {
       show(id, prepareServerScene(current, { refreshDimensions: true }), generationRef.current)
@@ -297,12 +321,12 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
 
   // The Mac's whole scene of the page. Merge per element with what this device has not sent yet: the newer
   // version wins (Excalidraw's reconcileElements). A confirmed element the Mac no longer has was deleted
-  // there, so it goes.
+  // there, so it goes, and so does what this tab made of it; his own unsent work stays.
   const landScene = async (
     id: string,
     incoming: readonly Partial<ExcalidrawElement>[],
     generation: number,
-    files?: ServerFiles,
+    { files, rev }: { files?: ServerFiles; rev?: number } = {},
   ): Promise<void> => {
     const a = apiRef.current
     const same = shownRef.current === id
@@ -312,16 +336,19 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
     await loadFiles([...(incoming as readonly ExcalidrawElement[]), ...(copy ? pendingIn(copy) : [])], id)
     if (generation !== generationRef.current) return
     const base = same ? a.getSceneElementsIncludingDeleted() : (copy?.elements ?? [])
-    const local = same ? base.filter(isPending) : copy ? pendingIn(copy) : []
+    const acked = same ? ackedRef.current : new Map(Object.entries(copy?.acked ?? {}))
+    const local = base.filter(el => acked.get(el.id) !== stamp(el) && isWork(el))
     const measured = canvasFontsLoaded()
     // stored sizes come from other font metrics (server, another browser): re-measure with this tab's fonts
     const prepared = prepareServerScene(incoming, { refreshDimensions: measured })
     // reconcileElements wants fractional indexes and a brand on the remote side; both sides are full elements here.
     const merged: readonly ExcalidrawElement[] = local.length
-      ? reconcileElements(
-          local as Parameters<typeof reconcileElements>[0],
-          prepared as unknown as Parameters<typeof reconcileElements>[1],
-          a.getAppState(),
+      ? unframed(
+          reconcileElements(
+            local as Parameters<typeof reconcileElements>[0],
+            prepared as unknown as Parameters<typeof reconcileElements>[1],
+            a.getAppState(),
+          ),
         )
       : prepared
     const won = new Map(merged.map(el => [el.id, stamp(el)]))
@@ -330,9 +357,18 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
       local.filter(el => won.has(el.id) && won.get(el.id) !== stamp(el)),
     )
     show(id, merged, generation, files)
-    // Acked: what the Mac holds. Labels made here from an agent's shape are not on the Mac yet: they go up.
+    // Acked: what the Mac holds, but for an edit that stays the version it was made from: what the Mac has since is
+    // an edit he never saw. Labels made here from an agent's shape are not on the Mac yet: they go up.
     const fromMac = new Map(incoming.map(el => [el.id, stamp(el)]))
-    ackedRef.current = new Map(merged.flatMap(el => (fromMac.get(el.id) === stamp(el) ? [[el.id, stamp(el)]] : [])))
+    const mine = new Map(local.map(el => [el.id, stamp(el)]))
+    ackedRef.current = new Map(
+      merged.flatMap(el => {
+        const theirs = fromMac.get(el.id)
+        const at = mine.get(el.id) === stamp(el) && theirs !== stamp(el) ? acked.get(el.id) : theirs
+        return at ? [[el.id, at]] : []
+      }),
+    )
+    if (rev !== undefined) revRef.current = rev
     if (measured) measuredRef.current.add(id)
     ready()
     saveCopy(true)
@@ -351,7 +387,6 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
     const r = await pullDelta(id, Object.fromEntries([...held.values()].map(el => [el.id, stamp(el)])))
     if (generation !== generationRef.current) return
     macFilesRef.current = new Set(r.fileIds)
-    revRef.current = r.rev
     // Nothing changed on the Mac and the text is already sized here: the scene on screen stays as it is.
     const live = new Set(a.getSceneElements().map(el => el.id))
     if (
@@ -361,6 +396,7 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
       held.size === r.ids.length &&
       r.ids.every(x => live.has(x))
     ) {
+      revRef.current = r.rev
       ready()
       saveCopy(true)
       if (a.getSceneElementsIncludingDeleted().some(isPending)) void push()
@@ -371,7 +407,20 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
     if (scene.some(el => !el)) throw new Error('Scene delta missed an element')
     await preloadCanvasFonts()
     if (generation !== generationRef.current) return
-    await landScene(id, scene.map(cleanElementForExcalidraw), generation)
+    await landScene(id, scene.map(cleanElementForExcalidraw), generation, { rev: r.rev })
+  }
+
+  // Deleted elsewhere, by itself or with its notebook, while he had unsent work on it: a push takes it out of the
+  // trash. A read does not, so without this the page would never be level again and nothing would go up.
+  const bringBack = async (id: string): Promise<boolean> => {
+    const a = apiRef.current
+    if (!a || shownRef.current !== id) return false
+    const sent = a.getSceneElementsIncludingDeleted().filter(isPending)
+    if (!sent.some(isWork)) return false
+    saveCopy() // its images go up from the copy
+    const r = await pushElements(id, sent, Object.fromEntries(ackedRef.current))
+    if (r.ok && wantRef.current === id) tell({ type: 'show', page: id }) // the Mac could not put this tab on it before
+    return r.ok
   }
 
   const load = async (): Promise<void> => {
@@ -383,12 +432,19 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
     } catch (error) {
       // with the page on screen the pen stays live; the next connect tries again
       if (shownRef.current === id && socketRef.current?.readyState !== WebSocket.OPEN) return
+      const gone = isGone(error)
+      if (gone && (await bringBack(id).catch(() => false))) {
+        if (generation === generationRef.current) void load()
+        return
+      }
       failLoad(error, generation)
       // connected, but the Mac refused or was too slow: edits wait, so ask again
       if (generation + 1 !== generationRef.current) return
       const failed = generationRef.current
       setTimeout(() => {
-        if (generationRef.current === failed && socketRef.current?.readyState === WebSocket.OPEN) void load()
+        if (generationRef.current !== failed || socketRef.current?.readyState !== WebSocket.OPEN) return
+        if (gone) tell({ type: 'show', page: id }) // back since: its edits must reach this tab
+        void load()
       }, LOAD_AGAIN_MS)
     }
   }
@@ -402,9 +458,9 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
     if (id === wantRef.current && shownRef.current === id) return
     performance.mark('devboard:switch', { detail: { board: id } })
     const a = apiRef.current
-    if (a && shownRef.current) {
-      rememberView(shownRef.current, a)
-      const old = shownRef.current
+    const old = shownRef.current
+    if (a && old) {
+      rememberView(old, a)
       const edited = copyVersionRef.current !== sceneVersion(a.getSceneElementsIncludingDeleted())
       saveCopy()
       void push()
@@ -415,6 +471,8 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
       }
     }
     wantRef.current = id
+    // not level with the Mac, so the push above did not go: the copy syncs on its own
+    if (old && isWaiting(old)) syncSoon()
     setPage(id)
     markTouched(id, false)
     try {
@@ -428,10 +486,10 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
     if (copy) {
       await Promise.all([loadFiles(copy.elements, id), fontsFor(copy.elements)])
       if (generation !== generationRef.current) return
+      if (copy.measured) measuredRef.current.add(id)
+      show(id, copy.elements, generation) // first: it saves the page before, with that page's acks
       ackedRef.current = new Map(Object.entries(copy.acked))
       revRef.current = copy.rev
-      if (copy.measured) measuredRef.current.add(id)
-      show(id, copy.elements, generation)
       setUnsent(pendingIn(copy).length)
     } else setShowing(socketRef.current?.readyState === WebSocket.OPEN ? 'opening' : 'absent')
     tell({ type: 'show', page: id })
@@ -476,8 +534,9 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
   // Edits made here that a newer one from the Mac replaces. The Mac refuses them too, and keeps both in
   // conflicts.jsonl, as it does for a push that loses.
   const keepBeaten = (id: string, beaten: ExcalidrawElement[]): void => {
-    const his = beaten.filter(el => el.versionNonce !== LAST_NONCE) // not a label this tab made
-    if (his.length) void pushElements(id, his, macFilesRef.current).catch(() => {})
+    const his = beaten.filter(isWork)
+    if (his.length)
+      void pushElements(id, his, Object.fromEntries(ackedRef.current), macFilesRef.current).catch(() => {})
   }
 
   // An element this device changed and not sent yet stays when it is the newer one; the echo of our own
@@ -499,7 +558,7 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
         continue
       }
       if (cur && isPending(cur)) {
-        if (!newer(el, cur)) continue
+        if (!newer(el, cur) || (el.isDeleted && !cur.isDeleted && isWork(cur))) continue // work beats a delete
         beaten.push(cur)
       }
       if (!cur && el.isDeleted) continue
@@ -509,10 +568,13 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
     if (!known) keepBeaten(id, beaten)
     if (!take.size) return
     const next: Partial<ExcalidrawElement>[] = []
+    const gone = new Set([...take.values()].flatMap(el => (el.isDeleted ? [el.id] : [])))
+    const live = underPen()
     for (const el of a.getSceneElements()) {
+      if (el === live) continue
       const inc = take.get(el.id)
       if (!inc) {
-        next.push(el)
+        next.push(el.frameId && gone.has(el.frameId) ? { ...el, frameId: null } : el)
         continue
       }
       take.delete(el.id)
@@ -521,6 +583,21 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
     next.push(...[...take.values()].filter(el => !el.isDeleted))
     // `refreshDimensions` re-wraps bound text from its `originalText`: an agent may have resized its container.
     show(id, prepareServerScene(next, { refreshDimensions: true }), pause())
+    ready()
+    saveCopy(true)
+    thumbSoon()
+    if (a.getSceneElementsIncludingDeleted().some(isPending)) pushSoon()
+  }
+
+  /** An agent took these away. Work is worth more than a delete: what he has not sent yet stays, and goes up. */
+  const takeAway = (goes: (id: string) => boolean): void => {
+    const a = apiRef.current,
+      id = shownRef.current
+    if (!a || !id) return
+    const live = underPen()
+    const rest = a.getSceneElements().filter(el => el !== live && (!goes(el.id) || isUnsentWork(el)))
+    show(id, prepareServerScene(unframed(rest)), pause())
+    for (const x of [...ackedRef.current.keys()]) if (goes(x)) ackedRef.current.delete(x)
     ready()
     saveCopy(true)
     thumbSoon()
@@ -544,7 +621,7 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
     pushingRef.current = true
     try {
       saveCopy() // its images go up from the copy
-      const r = await pushElements(id, sent, macFilesRef.current)
+      const r = await pushElements(id, sent, Object.fromEntries(ackedRef.current), macFilesRef.current)
       if (!r.ok) throw new Error(r.data.error ?? `HTTP ${r.status}`)
       if (shownRef.current !== id) return syncSoon(0) // turned meanwhile: the copy syncs on its own
       for (const x of r.data.applied) ackedRef.current.set(x.id, stamp(x))
@@ -552,6 +629,7 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
       refusalsRef.current = 0
       setRefused(false)
       saveCopy(true)
+      answered(id)
       thumbSoon()
     } catch (error) {
       console.warn('Push failed; the edits wait on this device:', error)
@@ -662,7 +740,9 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
           await preloadCanvasFonts()
           if (!id || generation !== generationRef.current) return
           for (const f of data.fileIds ?? []) macFilesRef.current.add(f)
-          await landScene(id, data.elements.map(cleanElementForExcalidraw), generation, asFileMap(data.files))
+          await landScene(id, data.elements.map(cleanElementForExcalidraw), generation, {
+            files: asFileMap(data.files),
+          })
           break
         }
         case 'files_added':
@@ -679,16 +759,10 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
           if (!data.element) throw new Error('Missing element')
           mergeRemote([cleanElementForExcalidraw(data.element)])
           break
-        case 'element_deleted': {
-          if (!data.elementId || !shownRef.current) throw new Error('Missing deleted element ID')
-          const rest = a.getSceneElements().filter(el => el.id !== data.elementId)
-          show(shownRef.current, prepareServerScene(rest), pause())
-          ackedRef.current.delete(data.elementId)
-          ready()
-          saveCopy(true)
-          thumbSoon()
+        case 'element_deleted':
+          if (!data.elementId) throw new Error('Missing deleted element ID')
+          takeAway(x => x === data.elementId)
           break
-        }
         case 'elements_batch_created':
         case 'elements_merged':
           if (!Array.isArray(data.elements)) throw new Error('Invalid elements')
@@ -698,11 +772,7 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
           void load() // a full overwrite by an agent
           break
         case 'canvas_cleared':
-          if (!shownRef.current) break
-          show(shownRef.current, [], pause())
-          ackedRef.current.clear()
-          ready()
-          saveCopy(true)
+          takeAway(() => true)
           break
         case 'export_image_request':
           if (data.requestId) await exportForServer(a, { ...data, requestId: data.requestId }, canSync())
@@ -729,8 +799,7 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
       }
     } catch (error) {
       console.error('Error processing WebSocket message:', error, data.type)
-      if (data.type === 'initial_elements' || data.type === 'canvas_cleared' || SCENE_MUTATIONS.has(data.type))
-        failLoad(error)
+      if (data.type === 'initial_elements' || SCENE_MUTATIONS.has(data.type)) failLoad(error)
     }
   }
 
@@ -759,7 +828,8 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
   }
   // runs once at mount; the handlers read the latest state through refs
   useEffect(() => {
-    setOnScreen(() => shownRef.current)
+    // while he turns to a page that is not here yet, the one before syncs from its copy
+    setOnScreen(() => (shownRef.current === wantRef.current ? shownRef.current : null))
     setPen(() => penRef.current || hand.pinching())
     onGate(setSignedIn)
     const onVisibility = () => (document.visibilityState === 'hidden' ? leaveRef.current() : resumeRef.current())

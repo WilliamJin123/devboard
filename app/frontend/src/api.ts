@@ -41,8 +41,18 @@ const parse = async <T>(r: Response): Promise<Reply<T>> => ({
   data: (await r.json().catch(() => ({}))) as T,
 })
 /** The Mac answered, and said no: this request fails again, others may not. */
-export class Refused extends Error {}
-export const failure = (reply: Reply<{ error?: string }>) => new Refused(reply.data.error || `HTTP ${reply.status}`)
+export class Refused extends Error {
+  constructor(
+    why: string,
+    readonly status: number,
+  ) {
+    super(why)
+  }
+}
+export const failure = (reply: Reply<{ error?: string }>) =>
+  new Refused(reply.data.error || `HTTP ${reply.status}`, reply.status)
+/** The Mac has no such page: deleted, or not made yet. */
+export const isGone = (error: unknown): boolean => error instanceof Refused && error.status === 404
 
 // GET and parse; throws on a refused answer (the body's error, else the status).
 export async function fetchJson<T>(url: string, init: { headers?: Headers; timeoutMs?: number } = {}): Promise<T> {

@@ -317,13 +317,11 @@ const isPushedElement = (e: unknown): e is PushedElement =>
   Number.isFinite((e as PushedElement).version)
 
 // Two edits of one element met and one lost: both go to conflicts.jsonl, so nothing drawn is ever gone.
-function keepLost(lost: ServerElement[], won: ServerElement[]): void {
-  if (!lost.length || !PROJECTS_DIR) return
+function keepLost(clashes: { lost: ServerElement; won: ServerElement }[]): void {
+  if (!clashes.length || !PROJECTS_DIR) return
   const at = new Date().toISOString()
   try {
-    const lines = lost.map((mine, i) =>
-      JSON.stringify({ at, page: board().id, path: boardName(), lost: mine, won: won[i] }),
-    )
+    const lines = clashes.map(clash => JSON.stringify({ at, page: board().id, path: boardName(), ...clash }))
     appendFileSync(treeFile('conflicts.jsonl'), `${lines.join('\n')}\n`)
   } catch (error) {
     logger.warn('Could not keep a lost edit:', error)
@@ -793,9 +791,17 @@ export function mountElements(app: Express): void {
       if (!Array.isArray(incoming) || !incoming.every(isPushedElement)) {
         return fail(res, 400, 'Expected elements with id and version')
       }
+      // Per element, the `version:nonce` stamps this device knows: the Mac's last one it had, and its own pushes
+      // with no answer yet. An app from before 12-31 sends none.
+      const seen = (req.body.seen ?? {}) as Record<string, unknown>
+      const unseen = (cur: ServerElement): boolean => {
+        const known = Object.hasOwn(seen, cur.id) ? seen[cur.id] : undefined
+        return Array.isArray(known) && !known.includes(`${cur.version ?? 0}:${cur.versionNonce ?? 0}`)
+      }
       const applied: { id: string; version: number; versionNonce: number }[] = []
       const rejected: ServerElement[] = []
       const lost: ServerElement[] = [] // the tab's edits a newer one beat
+      const clashes: { lost: ServerElement; won: ServerElement }[] = []
       const changed: ServerElement[] = []
       commitCanvasMutation(
         () => {
@@ -808,6 +814,7 @@ export function mountElements(app: Express): void {
             if (!same && !wins) {
               rejected.push(cur)
               lost.push(el)
+              clashes.push({ lost: el, won: cur })
               continue
             }
             const box = el.type === 'text' && el.containerId ? board().elements.get(el.containerId) : undefined
@@ -815,6 +822,7 @@ export function mountElements(app: Express): void {
             if (box?.label && !el.isDeleted && lost.some(l => l.id === box.id)) continue
             applied.push({ id: el.id, version: el.version, versionNonce: nonce(el) })
             if (same) continue
+            if (cur && unseen(cur)) clashes.push({ lost: cur, won: el })
             if (el.isDeleted) {
               if (cur) {
                 board().elements.delete(el.id)
@@ -837,7 +845,7 @@ export function mountElements(app: Express): void {
       ) // the same push again, or only losers: the file stays as it is
       // Deletes go out as the deleted element, so each tab can weigh its version like any edit.
       if (changed.length) broadcast({ type: 'elements_merged', elements: changed })
-      keepLost(lost, rejected)
+      keepLost(clashes)
       res.json({ success: true, applied, rejected, rev: board().rev })
     } catch (error) {
       logger.error('Push error:', error)

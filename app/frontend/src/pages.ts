@@ -282,6 +282,7 @@ export async function flush(): Promise<boolean> {
     let done = false
     flushing = (async () => {
       try {
+        await saving // on this device first: an app killed now sends them again
         const r = await post<{ results: { op: string; ok: boolean; error?: string }[]; nodes: PageNode[] }>(
           '/api/tree/ops',
           { ops: batch },

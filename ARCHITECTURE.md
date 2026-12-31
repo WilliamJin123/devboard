@@ -20,7 +20,7 @@ Each card in `decisions/` is one hard-to-change choice (an ADR). This page is th
 - **AQ-5 Queues and claims** N/A. Two lines in memory: one transcode at a time [media](decisions/2026-11-02-content-addressed-media.md), and one git at a time [history](decisions/2026-12-22-page-history-in-git.md).
 - **AQ-6 Ordering and mutual exclusion** Single writer: Node runs one request at a time, on the store of the page it names [stores](decisions/2026-12-22-store-per-board.md). Concurrent edits [merge per element](how-it-works/per-element-merge.md) by `version`, then `versionNonce` [merge](decisions/2026-10-23-offline-first-element-merge.md).
 - **AQ-7 Leases and dead-worker recovery** launchd restarts the canvas on exit [launchd](decisions/2026-10-22-launchd-node-agents.md). One `draw watch` per session name, held by a pid file [notes](decisions/2026-10-22-notes-to-sessions-sse.md).
-- **AQ-8 Dead letters** N/A. Unsent edits and page actions wait in IndexedDB until they go up [library](decisions/2026-12-22-library-on-the-device.md). An edit that lost a merge is kept in `conflicts.jsonl`.
+- **AQ-8 Dead letters** N/A. Unsent edits and page actions are in IndexedDB until they go up; an action is there before it is sent [library](decisions/2026-12-22-library-on-the-device.md). An edit that lost a merge is kept in `conflicts.jsonl`, the tab's or the Mac's, unless the winning device had seen it.
 - **AQ-9 Idempotent retries** Per-element merge: a re-sent element with the same version and nonce is a no-op [merge](decisions/2026-10-23-offline-first-element-merge.md). A page action has an op id; the server skips one it has [library](decisions/2026-12-22-library-on-the-device.md). A list of them is on disk (`.tree/begun.json`) before it runs, and the next start finishes one a crash cut short. Media are [named by content hash](how-it-works/content-addressed-media.md) [media](decisions/2026-11-02-content-addressed-media.md).
 
 ## Data
@@ -40,7 +40,7 @@ Each card in `decisions/` is one hard-to-change choice (an ADR). This page is th
 ## Run and change
 
 - **AQ-17 Release** By hand: `npm run build` in `app/`, then `./install.sh` restarts the agents. The checks are `npm run gates`, `npm test`, `npm run test:door` and `npm run test:offline` in `app/`; CI runs them on each push, without WebKit and the handwriting reader [launchd](decisions/2026-10-22-launchd-node-agents.md).
-- **AQ-18 Settings** `./current` names the page a tab showed last; `pins/` holds each session's board [stores](decisions/2026-12-22-store-per-board.md). Agent env in the plists [launchd](decisions/2026-10-22-launchd-node-agents.md).
+- **AQ-18 Settings** `./current` names the page a tab showed last; when that one does not load, the start writes the newest that does; `pins/` holds each session's board [stores](decisions/2026-12-22-store-per-board.md). Agent env in the plists [launchd](decisions/2026-10-22-launchd-node-agents.md).
 - **AQ-19 Observability** Logs in `~/Library/Logs/excalidraw-canvas*.log` and `devboard-backup.log`; `/health` and `/api/sync/status` [launchd](decisions/2026-10-22-launchd-node-agents.md).
 
 ## Realtime

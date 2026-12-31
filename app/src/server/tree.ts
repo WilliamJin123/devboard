@@ -182,12 +182,32 @@ function undelete(id: string): PageNode {
   savePaths([to], `restore ${to}`)
   return findNode(id) ?? refuse('could not restore')
 }
-/** A page someone deleted while another device still drew on it comes back. */
+// Is the page in this folder, at any depth?
+const holdsPage = (dir: string, id: string): boolean =>
+  fs
+    .readdirSync(dir, { withFileTypes: true })
+    .some(
+      d =>
+        d.isDirectory() &&
+        pageName(d.name) &&
+        (readJson<{ id: string }>(path.join(dir, d.name, META_FILE))?.id === id ||
+          holdsPage(path.join(dir, d.name), id)),
+    )
+/** The entries of the trash, by the id of what was deleted. */
+const trashed = (): string[] => {
+  const dir = path.dirname(trashDir('x'))
+  const ids = fs.existsSync(dir) ? fs.readdirSync(dir).filter(id => PAGE_ID.test(id)) : []
+  return ids.filter(id => fs.existsSync(path.join(trashDir(id), TRASH_NOTE)))
+}
+/** A page someone deleted while another device still drew on it comes back, with the notebook it was deleted in. */
 export const reviveFromTrash = (id: string): PageNode | null => {
-  if (!PAGE_ID.test(id) || !fs.existsSync(path.join(trashDir(id), TRASH_NOTE))) return null
-  const node = undelete(id)
+  if (!PAGE_ID.test(id)) return null
+  const all = trashed()
+  const entry = all.includes(id) ? id : all.find(e => holdsPage(trashDir(e), id))
+  if (!entry) return null
+  undelete(entry)
   broadcastAll({ type: 'tree_changed' })
-  return node
+  return findNode(id)
 }
 
 function run(op: Op): void {
@@ -335,9 +355,7 @@ export function mountTree(app: Express): void {
 
   // Deleted pages and notebooks, newest first. Nothing is ever removed from the trash.
   app.get('/api/tree/trash', (_req: Request, res: Response) => {
-    const dir = path.dirname(trashDir('x'))
-    const names = fs.existsSync(dir) ? fs.readdirSync(dir).filter(id => PAGE_ID.test(id)) : []
-    const items = names.flatMap(id => {
+    const items = trashed().flatMap(id => {
       const note = readJson<TrashNote>(path.join(trashDir(id), TRASH_NOTE))
       const kind = fs.existsSync(path.join(trashDir(id), STATE_FILE)) ? 'page' : 'notebook'
       return note ? [{ id, kind, name: note.name, path: note.path, at: note.at }] : []

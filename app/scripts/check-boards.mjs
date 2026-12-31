@@ -20,15 +20,15 @@ fs.writeFileSync(path.join(root, 'current'), 'main')
 execFileSync('git', ['init', '-q'], { cwd: projects })
 
 let child
-const start = async () => {
+const start = async (folder = root) => {
   child = spawn(process.execPath, [path.join(app, 'dist/server.js')], {
     env: {
       ...process.env,
       HOST: '127.0.0.1',
       PORT: String(port),
       LOG_LEVEL: 'error',
-      EXCALIDRAW_PROJECTS_DIR: projects,
-      EXCALIDRAW_CURRENT_FILE: path.join(root, 'current'),
+      EXCALIDRAW_PROJECTS_DIR: path.join(folder, 'projects'),
+      EXCALIDRAW_CURRENT_FILE: path.join(folder, 'current'),
       DEVBOARD_HISTORY_QUIET_MS: '150',
     },
     stdio: 'inherit',
@@ -40,12 +40,14 @@ const start = async () => {
         .catch(() => false)
     )
       return
+    if (child.exitCode !== null) break
     await new Promise(r => setTimeout(r, 100))
   }
   throw new Error('no server')
 }
 const stop = () =>
   new Promise(done => {
+    if (child.exitCode !== null) return done()
     child.once('exit', done)
     child.kill('SIGTERM')
   })
@@ -298,6 +300,64 @@ const tests = {
     assert.equal(find(back, id).name, 'Gone')
     assert.equal((await call('/api/elements', { board: id })).count, 1)
   },
+  'an edit to a page of a deleted notebook brings the notebook back, wherever the page was in it': async () => {
+    const [book, chapter, deep, side, alone] = Array.from({ length: 5 }, uuid)
+    await ops(
+      { do: 'create', id: book, kind: 'notebook', name: 'Thrown', parent: null },
+      { do: 'create', id: chapter, kind: 'notebook', name: 'Part', parent: book },
+      { do: 'create', id: deep, kind: 'page', name: 'Deep', parent: chapter },
+      { do: 'create', id: side, kind: 'page', name: 'Side', parent: book },
+      { do: 'create', id: alone, kind: 'page', name: 'Alone', parent: book },
+      { do: 'delete', id: alone },
+      { do: 'delete', id: book },
+    )
+    const push = id =>
+      call('/api/elements/push', {
+        method: 'POST',
+        board: id,
+        tab: true,
+        body: { elements: [rect('d1', { version: 2, versionNonce: 5 })] },
+      })
+    assert.equal((await push(uuid())).status, 404)
+    assert.equal((await call('/api/elements', { board: deep, tab: true })).status, 404) // a read brings nothing back
+    assert.equal((await push(deep)).success, true)
+    let t = await call('/api/tree')
+    assert.deepEqual([find(t, deep)?.path, find(t, side)?.path], ['Thrown/Part/Deep', 'Thrown/Side'])
+    assert.equal(find(t, alone), undefined) // it was deleted by itself
+    assert.equal((await call('/api/elements', { board: deep })).count, 1)
+    // a chapter deleted before its notebook: the entry that holds the page comes back, and nothing else
+    await ops({ do: 'delete', id: chapter }, { do: 'delete', id: book })
+    assert.equal((await push(deep)).success, true)
+    t = await call('/api/tree')
+    assert.deepEqual([find(t, deep)?.path, find(t, side)], ['Part/Deep', undefined])
+  },
+  'a push that wins over an edit its device never saw keeps that edit': async () => {
+    const id = uuid()
+    await ops({ do: 'create', id, kind: 'page', name: 'Unseen', parent: null })
+    const push = async (v, x, seen) => {
+      const elements = [rect('u1', { x, version: v, versionNonce: 5 })]
+      const body = { elements, ...(seen && { seen: { u1: seen } }) }
+      const r = await call('/api/elements/push', { method: 'POST', board: id, tab: true, body })
+      assert.equal(r.applied?.length, 1, JSON.stringify(r))
+    }
+    const file = path.join(projects, '.tree/conflicts.jsonl')
+    const kept = () =>
+      (fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim().split('\n') : [])
+        .map(l => JSON.parse(l))
+        .filter(l => l.page === id)
+        .map(l => [l.lost.x, l.won.x])
+    await push(1, 1, [])
+    await push(4, 2, ['1:5'])
+    await push(6, 3, ['1:5', '4:5']) // the answer to the push before was lost
+    assert.deepEqual(kept(), [])
+    await call('/api/elements/u1', { method: 'PUT', board: id, body: { x: 50 } })
+    await push(9, 4, ['6:5'])
+    assert.deepEqual(kept(), [[50, 4]])
+    await push(9, 4, ['6:5']) // sent again: no second line
+    await call('/api/elements/u1', { method: 'PUT', board: id, body: { x: 60 } })
+    await push(12, 5) // an old app says nothing
+    assert.equal(kept().length, 1)
+  },
   'the losing edit is kept': async () => {
     const id = uuid()
     await ops({ do: 'create', id, kind: 'page', name: 'Clash', parent: null })
@@ -440,6 +500,45 @@ const tests = {
     fs.writeFileSync(path.join(projects, 'Broken/canvas-state-v1.json'), '{')
     assert.equal((await call('/api/elements', { board: 'Broken' })).status, 500)
     assert.equal((await call('/api/elements', { board: 'main' })).status, 200)
+  },
+  'a broken or locked page a screen showed last does not stop the start': async () => {
+    const at = path.join(projects, 'Broken')
+    const alone = async why => {
+      const r = await call('/api/elements', { board: 'Broken' })
+      assert.equal(r.status, 500)
+      assert.match(r.error, why)
+      assert.equal((await call('/api/elements', { board: 'main' })).status, 200)
+      assert.notEqual((await call('/api/projects')).current, 'Broken')
+      assert.equal((await call('/api/elements')).status, 200) // no page named: the one it shows
+    }
+    await stop()
+    fs.writeFileSync(path.join(root, 'current'), 'Broken')
+    await start()
+    await alone(/not valid JSON/)
+    await stop()
+    fs.copyFileSync(path.join(projects, 'main/canvas-state-v1.json'), path.join(at, 'canvas-state-v1.json'))
+    const token = uuid()
+    fs.mkdirSync(path.join(at, 'canvas-state.lock'))
+    fs.writeFileSync(
+      path.join(at, `canvas-state.lock/owner-${token}.json`),
+      JSON.stringify({ pid: process.pid, token }),
+    )
+    fs.writeFileSync(path.join(root, 'current'), 'Broken')
+    await start()
+    await alone(/already owned/)
+  },
+  'a start with no page that loads still answers': async () => {
+    await stop()
+    const bare = path.join(root, 'bare')
+    fs.mkdirSync(path.join(bare, 'projects/Only'), { recursive: true })
+    fs.writeFileSync(path.join(bare, 'projects/Only/canvas-state-v1.json'), '{')
+    fs.writeFileSync(path.join(bare, 'current'), 'Only')
+    await start(bare)
+    assert.equal((await call('/health')).status, 'healthy')
+    assert.equal((await call('/api/elements', { board: 'Only' })).status, 500)
+    const id = uuid()
+    await ops({ do: 'create', id, kind: 'page', name: 'New', parent: null })
+    assert.equal((await call('/api/elements', { board: id })).status, 200)
   },
 }
 

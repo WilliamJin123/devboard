@@ -4,6 +4,7 @@ import type { LibraryPersistedData, LibraryPersistenceAdapter } from '@excalidra
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import type { BinaryFileData, LibraryItems } from '@excalidraw/excalidraw/types'
 import { getBlob, loadPack } from './api'
+import { isWork } from './utils/scene'
 
 const LIBRARY_STORAGE_KEY = 'excalidraw-canvas-library'
 
@@ -77,12 +78,17 @@ export type Replica = {
 const replicaKey = (page: string) => `page:${page}`
 export const stamp = (el: { version?: number; versionNonce?: number }) => `${el.version}:${el.versionNonce ?? 0}`
 export const pendingIn = (r: Replica) => r.elements.filter(el => r.acked[el.id] !== stamp(el))
+/** Unsent work of his in it. Pending alone is not that: a tab sizes an agent's shapes and writes their labels. */
+export const workIn = (r: Replica | undefined) => (r ? pendingIn(r).filter(isWork) : [])
 
+// A write is done when its transaction is: only then is it on the disk.
 const idb = async <T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> => {
   const db = await libraryDb()
   return new Promise<T>((resolve, reject) => {
-    const req = run(db.transaction('kv', mode).objectStore('kv'))
-    req.onsuccess = () => resolve(req.result)
+    const tx = db.transaction('kv', mode)
+    const req = run(tx.objectStore('kv'))
+    tx.oncomplete = () => resolve(req.result)
+    tx.onabort = () => reject(tx.error)
     req.onerror = () => reject(req.error)
   })
 }

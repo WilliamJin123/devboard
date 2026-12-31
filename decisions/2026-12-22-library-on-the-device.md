@@ -24,7 +24,7 @@ Priorities: never lose an edit > works with no Mac > agents keep plain files > l
 
 ## Choice
 
-A page has an id made on the device that made it (`page.json`). An action (create, rename, move, order, star, paper, cover, delete) applies on the device at once and goes to `POST /api/tree/ops` with an op id; the server skips one it has. On connect: actions first, then per page the unsent elements up and the changed ones down, the page on screen first. A delete waits for the page's own edits. A page deleted elsewhere and edited here comes back. The app opens from its cache, so no error page of the Mac or the tunnel can show in its place.
+A page has an id made on the device that made it (`page.json`). An action (create, rename, move, order, star, paper, cover, delete) applies on the device at once and goes to `POST /api/tree/ops` with an op id; the server skips one it has. On connect: actions first, then per page the unsent elements up and the changed ones down, the page on screen first. A delete waits for the page's own edits. A page deleted elsewhere and edited here comes back, with its notebook when that was deleted. The app opens from its cache, so no error page of the Mac or the tunnel can show in its place.
 
 ## When to switch
 

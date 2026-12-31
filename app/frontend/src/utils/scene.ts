@@ -379,6 +379,13 @@ const byIndex = <T extends { index?: unknown }>(list: readonly T[]): T[] =>
 
 /** Loses every tie (the lower nonce wins): for what a tab makes by itself. */
 export const LAST_NONCE = 2 ** 31 - 1
+/** He made or changed it, not only this tab. */
+export const isWork = (el: { versionNonce?: number }): boolean => el.versionNonce !== LAST_NONCE
+/** What stays when an agent deletes its frame stands free: a scene with a frame missing does not load. */
+export const unframed = <T extends Partial<ExcalidrawElement>>(elements: readonly T[]): T[] => {
+  const frames = new Set(elements.flatMap(el => (isFrame(el) && !el.isDeleted ? [el.id] : [])))
+  return elements.map(el => (el.frameId && !frames.has(el.frameId) ? { ...el, frameId: null } : el))
+}
 export const prepareServerScene = (
   elements: readonly Partial<ExcalidrawElement>[],
   opts: {
@@ -496,7 +503,7 @@ export const prepareServerScene = (
       const edit = expanded(el.type === 'text' ? el.containerId : el.id)
       el.version = (from.version as number) + (edit ? 1 : 0)
       el.versionNonce = edit ? LAST_NONCE : (from.versionNonce ?? 0)
-    }
+    } else if (!from && el.type === 'text' && expanded(el.containerId)) el.versionNonce = LAST_NONCE
   }
   return restored
 }

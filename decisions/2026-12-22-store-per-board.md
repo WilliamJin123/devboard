@@ -21,7 +21,7 @@ One board was open at a time. A Claude session got 409 whenever the owner looked
 
 ## Choice
 
-`x-canvas-project` names a page by path or id. The server runs the request on that page's store (`AsyncLocalStorage`), loaded on first use. Sockets name the page they show and get only its changes. An unknown name is 404, never a write elsewhere. `current` is only the page a tab showed last: the default for a session's first command. A broken file fails its own page.
+`x-canvas-project` names a page by path or id. The server runs the request on that page's store (`AsyncLocalStorage`), loaded on first use. Sockets name the page they show and get only its changes. An unknown name is 404, never a write elsewhere. `current` is only the page a tab showed last: the default for a session's first command. A broken or locked file fails its own page, also at the start.
 
 ## When to switch
 

@@ -11,3 +11,4 @@ projects/
 pins/
 auth.json
 auth.json.tmp
+__pycache__/

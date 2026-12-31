@@ -13,3 +13,4 @@ if now != last: sys.exit(f'somebody changed this board: {[k for k in now.keys() 
 P
 draw clear --yes >/dev/null; draw add "$T/new.json" >/dev/null
 draw export --out "$base.excalidraw" >/dev/null; draw screenshot --out "$base.png" >/dev/null; draw describe | sed -n '2p;4p'
+python3 "$(dirname "$(realpath "$0")")/check_page.py" "$base.excalidraw" || true

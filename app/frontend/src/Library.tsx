@@ -47,6 +47,7 @@ import {
   depthOf,
   gather,
   isChapter,
+  named,
   type PageNode,
   usePages,
 } from './pages'
@@ -140,7 +141,7 @@ function Inside({ setOpen, history, shortcuts }: Props) {
   const home = inside && !book
   const shown = useMemo(() => {
     const some = words
-      ? t.nodes.filter(n => n.name.toLowerCase().includes(words))
+      ? named(t.nodes, words)
       : view.kind === 'starred'
         ? t.nodes.filter(n => n.star)
         : view.kind === 'in'
@@ -385,6 +386,12 @@ function Inside({ setOpen, history, shortcuts }: Props) {
                 if (e.key === 'Escape' && find) {
                   e.stopPropagation()
                   setFind('')
+                }
+                // the one thing found opens; with more, the keyboard goes and leaves them in view
+                if (e.key === 'Enter' && words) {
+                  const [n, more] = all
+                  if (n && !more) n.kind === 'notebook' ? goIn(n.id) : openPage(n.id)
+                  else e.currentTarget.blur()
                 }
               }}
               placeholder="Find"

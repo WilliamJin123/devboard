@@ -250,12 +250,22 @@ async function pullCopy(n: PageNode): Promise<boolean> {
   )
   return !!copy && changed.size > 0
 }
-const looked = new Set<string>() // an empty page has no picture: once is enough
-/** A new picture for a page that changed, or that an agent made and no device has drawn yet. */
+/**
+ * No picture on the Mac, or one older than the page: an agent drew on it, and no device has drawn it since,
+ * or the app closed before its turn. One drawn here that is still on its way counts as new.
+ */
+export async function pictureOld(id: string): Promise<boolean> {
+  const n = tree().byId.get(id)
+  if (n?.thumb && n.thumb >= n.rev) return false
+  const v = (await thumbOf(id))?.v
+  return v !== 0 && v !== -1
+}
+const looked = new Map<string, number>() // the version looked at: an empty page has no picture, once is enough
+/** A new picture for a page that changed, or whose picture is old. */
 async function drawAgain(n: PageNode, changed: boolean): Promise<boolean> {
   if (n.id === onScreen()) return false
-  if (!changed && (n.thumb || looked.has(n.id) || (await thumbOf(n.id)))) return false
-  looked.add(n.id)
+  if (!changed && (looked.get(n.id) === n.rev || !(await pictureOld(n.id)))) return false
+  looked.set(n.id, n.rev)
   await rest()
   const copy = await peekReplica(n.id)
   if (copy) await thumbFromCopy(n.id, copy.elements).catch(() => {})

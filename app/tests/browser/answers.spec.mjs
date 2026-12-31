@@ -74,6 +74,36 @@ test('the page that is open has its picture on the shelf', async ({ page, reques
   await expect(picture).toBeVisible()
 })
 
+test('a picture older than its page is drawn again, also on a device that never had the page', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  await onShelf(page, request, [box])
+  const nodes = async () => (await (await request.get('/api/tree')).json()).nodes
+  const id = page.url().split('#page=')[1]
+  const node = async () => (await nodes()).find(n => n.id === id)
+  await expect.poll(async () => (await node()).thumb).toBeGreaterThan(0)
+  await page.goto('about:blank') // no device looks
+  const before = (await node()).thumb
+  await request.post('/api/elements/batch', {
+    headers: { 'x-canvas-project': id },
+    data: { elements: [{ ...box, id: 'box2', y: 400 }] },
+  })
+  expect((await node()).rev).toBeGreaterThan(before)
+  const fresh = await page.context().browser().newContext()
+  try {
+    const other = await fresh.newPage()
+    await other.goto(new URL('/', baseURL).href)
+    await expect.poll(async () => (await node()).thumb, { timeout: 20000 }).toBeGreaterThan(before)
+    await other.waitForTimeout(3000) // once is enough
+    const { rev, thumb } = await node()
+    expect(thumb).toBeGreaterThanOrEqual(rev)
+  } finally {
+    await fresh.close()
+  }
+})
+
 /** A way to the server that can be cut. WebKit's setOffline also stops the page from reading its own Blobs. */
 async function line(baseURL) {
   const { hostname, port } = new URL(baseURL)

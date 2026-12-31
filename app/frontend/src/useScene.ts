@@ -13,13 +13,13 @@ import {
   loadDevice,
   markTouched,
   markWaiting,
+  pictureOld,
   pullDelta,
   pushElements,
   setOnScreen,
   setPen,
   syncDevice,
   syncSoon,
-  thumbOf,
 } from './device'
 import { type ExportImageOptions, exportForServer } from './export'
 import { hand } from './hand'
@@ -219,9 +219,9 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
     }, THUMB_AFTER_MS)
   }
 
-  /** A page that came to this device while it was on screen has no picture yet. */
-  const firstThumb = async (id: string): Promise<void> => {
-    if (!tree().byId.get(id)?.thumb && !(await thumbOf(id)) && id === shownRef.current) thumbSoon()
+  /** A page that came to this device while it was on screen has no picture yet, or an old one. */
+  const thumbIfOld = async (id: string): Promise<void> => {
+    if ((await pictureOld(id)) && id === shownRef.current) thumbSoon()
   }
 
   // ---- put a page on the canvas
@@ -301,7 +301,7 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
     statusRef.current = 'ready'
     setSceneStatus('ready')
     if (lateFontsRef.current) repaintText()
-    if (shownRef.current) void firstThumb(shownRef.current)
+    if (shownRef.current) void thumbIfOld(shownRef.current)
   }
   // Text drawn before its font was there stays in the fallback font: size it again and draw it again.
   const repaintText = (): void => {

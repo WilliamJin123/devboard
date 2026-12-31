@@ -284,6 +284,42 @@ test('Undo gives a moved page its name back; an open field keeps a rename from e
   expect(await kids(request, book, 'page')()).toBe('A, B from the Mac, One 1')
 })
 
+test('Find takes the words of the whole path, and Enter opens the one thing found', async ({ page, request }) => {
+  const { book, one, two, lib } = await shelf(page, request)
+  const find = lib.getByLabel('Find a page or notebook')
+  const found = lib.locator('.tile[data-node] .tile-open')
+  await find.fill(`${two} 3`.toLowerCase())
+  await expect(found).toHaveCount(1)
+  await expect(found).toHaveAttribute('aria-label', 'Open Two 3')
+  // a chapter by its name is that chapter, not all it holds
+  await find.fill(one)
+  await expect(found).toHaveCount(1)
+  await expect(found).toHaveAttribute('aria-label', `Open ${one}`)
+  // the same name in two chapters: in the order he reads them. Enter only lets the keyboard go
+  const same = async (chapter, id = uuid()) => {
+    await ops(request, {
+      do: 'create',
+      id,
+      kind: 'page',
+      name: 'Same',
+      parent: await idOf(request, `${book}/${chapter}`),
+    })
+    return id
+  }
+  const last = await same(two)
+  const first = await same(one)
+  await find.fill(`${book} same`)
+  await expect(lib.locator('.tile[data-node]')).toHaveCount(2)
+  expect(await lib.locator('.tile[data-node]').evaluateAll(all => all.map(t => t.dataset.node))).toEqual([first, last])
+  await find.press('Enter')
+  await expect(find).not.toBeFocused()
+  await expect(found).toHaveCount(2)
+  await find.fill(`${two} 4`)
+  await find.press('Enter')
+  await expect(lib).toBeHidden()
+  await expect(page.locator('.place-name')).toContainText('Two 4')
+})
+
 test('a new chapter made from Find shows, and the slider follows a changed notebook', async ({ page, request }) => {
   const { book, one, lib, tile } = await shelf(page, request)
   await lib.getByLabel('Find a page or notebook').fill(one)

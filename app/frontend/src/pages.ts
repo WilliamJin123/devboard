@@ -64,6 +64,20 @@ const branch = (nodes: readonly PageNode[], id: string): PageNode[] => {
   const top = nodes.find(n => n.id === id)
   return top ? [top, ...childrenOf(nodes, id).flatMap(c => branch(nodes, c.id))] : []
 }
+/**
+ * What his words name, in reading order: "careers tables" is the page Tables in Careers. Each word is in the path.
+ * "careers" is the chapter, not each page in it.
+ */
+export function named(nodes: readonly PageNode[], find: string): PageNode[] {
+  const words = find
+    .toLowerCase()
+    .split(/[\s/›]+/)
+    .filter(Boolean)
+  const all = (text: string) => words.every(w => text.toLowerCase().includes(w))
+  return childrenOf(nodes, null)
+    .flatMap(n => branch(nodes, n.id))
+    .filter(n => all(n.name) || (all(n.path) && !all(n.path.slice(0, n.path.lastIndexOf('/') + 1))))
+}
 
 function apply(nodes: PageNode[], op: Op): PageNode[] {
   const at = nodes.find(n => n.id === op.id)

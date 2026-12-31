@@ -4,6 +4,7 @@
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import { useSyncExternalStore } from 'react'
 import { failure, fetchJson, getBlob, isGone, on, post, postBinary, postJson, Refused, type Reply } from './api'
+import { endRound, loadMacStore, marked, meet, onOtherStore, roundNow } from './macStore'
 import { act, flush, orderAfter, type PageNode, pullPages, setUnsentIn, tree, unsentDeleted } from './pages'
 import {
   dropReplica,
@@ -12,6 +13,7 @@ import {
   keep,
   kept,
   keptKeys,
+  lapse,
   peekReplica,
   pendingIn,
   type Replica,
@@ -76,15 +78,30 @@ export async function loadDevice(): Promise<void> {
     kept<string[]>('waiting'),
     kept<string[]>('touched'),
     kept<typeof unanswered>('sent'),
+    loadMacStore(),
   ])
   unanswered = { ...sent, ...unanswered }
   set({ waiting: new Set([...(waiting ?? []), ...state.waiting]), touched: new Set(touched ?? []) })
 }
 
-export type Pulled = { page: string; rev: number; ids: string[]; changed: ServerElement[]; fileIds: string[] }
-/** A page's scene by delta: `have` names what this device holds unchanged. */
-export const pullDelta = (page: string, have: Record<string, string>): Promise<Pulled> =>
-  postJson<Pulled>('/api/projects/scene', { page, have }, on(page))
+export type Pulled = {
+  page: string
+  rev: number
+  ids: string[]
+  changed: ServerElement[]
+  fileIds: string[]
+  store?: string
+}
+/**
+ * A page's scene by delta: `have` names what this device holds unchanged. Null: another store answered, so what this
+ * device took for confirmed is not. Ask again.
+ */
+export async function pullDelta(page: string, have: Record<string, string>): Promise<Pulled | null> {
+  const before = roundNow()
+  const r = await postJson<Pulled>('/api/projects/scene', { page, have }, on(page))
+  await meet(r.store)
+  return roundNow() === before ? r : null
+}
 
 export type Pushed = {
   applied: { id: string; version: number; versionNonce: number }[]
@@ -137,6 +154,15 @@ export async function pushElements(
   known?: Set<string>,
 ): Promise<Reply<Pushed>> {
   const up = { ...unanswered[page] }
+  // Not made from what the Mac had, and never sent: from a file, or a label written again. The Mac must not take it
+  // for a shape it deleted.
+  const fresh = new Set(
+    sent.flatMap(el => {
+      const ack = acked[el.id]
+      const isNew = !ack || Number.parseInt(ack, 10) >= el.version
+      return isNew && !up[el.id]?.includes(stamp(el)) ? [el.id] : []
+    }),
+  )
   for (const el of sent) up[el.id] = [...new Set([...(up[el.id] ?? []), stamp(el)])]
   unanswered = { ...unanswered, [page]: up }
   void keep('sent', unanswered).catch(() => {})
@@ -162,7 +188,8 @@ export async function pushElements(
   let last: Reply<Pushed> = { ok: true, status: 200, data }
   for (const elements of parts(sent)) {
     const seen = Object.fromEntries(elements.map(el => [el.id, seenOf(el)]))
-    last = await post<Pushed>('/api/elements/push', { elements, seen }, on(page))
+    const first = elements.flatMap(el => (fresh.has(el.id) ? [el.id] : []))
+    last = await post<Pushed>('/api/elements/push', { elements, seen, fresh: first }, on(page))
     if (!last.ok) return last // what went up before is there; it goes again and changes nothing
     data.applied.push(...last.data.applied)
     data.rejected.push(...last.data.rejected)
@@ -200,13 +227,14 @@ const drawnState = (r: Replica | undefined) => r && `${sceneVersion(r.elements)}
 
 /** True: the page changed there, so its picture is old. An edit not sent yet stays: only its push may lose. */
 async function pullCopy(n: PageNode): Promise<boolean> {
+  await marked()
   const copy = await readReplica(n.id)
   const acked = copy?.acked ?? {}
   const held = new Map((copy?.elements ?? []).filter(el => acked[el.id] === stamp(el)).map(el => [el.id, el]))
   const r = await pullDelta(n.id, Object.fromEntries([...held.values()].map(el => [el.id, stamp(el)])))
   if (n.id === onScreen()) return false
-  if (drawnState(await readReplica(n.id)) !== drawnState(copy)) {
-    syncSoon() // he drew on it meanwhile
+  if (!r || drawnState(await readReplica(n.id)) !== drawnState(copy)) {
+    syncSoon() // he drew on it meanwhile, or the store is another one
     return false
   }
   const mine = new Map(workIn(copy).map(el => [el.id, el]))
@@ -319,6 +347,10 @@ async function syncThumb(n: PageNode): Promise<void> {
   }
 }
 
+const makeAtTop = (id: string, name: string): void => {
+  const top = tree().nodes.filter(n => !n.parent)
+  act(id, { do: 'create', kind: 'page', name, parent: null, order: orderAfter(top, top.at(-1)) })
+}
 // Before 12-22 a copy was kept by path (`replica:<path>`). Its unsent edits go to the Mac by that name, which
 // the Mac still knows after a move; a page the Mac never had is made here. A copy goes only once its edits are safe.
 async function adoptOldCopies(): Promise<void> {
@@ -332,9 +364,7 @@ async function adoptOldCopies(): Promise<void> {
         const id = crypto.randomUUID()
         await writeReplica(id, { ...old, acked: {}, rev: 0 })
         markWaiting(id, true)
-        const top = tree().nodes.filter(n => !n.parent)
-        const name = path.split('/').pop() ?? 'Recovered'
-        act(id, { do: 'create', kind: 'page', name, parent: null, order: orderAfter(top, top.at(-1)) })
+        makeAtTop(id, path.split('/').pop() ?? 'Recovered')
       } else if (!sent.ok) throw new Error(sent.data.error ?? `HTTP ${sent.status}`)
     }
     await forget(key)
@@ -381,6 +411,20 @@ export const setOnScreen = (f: () => string | null) => {
 }
 
 setUnsentIn(page => state.waiting.has(page))
+
+// Another store on the Mac: every copy here waits to go up, whole. The page on the canvas marks itself (useScene.ts).
+onOtherStore(async () => {
+  const known = new Set(tree().nodes.map(n => n.id))
+  for (const key of await keptKeys('page:')) {
+    const page = key.slice('page:'.length)
+    const copy = await readReplica(page)
+    if (!copy?.elements.length) continue
+    await writeReplica(page, { ...copy, acked: lapse(copy.elements, copy.acked), rev: 0 }, true)
+    markWaiting(page, true)
+    // in no list: deleted just before, and this copy was still to go. The Mac's trash is not in its backup
+    if (!known.has(page) && !unsentDeleted().includes(page)) makeAtTop(page, 'Recovered')
+  }
+})
 
 const SYNC_AGAIN_MS = 10_000 // after a run that did not finish
 let running: Promise<void> | null = null
@@ -450,6 +494,12 @@ export function syncDevice(): Promise<void> {
         })
         for (const n of pages) await syncThumb(n).catch(() => {})
         void drawLater(pages, changed) // all pages are here; their pictures take longer
+        if (roundNow()) {
+          // no copy goes in this run; the next one looks again
+          if (!refused.size && !state.waiting.size && !tree().waiting) await endRound()
+          syncSoon(SYNC_AGAIN_MS)
+          continue
+        }
         // copies of pages that are gone, and have nothing unsent
         const live = new Set(pages.map(n => n.id))
         for (const key of await keptKeys('page:')) {

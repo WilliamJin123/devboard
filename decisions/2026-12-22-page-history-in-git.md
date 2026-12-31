@@ -21,7 +21,7 @@ The owner wants to see and restore earlier versions of a page. The nightly backu
 
 ## Choice
 
-A commit per page 3 minutes after its last edit, and every 20 minutes of steady work. The message carries `Page: <id>`, so a rename keeps the trail, and `By:` tab or agent. A restore writes the old elements as new edits: it syncs like any edit, and the page before it is a version too; when git cannot keep that one, nothing is restored. A stop of the server cuts the 3 minutes off: the next start makes a version of each page that has none. The [hourly push](2026-10-22-boards-in-own-private-repo.md) takes them off the Mac.
+A commit per page 3 minutes after its last edit, and every 20 minutes of steady work. The message carries `Page: <id>`, so a rename keeps the trail, and `By:` tab or agent. A restore writes the old elements as new edits: it syncs like any edit, and the page before it is a version too; when git cannot keep that one, nothing is restored. A stop of the server cuts the 3 minutes off: the next start makes a version of each page that has none, but not of one that does not parse. `.tree/deleted.jsonl` goes with each version. The [hourly push](2026-10-22-boards-in-own-private-repo.md) takes them off the Mac.
 
 ## When to switch
 

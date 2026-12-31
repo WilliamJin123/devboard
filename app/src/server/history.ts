@@ -7,7 +7,8 @@ import { type Actor, actor, type BoardStore, board, onBoard, onSaved } from '../
 import { commitCanvasMutation } from '../core/canvas-persistence.js'
 import logger from '../logger.js'
 import type { ServerElement } from '../types.js'
-import { findNode, type PageNode, PROJECTS_DIR, projectDir, STATE_FILE, storeOf, tree } from './boards.js'
+import { findNode, type PageNode, PROJECTS_DIR, projectDir, readJson, STATE_FILE, storeOf, tree } from './boards.js'
+import { aboveDeleted, DELETED_FILE } from './deleted.js'
 import { fail } from './reply.js'
 import { isTab } from './scratch.js'
 import { broadcast } from './ws.js'
@@ -36,6 +37,7 @@ const serial = <T>(job: () => Promise<T>): Promise<T> => {
   return next
 }
 
+let deletedSize = 0 // of the list of deletes, when git last took it
 /** Commit these paths as they are now. Never throws: false when git could not. */
 export function savePaths(paths: string[], note: string): Promise<boolean> {
   if (!repo()) return Promise.resolve(true)
@@ -46,6 +48,11 @@ export function savePaths(paths: string[], note: string): Promise<boolean> {
       if (live.length) await git('add', '-A', '--', ...live.map(p => `:(literal)${p}`))
       // the videos too: a version pushed without its video could not be restored. Not one still coming in
       if (fs.existsSync(path.join(PROJECTS_DIR as string, '.media'))) await git('add', '-A', '--', '.media', NO_TEMP)
+      // and what was deleted, when there is more of it: a restore must know it. Without it a version is still good
+      const deleted = `.tree/${DELETED_FILE}`
+      const size = fs.statSync(path.join(PROJECTS_DIR as string, deleted), { throwIfNoEntry: false })?.size ?? 0
+      if (size !== deletedSize) await git('add', '--', deleted).catch(() => {})
+      deletedSize = size
       const gone = paths.filter(p => !live.includes(p))
       if (gone.length && known)
         await git('rm', '-r', '-q', '--cached', '--ignore-unmatch', '--', ...gone.map(p => `:(literal)${p}`))
@@ -98,14 +105,20 @@ export async function saveMissed(): Promise<void> {
       (await git('diff', '--cached', '--name-only', '-z')),
   ).catch(() => '')
   const changed = new Set(left.split('\0').map(f => f.normalize('NFC')))
-  for (const n of tree())
-    if (n.kind === 'page' && changed.has(`${n.path}/${STATE_FILE}`)) await savePaths([n.path], `edit ${n.path}`)
+  const pages = tree().filter(n => n.kind === 'page' && changed.has(`${n.path}/${STATE_FILE}`))
+  // a page that does not parse is no version: git keeps the last good one. Not staged either, or the next commit takes it
+  const broken = pages.filter(n => !readJson(path.join(projectDir(n.path), STATE_FILE)))
+  for (const n of broken) {
+    logger.error(`"${n.path}" does not parse; no version of it is made`)
+    await serial(() => git('reset', '-q', '--', `:(literal)${n.path}`)).catch(() => {})
+  }
+  for (const n of pages) if (!broken.includes(n)) await savePaths([n.path], `edit ${n.path}`)
 }
-onSaved((store, hadElements) => {
+onSaved((store, before) => {
   if (!store.id || !repo()) return
   const since = waiting.get(store)?.since ?? Date.now()
   // a page just made is nobody's edit
-  if (store.elements.size || hadElements)
+  if (store.elements.size || before.size)
     editors.set(store.id, (editors.get(store.id) ?? new Set<Actor>()).add(actor()))
   clearTimeout(waiting.get(store)?.quiet)
   const wait = Math.max(0, Math.min(QUIET_MS, since + STEADY_MS - Date.now()))
@@ -216,7 +229,7 @@ export function mountHistory(app: Express): void {
             changed.push({ ...e, isDeleted: true, version: (e.version ?? 0) + 1, versionNonce: nonce() })
           }
           for (const e of old) {
-            const version = Math.max(e.version ?? 0, elements.get(e.id)?.version ?? 0) + 1
+            const version = aboveDeleted(e.id, Math.max(e.version ?? 0, elements.get(e.id)?.version ?? 0) + 1)
             const next = { ...e, version, versionNonce: nonce() }
             elements.set(e.id, next)
             changed.push(next)

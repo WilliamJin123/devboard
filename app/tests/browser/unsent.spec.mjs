@@ -335,7 +335,8 @@ test('his edit wins over one he never saw: that one is kept, and his own steps a
   expect(clashes(id)).toEqual([])
 
   const agent = y => request.put('/api/elements/a1', { data: { y }, ...on(id) })
-  const his = () => clashes(id).filter(l => l.lost.id === 'a1')
+  // the agent's writes over his are kept too: those are not counted here
+  const his = () => clashes(id).filter(l => l.lost.id === 'a1' && l.lost.source !== 'frontend_push')
   const boxes = want => expect.poll(() => his().map(l => l.lost.y), LONG).toEqual(want)
   // over the socket
   await page.route(PUSH, refuse)

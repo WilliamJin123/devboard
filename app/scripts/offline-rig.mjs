@@ -39,35 +39,44 @@ export async function startRig(pages = ['main'], { copyOf, port: fixed, door = f
   const port = fixed ?? (await freePort())
   const doorPort = door ? await freePort() : 0
   const doorFront = door ? await freePort() : 0 // where the browser finds the door: a proxy too
-  const child = spawn(process.execPath, [path.join(app, 'dist/server.js')], {
-    env: {
-      ...process.env,
-      HOST: '127.0.0.1',
-      PORT: String(port),
-      LOG_LEVEL: 'error',
-      EXCALIDRAW_PROJECTS_DIR: projects,
-      EXCALIDRAW_CURRENT_FILE: path.join(root, 'current'),
-      ...(door
-        ? {
-            DEVBOARD_HOST: 'localhost',
-            DEVBOARD_ORIGIN: `http://localhost:${doorFront}`,
-            DEVBOARD_DOOR_PORT: String(doorPort),
-          }
-        : {}),
-    },
-    stdio: 'inherit',
-  })
   const direct = `http://127.0.0.1:${port}`
-  for (
-    let i = 0;
-    !(await fetch(`${direct}/health`).then(
-      r => r.ok,
-      () => false,
-    ));
-    i++
-  ) {
-    if (i > 300 || child.exitCode !== null) throw new Error('rig: the server did not start')
-    await wait(100)
+  let child
+  const startServer = async () => {
+    child = spawn(process.execPath, [path.join(app, 'dist/server.js')], {
+      env: {
+        ...process.env,
+        HOST: '127.0.0.1',
+        PORT: String(port),
+        LOG_LEVEL: 'error',
+        EXCALIDRAW_PROJECTS_DIR: projects,
+        EXCALIDRAW_CURRENT_FILE: path.join(root, 'current'),
+        ...(door
+          ? {
+              DEVBOARD_HOST: 'localhost',
+              DEVBOARD_ORIGIN: `http://localhost:${doorFront}`,
+              DEVBOARD_DOOR_PORT: String(doorPort),
+            }
+          : {}),
+      },
+      stdio: 'inherit',
+    })
+    for (
+      let i = 0;
+      !(await fetch(`${direct}/health`).then(
+        r => r.ok,
+        () => false,
+      ));
+      i++
+    ) {
+      if (i > 300 || child.exitCode !== null) throw new Error('rig: the server did not start')
+      await wait(100)
+    }
+  }
+  await startServer()
+  const stopServer = async () => {
+    const gone = new Promise(r => child.once('exit', r))
+    child.kill('SIGTERM')
+    await gone
   }
 
   let link = 'up'
@@ -169,12 +178,20 @@ export async function startRig(pages = ['main'], { copyOf, port: fixed, door = f
     delay: ms => {
       lag = ms
     },
+    /** What GitHub would have now. */
+    backup: () => fs.cpSync(projects, path.join(root, 'backup'), { recursive: true, filter: f => !/lock/.test(f) }),
+    /** A new Mac, with that backup. */
+    restore: async () => {
+      await stopServer()
+      fs.rmSync(projects, { recursive: true, force: true })
+      fs.cpSync(path.join(root, 'backup'), projects, { recursive: true })
+      fs.rmSync(path.join(root, 'store-id'), { force: true })
+      await startServer()
+    },
     stop: async () => {
       for (const s of proxies) s.close()
       for (const s of open) s.destroy()
-      const gone = new Promise(r => child.once('exit', r))
-      child.kill('SIGTERM')
-      await gone
+      await stopServer()
       fs.rmSync(root, { recursive: true, force: true })
     },
   }

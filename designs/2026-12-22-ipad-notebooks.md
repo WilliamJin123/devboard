@@ -184,7 +184,7 @@ Field ranking (ST-36). Page tile: picture, name, "changed by Claude" mark, time.
 | One device arranges offline, another moves a page away | The page stays where it was moved |
 | A chapter is restored, but its notebook now sits too deep | It comes back at the top level, with all its pages |
 | A stolen iPad | `draw devices rm`: its next request gets 401. Boards already on it stay on it |
-| A broken board file | That board answers 500 with its name. The others work |
+| A broken board file | That board answers 500 with its name. The others work, and the nightly backup takes them |
 
 ## Stall test
 

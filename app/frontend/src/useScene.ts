@@ -23,11 +23,14 @@ import {
 } from './device'
 import { type ExportImageOptions, exportForServer } from './export'
 import { hand } from './hand'
+import { marked, onOtherStore, roundNow } from './macStore'
 import { dayName } from './names'
 import { act, bookOf, flush, loadPages, noteRev, orderAfter, pullPages, tree } from './pages'
 import {
   asFileMap,
   fetchFile,
+  lapse,
+  mustStay,
   pendingIn,
   readFile,
   readReplica,
@@ -140,7 +143,7 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
   const thumbTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const isPending = (el: ExcalidrawElement): boolean => ackedRef.current.get(el.id) !== stamp(el)
-  const isUnsentWork = (el: ExcalidrawElement): boolean => isPending(el) && isWork(el)
+  const isUnsentWork = (el: ExcalidrawElement): boolean => mustStay(el, ackedRef.current.get(el.id))
   const canSync = (): boolean => statusRef.current === 'ready' && socketRef.current?.readyState === WebSocket.OPEN
 
   const pause = (status: SceneStatus = 'loading'): number => {
@@ -337,7 +340,7 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
     if (generation !== generationRef.current) return
     const base = same ? a.getSceneElementsIncludingDeleted() : (copy?.elements ?? [])
     const acked = same ? ackedRef.current : new Map(Object.entries(copy?.acked ?? {}))
-    const local = base.filter(el => acked.get(el.id) !== stamp(el) && isWork(el))
+    const local = base.filter(el => mustStay(el, acked.get(el.id)))
     const measured = canvasFontsLoaded()
     // stored sizes come from other font metrics (server, another browser): re-measure with this tab's fonts
     const prepared = prepareServerScene(incoming, { refreshDimensions: measured })
@@ -386,6 +389,7 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
     const held = new Map(base.filter(el => acked.get(el.id) === stamp(el)).map(el => [el.id, el]))
     const r = await pullDelta(id, Object.fromEntries([...held.values()].map(el => [el.id, stamp(el)])))
     if (generation !== generationRef.current) return
+    if (!r) return refresh(id, generation)
     macFilesRef.current = new Set(r.fileIds)
     // Nothing changed on the Mac and the text is already sized here: the scene on screen stays as it is.
     const live = new Set(a.getSceneElements().map(el => el.id))
@@ -416,7 +420,7 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
     const a = apiRef.current
     if (!a || shownRef.current !== id) return false
     const sent = a.getSceneElementsIncludingDeleted().filter(isPending)
-    if (!sent.some(isWork)) return false
+    if (!sent.some(isUnsentWork)) return false
     saveCopy() // its images go up from the copy
     const r = await pushElements(id, sent, Object.fromEntries(ackedRef.current))
     if (r.ok && wantRef.current === id) tell({ type: 'show', page: id }) // the Mac could not put this tab on it before
@@ -481,6 +485,8 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
       /* private mode */
     }
     const generation = pause()
+    await marked()
+    const round = roundNow()
     const copy = await readReplica(id)
     if (!a || generation !== generationRef.current) return
     if (copy) {
@@ -488,7 +494,9 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
       if (generation !== generationRef.current) return
       if (copy.measured) measuredRef.current.add(id)
       show(id, copy.elements, generation) // first: it saves the page before, with that page's acks
-      ackedRef.current = new Map(Object.entries(copy.acked))
+      // another store answered since the copy was read: its acks count no more
+      const acked = roundNow() && roundNow() !== round ? lapse(copy.elements, copy.acked) : copy.acked
+      ackedRef.current = new Map(Object.entries(acked))
       revRef.current = copy.rev
       setUnsent(pendingIn(copy).length)
     } else setShowing(socketRef.current?.readyState === WebSocket.OPEN ? 'opening' : 'absent')
@@ -540,7 +548,8 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
   }
 
   // An element this device changed and not sent yet stays when it is the newer one; the echo of our own
-  // push is a no-op.
+  // push is a no-op. `known`: the Mac's answer to a push. A shape it sends back as deleted was no newer than the one
+  // deleted there, so it goes, unless he changed it again meanwhile.
   const mergeRemote = (incoming: Partial<ExcalidrawElement>[], known = false): void => {
     const a = apiRef.current,
       id = shownRef.current
@@ -553,12 +562,16 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
     for (const el of incoming) {
       if (!el.id) continue
       const cur = current.get(el.id)
-      if (cur && stamp(cur) === stamp(el)) {
+      const refusedAsDeleted = known && !!el.isDeleted
+      if (cur && stamp(cur) === stamp(el) && !refusedAsDeleted) {
         ackedRef.current.set(cur.id, stamp(cur))
         continue
       }
       if (cur && isPending(cur)) {
-        if (!newer(el, cur) || (el.isDeleted && !cur.isDeleted && isWork(cur))) continue // work beats a delete
+        const stays = refusedAsDeleted
+          ? stamp(cur) !== stamp(el) && !newer(el, cur)
+          : !newer(el, cur) || (el.isDeleted && !cur.isDeleted && isWork(cur)) // work beats a delete
+        if (stays) continue
         beaten.push(cur)
       }
       if (!cur && el.isDeleted) continue
@@ -826,8 +839,20 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
       syncSoon()
     }
   }
+  // Another store on the Mac: nothing on the canvas is confirmed any more. The load that follows sends it.
+  const lapseRef = useRef<() => void>(() => {})
+  lapseRef.current = () => {
+    const a = apiRef.current
+    if (!a || !shownRef.current) return
+    const acked = Object.fromEntries(ackedRef.current)
+    ackedRef.current = new Map(Object.entries(lapse(a.getSceneElementsIncludingDeleted(), acked)))
+    revRef.current = 0
+    saveCopy(true)
+    pushSoon()
+  }
   // runs once at mount; the handlers read the latest state through refs
   useEffect(() => {
+    onOtherStore(() => lapseRef.current())
     // while he turns to a page that is not here yet, the one before syncs from its copy
     setOnScreen(() => (shownRef.current === wantRef.current ? shownRef.current : null))
     setPen(() => penRef.current || hand.pinching())

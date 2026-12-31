@@ -78,8 +78,17 @@ export type Replica = {
 const replicaKey = (page: string) => `page:${page}`
 export const stamp = (el: { version?: number; versionNonce?: number }) => `${el.version}:${el.versionNonce ?? 0}`
 export const pendingIn = (r: Replica) => r.elements.filter(el => r.acked[el.id] !== stamp(el))
-/** Unsent work of his in it. Pending alone is not that: a tab sizes an agent's shapes and writes their labels. */
-export const workIn = (r: Replica | undefined) => (r ? pendingIn(r).filter(isWork) : [])
+/** The ack of a shape that the Mac's store before this one had (macStore.ts): this Mac may lack it, whoever made it. */
+const LAPSED = '?'
+export const lapse = (els: readonly ExcalidrawElement[], acked: Record<string, string>): Record<string, string> => ({
+  ...acked,
+  ...Object.fromEntries(els.flatMap(el => (el.isDeleted ? [] : [[el.id, LAPSED]]))),
+})
+/** Must it stay until the Mac has it? Pending alone says no: a tab sizes an agent's shapes and writes their labels. */
+export const mustStay = (el: ExcalidrawElement, ack: string | undefined): boolean =>
+  ack !== stamp(el) && (isWork(el) || ack === LAPSED)
+/** Unsent work in it. */
+export const workIn = (r: Replica | undefined) => (r ? r.elements.filter(el => mustStay(el, r.acked[el.id])) : [])
 
 // A write is done when its transaction is: only then is it on the disk.
 const idb = async <T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> => {

@@ -33,13 +33,25 @@ if (mode === 'canvas') {
   child.on('exit', code => process.exit(code ?? 1))
 } else if (mode === 'backup' || mode === 'push') {
   const git = (...a) => execFileSync('git', a, { cwd: path.join(DIR, 'projects'), encoding: 'utf8' })
+  const broken = []
   const day = new Date().toISOString().slice(0, 10)
   if (mode === 'backup') {
+    // a page that cannot be read stays out: git keeps its last good version, and the other pages go up
     for (const f of fs.readdirSync(path.join(DIR, 'projects'), { recursive: true })) {
-      if (path.basename(f) === 'canvas-state-v1.json' && !f.startsWith('.git'))
-        JSON.parse(fs.readFileSync(path.join(DIR, 'projects', f), 'utf8')) // a broken board stops the backup
+      if (path.basename(f) !== 'canvas-state-v1.json' || f.startsWith('.git')) continue
+      try {
+        JSON.parse(fs.readFileSync(path.join(DIR, 'projects', f), 'utf8'))
+      } catch (error) {
+        broken.push(path.dirname(f))
+        console.error(
+          `${new Date().toISOString()} broken page, not in the backup: ${path.dirname(f)} (${error.message})`,
+        )
+      }
     }
-    git('add', '-A', '--', '.', ':(exclude,glob).media/.tmp-*') // not a video still coming in
+    const out = broken.map(p => `:(exclude,literal)${p}`)
+    git('add', '-A', '--', '.', ':(exclude,glob).media/.tmp-*', ...out) // not a video still coming in
+    // the server may have staged one before it stopped
+    if (broken.length) git('reset', '-q', '--', ...broken.map(p => `:(literal)${p}`))
     if (git('diff', '--cached', '--name-only').trim())
       git(
         '-c',
@@ -57,6 +69,7 @@ if (mode === 'canvas') {
   if (waiting) git('push', '-q', 'origin', 'HEAD')
   if (waiting || mode === 'backup')
     console.log(`${new Date().toISOString()} ${waiting ? `pushed ${waiting} version(s), ${day}` : 'no board changes'}`)
+  if (broken.length) process.exitCode = 1
 } else {
   console.error('usage: agent.mjs canvas | tunnel | backup | push')
   process.exit(2)

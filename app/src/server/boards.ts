@@ -225,6 +225,18 @@ export function findNode(ref: unknown, nodes = tree()): PageNode | null {
   return nodes.find(n => n.id === id) ?? hit ?? null
 }
 
+// Which store this is. A device that meets another id has a Mac that came back from its backup, and sends it all it
+// has (frontend/src/macStore.ts). Beside projects/, not in it: a restore must not bring the old id back.
+let storeIs: string | null = null
+export function storeId(): string {
+  if (storeIs) return storeIs
+  const file = path.join(projectsRoot(), '..', 'store-id')
+  const kept = readJson<unknown>(file)
+  storeIs = PAGE_ID.test(String(kept)) ? String(kept) : randomUUID()
+  if (storeIs !== kept) writeJson(file, storeIs)
+  return storeIs
+}
+
 // Open stores, by page id. A page loads on its first request and stays while it is in use.
 const stores = new Map<string, BoardStore>()
 const KEEP = 24,

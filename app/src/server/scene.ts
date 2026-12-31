@@ -2,7 +2,7 @@ import type { Express, Request, Response } from 'express'
 import { board, onBoard } from '../core/board-store.js'
 import { compact } from '../core/compact.js'
 import type { ExcalidrawFile } from '../types.js'
-import { findNode, storeOf } from './boards.js'
+import { findNode, storeId, storeOf } from './boards.js'
 import { fail } from './reply.js'
 import { filesHidden, isTab } from './scratch.js'
 
@@ -32,6 +32,7 @@ export function mountScene(app: Express): void {
       const els = [...elements.values()].map(compact)
       res.json({
         success: true,
+        store: storeId(),
         page: node.id,
         project: node.path,
         rev,

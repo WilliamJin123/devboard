@@ -893,7 +893,7 @@ export function commitCanvasMutation<T>(mutate: () => T, changed: () => boolean 
   if (took > SLOW_SAVE_MS) {
     logger.warn(`Slow save: ${took} ms, ${(lstatSync(statePath).size / 1e6).toFixed(1)} MB, ${statePath}`)
   }
-  saved(board(), backup.elements.size > 0)
+  saved(board(), backup.elements)
   return value
 }
 

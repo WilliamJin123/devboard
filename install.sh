@@ -10,7 +10,7 @@
 # tunnel  Cloudflare tunnel "wren-canvas", token in tunnel.token. devboard.williamjin.dev → 127.0.0.1:3102, the
 #         passkey door (`draw invite` lets a device in).
 # push    hourly at :00: agent.mjs push sends the versions the server committed to GitHub (own private repo, devboard-boards).
-# backup  nightly 03:30: agent.mjs backup commits what the server missed in ./projects, and pushes.
+# backup  nightly 03:30: agent.mjs backup commits what the server missed in ./projects, and pushes. A broken page stays out, and the log names it.
 # License: our code PolyForm Strict 1.0.0 (LICENSE.md); app/ is the MIT fork (app/LICENSE keeps upstream's notice).
 # Repo layout: app/ = the mcp_excalidraw fork (history kept; upstream remote = yctimlin), bin/draw (linked to
 #         ~/.local/bin/draw and devboard), skill/excalidraw-skill (linked to ~/.claude/skills), library/. projects/ is gitignored: boards live in their own private repo.

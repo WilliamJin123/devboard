@@ -2,7 +2,7 @@
 // Pages in notebooks: writes to any page, page actions sent twice or late, names, trash, history, sockets.
 // Design: designs/2026-12-22-ipad-notebooks.md. Runs dist/server.js on a throwaway folder.
 import assert from 'node:assert/strict'
-import { execFileSync, spawn } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { randomUUID as uuid } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -101,6 +101,19 @@ const scratchPage = async name => {
   return { id, push }
 }
 
+/** Two pages, `<name>?` (git reads a ? as any letter) and `<name> too`, each with a version in git. */
+const twoPages = async name => {
+  const git = (...args) => execFileSync('git', args, { cwd: projects, encoding: 'utf8' })
+  const ids = [uuid(), uuid()]
+  const names = [`${name}?`, `${name} too`]
+  await ops(...ids.map((id, i) => ({ do: 'create', id, kind: 'page', name: names[i], parent: null })))
+  for (const board of ids) await call('/api/elements', { method: 'POST', board, body: rect('k1') })
+  for (const id of ids)
+    await until('a version', async () => (await call(`/api/history?page=${id}`, { tab: true })).versions?.length)
+  const inGit = page => git('show', `HEAD:${page}/canvas-state-v1.json`)
+  return { git, inGit, was: inGit(names[0]), at: page => path.join(projects, page, 'canvas-state-v1.json') }
+}
+
 const tests = {
   'an agent writes to a page no tab shows, and only there': async () => {
     await call('/api/projects/open', { method: 'POST', body: { name: 'Systems/Queue' } })
@@ -173,6 +186,30 @@ const tests = {
     assert.equal(r.results[3].ok, false)
     const w = await call('/api/elements', { method: 'POST', board: "What's next? 日本 🚀", body: rect('n1') })
     assert.equal(w.success, true)
+  },
+  'the store has an id of its own, and page actions meant for another store do not run': async () => {
+    const file = path.join(root, 'store-id')
+    const { store, nodes } = await call('/api/tree')
+    assert.match(String(store), /^[0-9a-f-]{36}$/)
+    assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')), store)
+    const scene = () =>
+      call('/api/projects/scene', { method: 'POST', tab: true, body: { page: nodes.find(n => n.kind === 'page').id } })
+    assert.equal((await scene()).store, store)
+    const id = uuid()
+    const make = { op: uuid(), do: 'create', id, kind: 'page', name: 'Elsewhere', parent: null }
+    const send = to => call('/api/tree/ops', { method: 'POST', body: { ops: [make], store: to } })
+    const no = await send(uuid())
+    assert.deepEqual([no.status, no.store], [409, store])
+    assert.equal(find(await call('/api/tree'), id), undefined)
+    const yes = await send(store)
+    assert.deepEqual([yes.status, yes.store, !!find(yes, id)], [200, store, true])
+    await stop()
+    await start()
+    assert.equal((await call('/api/tree')).store, store, 'the same after a restart')
+    await stop()
+    fs.rmSync(file)
+    await start()
+    assert.notEqual((await scene()).store, store)
   },
   'moves keep the id, the open store and the old name for agents': async () => {
     const book = uuid()
@@ -374,11 +411,108 @@ const tests = {
     assert.deepEqual(kept(), [])
     await call('/api/elements/u1', { method: 'PUT', board: id, body: { x: 50 } })
     await push(9, 4, ['6:5'])
-    assert.deepEqual(kept(), [[50, 4]])
+    const over = [
+      [3, 50], // the agent's write over his
+      [50, 4],
+    ]
+    assert.deepEqual(kept(), over)
     await push(9, 4, ['6:5']) // sent again: no second line
     await call('/api/elements/u1', { method: 'PUT', board: id, body: { x: 60 } })
     await push(12, 5) // an old app says nothing
+    assert.deepEqual(kept(), [...over, [4, 60]])
+  },
+  'a shape deleted after a push stays deleted when that push comes again; a newer edit brings it back': async () => {
+    const id = uuid()
+    await ops({ do: 'create', id, kind: 'page', name: 'Again', parent: null })
+    const push = (v, versionNonce = 5) =>
+      call('/api/elements/push', {
+        method: 'POST',
+        board: id,
+        tab: true,
+        body: { elements: [rect('r1', { version: v, versionNonce })] },
+      })
+    const there = async () => (await call('/api/elements', { board: id })).elements.map(e => e.version)
+    await push(3)
+    await call('/api/elements/r1', { method: 'DELETE', board: id })
+    for (const back of [() => push(3), () => push(2), () => push(3, 6)]) {
+      const r = await back()
+      assert.deepEqual([r.applied, r.rejected.map(e => [e.id, e.isDeleted, e.version])], [[], [['r1', true, 3]]])
+      assert.deepEqual(await there(), [])
+    }
+    await stop()
+    await start()
+    assert.equal((await push(3)).applied.length, 0, 'also after a restart')
+    assert.equal((await push(4)).applied.length, 1)
+    assert.deepEqual(await there(), [4])
+    // opened from a file: as old as the one deleted, and new here
+    await call('/api/elements/r1', { method: 'DELETE', board: id })
+    const body = { elements: [rect('r1', { version: 2, versionNonce: 5 })], fresh: ['r1'] }
+    assert.equal((await call('/api/elements/push', { method: 'POST', board: id, tab: true, body })).applied.length, 1)
+    // made again by an agent, it is newer than the one deleted
+    await call('/api/elements/r1', { method: 'DELETE', board: id })
+    await call('/api/elements', { method: 'POST', board: id, body: rect('r1') })
+    assert.deepEqual(await there(), [3])
+    // the backup has the list with the page
+    const git = (...args) => execFileSync('git', args, { cwd: projects, encoding: 'utf8' })
+    await until('its version', async () => (await call(`/api/history?page=${id}`, { tab: true })).versions.length)
+    assert.match(git('show', 'HEAD:.tree/deleted.jsonl'), new RegExp(id))
+  },
+  'what was deleted is known for 90 days': async () => {
+    const id = uuid()
+    const file = path.join(projects, '.tree/deleted.jsonl')
+    await ops({ do: 'create', id, kind: 'page', name: 'Long ago', parent: null })
+    await stop()
+    const line = (el, days) =>
+      `${JSON.stringify({ at: Date.now() - days * 86_400_000, page: id, id: el, version: 3, versionNonce: 5 })}\n`
+    fs.appendFileSync(file, `${line('old', 91)}${line('late', 89)}{"at":1,"pa`)
+    await start()
+    const elements = ['old', 'late'].map(el => rect(el, { version: 3, versionNonce: 5 }))
+    const r = await call('/api/elements/push', { method: 'POST', board: id, tab: true, body: { elements } })
+    assert.deepEqual([r.applied.map(e => e.id), r.rejected.map(e => e.id)], [['old'], ['late']])
+    assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /"old"|"pa$/)
+  },
+  "an agent's write over a shape a device wrote keeps that shape": async () => {
+    const id = uuid()
+    await ops({ do: 'create', id, kind: 'page', name: 'Over his', parent: null })
+    const push = async (...elements) => {
+      const r = await call('/api/elements/push', { method: 'POST', board: id, tab: true, body: { elements } })
+      assert.equal(r.applied?.length, elements.length, JSON.stringify(r))
+    }
+    const file = path.join(projects, '.tree/conflicts.jsonl')
+    const kept = () =>
+      (fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim().split('\n') : [])
+        .map(l => JSON.parse(l))
+        .filter(l => l.page === id)
+        .map(l => [l.lost.id, l.lost.x, l.won.x])
+    const put = (el, body) => call(`/api/elements/${el}`, { method: 'PUT', board: id, body })
+    const v = { version: 3, versionNonce: 5 }
+    await push(rect('p1', { ...v, x: 7 }), rect('p2', { ...v, x: 8 }), rect('p3', { ...v, x: 9 }))
+    assert.equal((await put('p1', { x: 7, width: 10 })).status, 200)
+    assert.deepEqual(kept(), [], 'it changed nothing')
+    assert.equal((await put('p1', { x: 50 })).element.x, 50)
+    assert.deepEqual(kept(), [['p1', 7, 50]])
+    await put('p1', { x: 60 }) // its own shape now
     assert.equal(kept().length, 1)
+    await call('/api/elements', { method: 'POST', board: id, body: rect('p2', { x: 80 }) })
+    await call('/api/elements/batch', { method: 'POST', board: id, body: { elements: [rect('p3', { x: 90 })] } })
+    assert.deepEqual(kept().slice(1), [
+      ['p2', 8, 80],
+      ['p3', 9, 90],
+    ])
+    await call('/api/elements', { method: 'POST', board: id, body: rect('p2', { x: 81 }) })
+    assert.equal(kept().length, 3)
+    // his words in a box: the agent writes others
+    const words = { type: 'text', text: 'His', originalText: 'His', containerId: 'b1', fontSize: 20, x: 5 }
+    await push(rect('b1', v), rect('w1', { ...v, ...words }))
+    await put('b1', { x: 30 }) // the words go along
+    assert.deepEqual(kept().slice(3), [['b1', 0, 30]])
+    await put('b1', { text: 'Hers' })
+    assert.deepEqual(
+      kept()
+        .slice(4)
+        .map(l => l[0]),
+      ['w1'],
+    )
   },
   'the losing edit is kept': async () => {
     const id = uuid()
@@ -579,6 +713,35 @@ const tests = {
     assert.match(git('ls-files'), /^by-hand\.txt$/m)
     assert.doesNotMatch(git('ls-files', '.media'), /tmp/)
     fs.rmSync(path.join(projects, '.media/.tmp-half.in'))
+  },
+  'a page that does not parse is not in what a start commits; another page is': async () => {
+    const { git, at, was, inGit } = await twoPages('Torn')
+    await stop()
+    fs.writeFileSync(at('Torn?'), '{"cut')
+    git('add', '-A', '--', ':(literal)Torn?') // a stop between git's add and its commit
+    fs.writeFileSync(at('Torn too'), fs.readFileSync(at('Torn too'), 'utf8').replace('"k1"', '"k2"'))
+    await start()
+    await until('the other page', () => inGit('Torn too').includes('"k2"'))
+    assert.equal(inGit('Torn?'), was)
+    fs.writeFileSync(at('Torn?'), was)
+  },
+  'a page that does not parse stays out of the nightly backup; the rest goes up, and the job says so': async () => {
+    const { git, at, was } = await twoPages('Night')
+    const hub = path.join(root, 'hub.git')
+    execFileSync('git', ['init', '-q', '--bare', hub])
+    git('remote', 'add', 'origin', hub)
+    fs.copyFileSync(path.join(app, '../agent.mjs'), path.join(root, 'agent.mjs'))
+    fs.writeFileSync(at('Night?'), '{"cut')
+    fs.writeFileSync(path.join(projects, 'by-night.txt'), 'x')
+    const night = spawnSync(process.execPath, [path.join(root, 'agent.mjs'), 'backup'], { encoding: 'utf8' })
+    fs.writeFileSync(at('Night?'), was)
+    git('remote', 'remove', 'origin')
+    assert.match(night.stdout, /pushed/, night.stderr)
+    assert.match(night.stderr, /broken page.*Night\?/)
+    assert.equal(night.status, 1)
+    const pushed = f => execFileSync('git', ['show', `HEAD:${f}`], { cwd: hub, encoding: 'utf8' })
+    assert.equal(pushed('by-night.txt'), 'x')
+    assert.equal(pushed('Night?/canvas-state-v1.json'), was)
   },
   'a note no one heard waits for its session; one to all, for the first session within a day': async () => {
     const day = 86_400_000

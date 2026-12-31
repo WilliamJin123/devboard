@@ -4,6 +4,7 @@
 import { generateKeyBetween, generateNKeysBetween } from 'fractional-indexing'
 import { useSyncExternalStore } from 'react'
 import { fetchJson, post } from './api'
+import { macStore, meet, onOtherStore } from './macStore'
 import { freeName } from './names'
 import { keep, kept } from './store'
 
@@ -280,6 +281,21 @@ export const noteRev = (page: string, rev: number): void => {
   fromMac = fromMac.map(n => (n.id === page ? { ...n, rev } : n))
   derive()
 }
+// Another store: the Mac may lack pages, and a push to a page that was never there gets 404. So each one is made
+// first, notebooks before what is in them; one the Mac has stays as it is there.
+onOtherStore(() => {
+  const deep = (n: PageNode) => n.path.split('/').length
+  const again = [...fromMac]
+    .sort((a, b) => deep(a) - deep(b))
+    .flatMap(({ id, kind, name, parent, order, created, paper, cover, star }): Op[] => [
+      { op: crypto.randomUUID(), id, do: 'create', kind, name, parent, order, created, paper, cover },
+      ...(star ? [{ op: crypto.randomUUID(), id, do: 'star' as const, on: true }] : []),
+    ])
+  outbox = [...again, ...outbox]
+  derive()
+  return save()
+})
+
 let sending = new Set<string>()
 let flushing: Promise<void> | null = null
 /** Send the waiting actions. False: the Mac does not answer, they keep. */
@@ -297,12 +313,14 @@ export async function flush(): Promise<boolean> {
     flushing = (async () => {
       try {
         await saving // on this device first: an app killed now sends them again
-        const r = await post<{ results: { op: string; ok: boolean; error?: string }[]; nodes: PageNode[] }>(
-          '/api/tree/ops',
-          { ops: batch },
-        )
+        const r = await post<{
+          results: { op: string; ok: boolean; error?: string }[]
+          nodes: PageNode[]
+          store?: string
+        }>('/api/tree/ops', { ops: batch, store: macStore() })
+        await meet(r.data.store)
+        done = r.ok || r.status === 409 // 409, another store: it ran none, and they go again after the pages it lacks
         if (!r.ok) return
-        done = true
         outbox = outbox.filter(o => !sending.has(o.op))
         land(r.data.nodes)
         for (const x of r.data.results) if (!x.ok && x.error) notice(x.error)
@@ -319,7 +337,8 @@ export async function flush(): Promise<boolean> {
   return true
 }
 export async function pullPages(): Promise<{ current: string }> {
-  const r = await fetchJson<{ nodes: PageNode[]; current: string }>('/api/tree')
+  const r = await fetchJson<{ nodes: PageNode[]; current: string; store?: string }>('/api/tree')
+  await meet(r.store) // first: it needs the pages this device knew until now
   land(r.nodes)
   return r
 }

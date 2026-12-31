@@ -31,6 +31,7 @@ import {
   rememberPaths,
   STAR_FILE,
   STATE_FILE,
+  storeId,
   THUMB_FILE,
   tree,
   treeFile,
@@ -344,13 +345,17 @@ export function mountTree(app: Express): void {
   if (!PROJECTS_DIR) return
   app.get('/api/tree', (_req: Request, res: Response) => {
     const current = currentNode()
-    res.json({ success: true, nodes: tree(), current: current.id })
+    res.json({ success: true, store: storeId(), nodes: tree(), current: current.id })
   })
 
   app.post('/api/tree/ops', (req: Request, res: Response) => {
     const list: unknown = req.body?.ops
     if (!Array.isArray(list) || list.length > 500 || !list.every(isOp)) return fail(res, 400, 'expected ops')
-    res.json({ success: true, results: applyOps(list), nodes: tree() })
+    // meant for the store before this one: a move into a notebook that is not here would end at the top. The device
+    // makes what is missing first, then sends them again
+    if (req.body.store && req.body.store !== storeId())
+      return res.status(409).json({ success: false, error: 'another store', store: storeId() })
+    res.json({ success: true, store: storeId(), results: applyOps(list), nodes: tree() })
   })
 
   // Deleted pages and notebooks, newest first. Nothing is ever removed from the trash.

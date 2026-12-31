@@ -20,6 +20,7 @@ import {
   type ServerElement,
 } from '../types.js'
 import { boardName, PROJECTS_DIR, treeFile } from './boards.js'
+import { aboveDeleted, type Deleted, deletedAs } from './deleted.js'
 import { asStored, dependents, follow, freshNonce } from './follow.js'
 import { fail, mutationErrorStatus } from './reply.js'
 import { isTab, scratchBlock, scratchKept, visibleTo } from './scratch.js'
@@ -296,7 +297,7 @@ function store(made: ServerElement[]): string[] {
   const gone = made.filter(shapeOf).flatMap(el => dependents(el.id).map(old => old.id))
   for (const id of gone) elements.delete(id)
   for (const el of made) {
-    el.version = (was.get(el.id) ?? 0) + 1
+    el.version = aboveDeleted(el.id, (was.get(el.id) ?? 0) + 1)
     elements.set(el.id, el)
   }
   return gone.filter(id => !elements.has(id))
@@ -309,6 +310,8 @@ const tellGone = (ids: string[]) => {
 // picks the winner per shape: the higher version, then the lower versionNonce. The same push sent twice
 // is a no-op, so a tab can retry after a lost reply. The losers come back so the tab can take them.
 type PushedElement = ServerElement & { version: number }
+/** `source` of a shape a device wrote last. */
+const FROM_DEVICE = 'frontend_push'
 
 const isPushedElement = (e: unknown): e is PushedElement =>
   !!e &&
@@ -317,7 +320,11 @@ const isPushedElement = (e: unknown): e is PushedElement =>
   Number.isFinite((e as PushedElement).version)
 
 // Two edits of one element met and one lost: both go to conflicts.jsonl, so nothing drawn is ever gone.
-function keepLost(clashes: { lost: ServerElement; won: ServerElement }[]): void {
+interface Clash {
+  lost: ServerElement
+  won: ServerElement | (Deleted & { isDeleted: true })
+}
+function keepLost(clashes: Clash[]): void {
   if (!clashes.length || !PROJECTS_DIR) return
   const at = new Date().toISOString()
   try {
@@ -326,6 +333,27 @@ function keepLost(clashes: { lost: ServerElement; won: ServerElement }[]): void 
   } catch (error) {
     logger.warn('Could not keep a lost edit:', error)
   }
+}
+
+// An agent's write over a shape a device wrote last: what the device wrote is kept too. The stamps and the times say
+// nothing about the drawing.
+const NO_FIELD = new Set(['version', 'versionNonce', 'updated', 'updatedAt', 'createdAt', 'syncedAt', 'source'])
+function overHis(cur: ServerElement | undefined, next: ServerElement, but: string[] = []): Clash[] {
+  if (cur?.source !== FROM_DEVICE) return []
+  const [was, now] = [cur, next] as unknown as Record<string, unknown>[]
+  const differs = Object.keys({ ...was, ...now }).some(
+    k => !NO_FIELD.has(k) && !but.includes(k) && JSON.stringify(was?.[k]) !== JSON.stringify(now?.[k]),
+  )
+  return differs ? [{ lost: cur, won: next }] : []
+}
+/** The same for shapes drawn again under their old ids, and for the labels and lines that go with the old ones. */
+function drawnOver(made: ServerElement[]): Clash[] {
+  const { elements } = board()
+  const ids = new Set(made.map(el => el.id))
+  return made.flatMap(el => [
+    ...overHis(elements.get(el.id), el),
+    ...(shapeOf(el) ? dependents(el.id) : []).flatMap(old => (ids.has(old.id) ? [] : overHis(old, el))),
+  ])
 }
 
 export function mountElements(app: Express): void {
@@ -358,7 +386,9 @@ export function mountElements(app: Express): void {
       resolveArrowBindings(made)
       const [element] = made as [ServerElement]
       if (made.some(e => scratchBlock(req, res, e.id, true))) return
+      const clashes = drawnOver(made)
       const gone = commitCanvasMutation(() => store(made))
+      keepLost(clashes)
 
       // Broadcast to all connected clients
       tellGone(gone)
@@ -446,6 +476,12 @@ export function mountElements(app: Express): void {
       const geometryChanged = (['x', 'y', 'width', 'height'] as const).some(
         k => updatedElement[k] !== existingElement[k],
       )
+      // what goes along with the shape only moves: that is no edit of it
+      const clashes = [
+        ...overHis(existingElement, updatedElement),
+        ...also.flatMap(el => overHis(board().elements.get(el.id), el, ['x', 'y'])),
+      ]
+      for (const { won } of clashes) if ('source' in won) delete won.source // the last write is the agent's now
       const reroutedArrows = commitCanvasMutation(() => {
         board().elements.set(id, updatedElement)
         for (const el of also) {
@@ -456,6 +492,8 @@ export function mountElements(app: Express): void {
           ? rerouteBoundArrows(id)
           : []
       })
+
+      keepLost(clashes)
 
       // Publish only after the complete mutation has been checkpointed, as one message: a tab draws it once.
       const changed = [updatedElement, ...also, ...reroutedArrows]
@@ -631,6 +669,7 @@ export function mountElements(app: Express): void {
       if (createdElements.some(e => scratchBlock(req, res, e.id, true))) return
 
       const replacedCount = replace ? board().elements.size - kept.length : 0
+      const clashes = replace ? [] : drawnOver(createdElements)
       const gone = commitCanvasMutation(() => {
         if (replace) {
           board().elements.clear()
@@ -638,6 +677,8 @@ export function mountElements(app: Express): void {
         }
         return store(createdElements)
       })
+
+      keepLost(clashes)
 
       // Publish only after clear + replacement have reached one checkpoint.
       if (replace) {
@@ -744,7 +785,7 @@ export function mountElements(app: Express): void {
               syncedAt: new Date().toISOString(),
               source: 'frontend_sync',
               syncTimestamp: timestamp,
-              version: element.version || 1,
+              version: aboveDeleted(elementId, element.version || 1),
             }
 
             board().elements.set(elementId, processedElement)
@@ -796,6 +837,9 @@ export function mountElements(app: Express): void {
       // Per element, the `version:nonce` stamps this device knows: the Mac's last one it had, and its own pushes
       // with no answer yet. An app from before 12-31 sends none.
       const seen = (req.body.seen ?? {}) as Record<string, unknown>
+      // Ids of shapes that go up for the first time though their stamp is old: from a file he opened, or a label a tab
+      // wrote again. That one like them was deleted here once says nothing about them.
+      const fresh = new Set<unknown>(Array.isArray(req.body.fresh) ? req.body.fresh : [])
       const unseen = (cur: ServerElement): boolean => {
         const known = Object.hasOwn(seen, cur.id) ? seen[cur.id] : undefined
         return Array.isArray(known) && !known.includes(`${cur.version ?? 0}:${cur.versionNonce ?? 0}`)
@@ -803,7 +847,7 @@ export function mountElements(app: Express): void {
       const applied: { id: string; version: number; versionNonce: number }[] = []
       const rejected: ServerElement[] = []
       const lost: ServerElement[] = [] // the tab's edits a newer one beat
-      const clashes: { lost: ServerElement; won: ServerElement }[] = []
+      const clashes: Clash[] = []
       const changed: ServerElement[] = []
       commitCanvasMutation(
         () => {
@@ -819,6 +863,19 @@ export function mountElements(app: Express): void {
               clashes.push({ lost: el, won: cur })
               continue
             }
+            // Deleted here, and this is that very shape or an older one: the push came twice, or the device had not
+            // heard. It goes back as deleted, and the device drops it. It is kept beside: it may be work that never
+            // came through. A newer edit still beats a delete.
+            const dead = cur || el.isDeleted || fresh.has(el.id) ? undefined : deletedAs(el.id)
+            if (
+              dead &&
+              (el.version < dead.version || (el.version === dead.version && nonce(el) >= dead.versionNonce))
+            ) {
+              const { id, version, versionNonce } = dead
+              rejected.push({ ...el, version, versionNonce, isDeleted: true })
+              clashes.push({ lost: el, won: { id, version, versionNonce, isDeleted: true } })
+              continue
+            }
             const box = el.type === 'text' && el.containerId ? board().elements.get(el.containerId) : undefined
             // The box beat the tab's: its label may say something else now. The tab makes the text again from it.
             if (box?.label && !el.isDeleted && lost.some(l => l.id === box.id)) continue
@@ -832,7 +889,7 @@ export function mountElements(app: Express): void {
               }
               continue
             }
-            const next: ServerElement = { ...el, syncedAt: new Date().toISOString(), source: 'frontend_push' }
+            const next: ServerElement = { ...el, syncedAt: new Date().toISOString(), source: FROM_DEVICE }
             board().elements.set(el.id, next)
             changed.push(next)
             // A real label now exists: the container drops its skeleton label, or the next load makes it twice.

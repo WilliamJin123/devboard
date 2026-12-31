@@ -74,12 +74,12 @@ export const actor = (): Actor => running.getStore()?.actor ?? 'agent'
 export const onBoard = <T>(store: BoardStore, run: () => T, by: Actor = actor()): T =>
   running.run({ store, actor: by }, run)
 
-type Listener = (store: BoardStore, hadElements: boolean) => void
+type Listener = (store: BoardStore, before: ReadonlyMap<string, ServerElement>) => void
 const listeners = new Set<Listener>()
-/** Called after each save that reached the disk. `hadElements`: the page had some before it. */
+/** Called after each save that reached the disk. `before`: the elements it had until then. */
 export const onSaved = (listener: Listener): void => {
   listeners.add(listener)
 }
-export const saved = (store: BoardStore, hadElements: boolean): void => {
-  for (const listener of listeners) listener(store, hadElements)
+export const saved: Listener = (store, before) => {
+  for (const listener of listeners) listener(store, before)
 }

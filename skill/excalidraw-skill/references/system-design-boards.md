@@ -29,7 +29,7 @@ One script for each page. `scripts/redraw.sh <page.py> <board>` draws it and sav
 A chapter (a notebook) for each system, and few pages. A page for each part is too many: William turned down 7 for a project of about 10 code files.
 
 1. **Main diagram.** What it must do, what must hold, the entities by name with one line each, the whole system in one picture. Each part shows only its promise: `can_leave(file) -> yes or why not`, or one PRE and one AFTER. No DO, no numbered patterns, no tables.
-2. **The hard parts, opened.** A zoom-in only for a part that is a problem of its own, with several conditions or a design somebody could do another way (in Uber: geohash, matching a driver). Mostly 1 to 3. The simple parts get one row of steps each. The patterns are at the end, since their dots are here.
+2. **The hard parts, opened.** A zoom-in only for a part that is a problem of its own, with several conditions or a design somebody could do another way (in Uber: geohash, matching a driver). Mostly 1 to 3. The simple parts get one row of steps each. The patterns are at the end, since their dots are here. After them comes the **edge case breakdown** (W): `edges()` puts the answer right under each question. The page tells what the system does, it is no quiz: no "try it yourself", no answers on another page.
 3. **Tables,** to look things up: API and routes, code, settings, key decisions with what was not picked and why, what happens when a part fails.
 
 A small system: 2 and 3 are one page. A zoom-in gets its own page only when page 2 is too long to read.

@@ -97,16 +97,16 @@ def nav(here, start='Architecture', y=-60):
     for words, i in (('Before: ', k - 1), ('Next: ', k + 1)):
         if 0 <= i < len(chapters): add(words + title(chapters[i]), chapters[i], '          ' if words == 'Before: ' or k == 0 else '     ')
     text(0, y, t, 18, customData=dict(look=dict(links=look, bold=bold)))
-def answers(y, *groups, width=900, gap=90):
-    """The answers to "Ask yourself", a column for each page. groups: (page, [(question, answer), ...]). returns the y below them"""
-    head(y, 'Answers'); low = y
-    for i, (page, qs) in enumerate(groups):
-        x = i % 3 * (width + gap); c = (low + 50 if i and i % 3 == 0 else c0) if i else y + 80
-        if i % 3 == 0: c0 = c
-        c = text(x, c, page, 24) + 16
-        for n, (q, a) in enumerate(qs, 1): c = para(x, text(x, c, f'{n}. {q}', 20, room=width, customData=dict(look=dict(bold=[[0, len(q) + 3]]))) + 6, a, width) + 24
-        low = max(low, c)
-    return low
+def edges(y, cases, width=2850, gap=80, first=1):
+    """The edge case breakdown at the end of a page: each case as a question, with its answer right under it. It tells, it does not quiz. cases: [(question, answer), ...]. first: the number of the first one. returns the y below them"""
+    across = 4 if len(cases) == 4 else min(3, max(2, len(cases))); w = (width - gap * (across - 1)) // across if len(cases) > 2 else 1100
+    for i in range(0, len(cases), across):
+        low = y
+        for n, (q, a) in enumerate(cases[i:i + across]):
+            x = n * (w + gap); t = wrap(f'{first + i + n}. {q}', w, 20, 3)
+            low = max(low, para(x, text(x, y, t, 20, customData=dict(look=dict(bold=[[0, len(t)]]))) + 8, a, w))
+        y = low + 40
+    return y
 def flow(k, y, name, why, steps, dots={}):  # one row of steps. dots: which step -> number of a pattern
     text(0, y + 8, name, 24); text(0, y + 44, why, 16, room=425)
     for i, t in enumerate(steps):

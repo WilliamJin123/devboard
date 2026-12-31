@@ -4,7 +4,7 @@
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path.home() / '.agents/skills/excalidraw-skill/scripts'))
-from board import answers, choices, done, head, table, top
+from board import choices, done, head, table, top
 
 here = 'Architecture/Devboard/Tables'
 top(here, 'devboard: tables', 'To look things up. The pictures are on the other pages.')
@@ -99,7 +99,7 @@ a = choices(Y + 70, [
 
 Y = a
 head(Y, 'Weak today', 'What I would work on next.')
-a = table(0, Y + 100, [650, 1500], [
+table(0, Y + 100, [650, 1500], [
  ('A backup that fails is quiet', 'It is a line in a log. A git that was killed can leave its lock file, and then no page gets a version.\nThe list of sessions on the iPad could say "no backup since Monday"'),
  ('A shape is one value', 'I move it, an agent colors it: one is lost from the page, though both fit. A version for each field would keep both'),
  ('conflicts.jsonl has no reader', 'The lost edit is safe, but nobody tells me that there is one'),
@@ -108,16 +108,4 @@ a = table(0, Y + 100, [650, 1500], [
  ('Two tabs of one browser share one outbox', 'The last one to write wins, so an action of the other is gone if that tab is killed before it is sent.\nI read this in the code, and did not test it'),
  ('One process does all', 'Ten agents that draw and look at large pages hold each other up, and my pen\'s saves too')], ('what', 'why it matters'))
 
-answers(a + 60,
- ('Two writers, no network', [
-  ('One edit at 10:00, two at 9:00', 'The agent\'s, with two steps. The rule counts steps, it does not know the time. Had I dragged it, mine: a drag is many steps. The other one is in conflicts.jsonl. It is not "right", but every device comes to the same answer with no clock, and that is what the rule is for.'),
-  ('Away for a year', 'One question for each page that changed, with a stamp for each shape. Then only the shapes that differ. Nothing gets longer with time, since there is no log to replay.'),
-  ('Deleted, and drawn on', 'The page, with the new drawing. The push finds it in the trash and brings it back, with its notebook if that was deleted. Work is worth more than a delete.'),
-  ('Why an id for an action', 'A shape carries its state: to take the same state twice changes nothing. An action is a step. I move a page to A, then to B. If the first one comes again, the page is back in A. So the step needs an id, and the Mac a memory of ids.'),
-  ('Back from the backup', '"It is not on the Mac, so it was deleted", and "it is confirmed, so it is safe there". Both were true until 9:00. The Mac says another id, so the iPad knows that it talks to a Mac with less memory. It counts nothing as confirmed, sends all it has, and the higher version of each shape wins. It keeps the new id at the end, so a round that is cut off starts again. The price: a page I deleted at 9:30 is back.')]),
- ('Saves, versions, ink, door', [
-  ('Flush before the rename', 'The disk may do the rename first and the bytes later. When the power goes in between, the name points at an empty file. The flush makes sure that the bytes are there before the name is.'),
-  ('Ten agents at once', 'All of them wait for one process. A save of 11 ms is about 90 a second, so saves are fine. Pictures of large pages are not: up to 0.4 s each, and nothing else runs. The fix is to make the whole picture in the second process.'),
-  ('A restore, and an iPad with edits', 'The old page, and my edits where they have a higher version. The restore adds only 1 to each version, so one drag offline is enough and mine wins. New shapes I drew offline are there too. So is a shape that the restore took away, if my version of it is higher.'),
-  ('I write on while it reads', 'None from the first answer: it is thrown away. When I rest for 0.9 s, all of the ink is asked again, old and new together. So a word is never read in two halves.')]))
 done()

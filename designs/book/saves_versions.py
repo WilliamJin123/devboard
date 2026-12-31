@@ -4,7 +4,7 @@
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path.home() / '.agents/skills/excalidraw-skill/scripts'))
-from board import arrow, box, choice, done, dot, entity, gate, head, mark, patterns, shape, table, text, top
+from board import arrow, box, choice, done, dot, edges, entity, gate, head, mark, patterns, shape, table, text, top
 
 here = 'Architecture/Devboard/Saves, versions, ink, door'
 top(here, 'devboard: saves, versions, ink, door', '$name=5 is a number you can change in the code, with its value now. A black dot is a pattern, listed at the end.')
@@ -72,6 +72,14 @@ P = [('Write aside, then rename', 'A reader finds the old file or the new one, n
  ('Undo by a new edit', 'The past is not changed. What was is written again, on top.', 'restore, src/server/history.ts'),
  ('A wall around the weak part', 'What can crash runs in its own process. We lose one answer.', 'src/server/handwriting.ts')]
 Y = patterns(Y + 80, P) + 20
-head(Y, '6. Ask yourself', 'The answers are at the end of Tables.')
-text(0, Y + 90, '1. Why flush the .tmp file before the rename? The rename is what counts.\n2. Ten agents draw at once. What gets slow first?\n3. I restore a page while the iPad is away with edits on it. What is on the page then?\n4. The reader takes 4 s, and I write on. Which words do I get?', 22)
+head(Y, '6. Edge case breakdown')
+edges(Y + 80, [
+ ('Why flush the .tmp file before the rename? The rename is what counts.',
+  'The disk may do the rename first and the bytes later. When the power goes in between, the name points at an empty file. The flush makes sure that the bytes are there before the name is.'),
+ ('Ten agents draw at once. What gets slow first?',
+  'All of them wait for one process. A save of 11 ms is about 90 a second, so saves are fine. Pictures of large pages are not: up to 0.4 s each, and nothing else runs. The fix is to make the whole picture in the second process.'),
+ ('I restore a page while the iPad is away with edits on it. What is on the page then?',
+  'The old page, and my edits where they have a higher version. The restore adds only 1 to each version, so one drag offline is enough and mine wins. New shapes I drew offline are there too. So is a shape that the restore took away, if my version of it is higher.'),
+ ('The reader takes 4 s, and I write on. Which words do I get?',
+  'None from the first answer: it is thrown away. When I rest for 0.9 s, all of the ink is asked again, old and new together. So a word is never read in two halves.')])
 done()

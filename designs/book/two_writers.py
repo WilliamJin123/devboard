@@ -4,7 +4,7 @@
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path.home() / '.agents/skills/excalidraw-skill/scripts'))
-from board import arrow, box, choice, done, dot, entity, gate, head, mark, patterns, shape, table, text, top
+from board import arrow, box, choice, done, dot, edges, entity, gate, head, mark, patterns, shape, table, text, top
 
 here = 'Architecture/Devboard/Two writers, no network'
 top(here, 'devboard: two writers, no network', '$name=5 is a number you can change in the code, with its value now. A black dot is a pattern, listed at the end.')
@@ -80,6 +80,16 @@ P = [('Last writer wins, for each shape', 'Here "last" means the most steps, not
  ('An id for the store', 'The same name, but not the same memory. A new id says so, and\nall that was "confirmed" is not.', 'store-id, frontend/src/macStore.ts'),
  ('Remember the delete', '"I do not have it" can mean two things. A small line for each\ndelete says which. It is called a tombstone.', 'deleted.jsonl, src/server/deleted.ts')]
 Y = patterns(Y + 80, P) + 20
-head(Y, '5. Ask yourself', 'The answers are at the end of Tables.')
-text(0, Y + 90, '1. I color a shape once at 10:00. An agent changed it twice at 9:00. Whose edit stays? Is that right?\n2. The iPad was away for a year. What does it cost to catch up?\n3. I delete a page, and another device draws on it with no network. What is left?\n4. Why does a page action need an id, when a shape does not?\n5. The Mac dies at 10:00, and comes back from its backup of 9:00. The iPad has all of it. What must it not believe?', 22)
+head(Y, '5. Edge case breakdown')
+edges(Y + 80, [
+ ('I color a shape once at 10:00. An agent changed it twice at 9:00. Whose edit stays? Is that right?',
+  'The agent\'s, with two steps. The rule counts steps, it does not know the time. Had I dragged it, mine: a drag is many steps. The other one is in conflicts.jsonl. It is not "right", but every device comes to the same answer with no clock, and that is what the rule is for.'),
+ ('The iPad was away for a year. What does it cost to catch up?',
+  'One question for each page that changed, with a stamp for each shape. Then only the shapes that differ. Nothing gets longer with time, since there is no log to replay.'),
+ ('I delete a page, and another device draws on it with no network. What is left?',
+  'The page, with the new drawing. The push finds it in the trash and brings it back, with its notebook if that was deleted. Work is worth more than a delete.'),
+ ('Why does a page action need an id, when a shape does not?',
+  'A shape carries its state: to take the same state twice changes nothing. An action is a step. I move a page to A, then to B. If the first one comes again, the page is back in A. So the step needs an id, and the Mac a memory of ids.'),
+ ('The Mac dies at 10:00, and comes back from its backup of 9:00. The iPad has all of it. What must it not believe?',
+  '"It is not on the Mac, so it was deleted", and "it is confirmed, so it is safe there". Both were true until 9:00. The Mac says another id, so the iPad knows that it talks to a Mac with less memory. It counts nothing as confirmed, sends all it has, and the higher version of each shape wins. It keeps the new id at the end, so a round that is cut off starts again. The price: a page I deleted at 9:30 is back.')])
 done()

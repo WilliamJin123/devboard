@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+# Devboard page "Architecture/Devboard/Saves, versions, ink, door": one save, a page of last week, handwriting, who may come in
+# redraw: ~/.agents/skills/excalidraw-skill/scripts/redraw.sh designs/book/saves_versions.py "Architecture/Devboard/Saves, versions, ink, door"
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path.home() / '.agents/skills/excalidraw-skill/scripts'))
+from board import arrow, box, choice, done, dot, entity, gate, head, mark, patterns, shape, table, text, top
+
+here = 'Architecture/Devboard/Saves, versions, ink, door'
+top(here, 'devboard: saves, versions, ink, door', '$name=5 is a number you can change in the code, with its value now. A black dot is a pattern, listed at the end.')
+
+# 1. one save
+Y = 150
+head(Y, '1. One save: on the disk, or it did not happen', 'The iPad forgets an edit once the Mac confirms it. So the Mac may only say yes when the disk has it.')
+A = Y + 150
+entity('pg', -8, A - 20, 'A page is a folder', 'canvas-state-v1.json   its shapes', 'page.json              id, order', 'blobs/                 its images', 'canvas-state.lock      whose it is', width=490)
+text(0, A + 185, 'Its name is the name of the folder.\nSo Finder, git and an agent see the\nsame notebooks as I do.', 18)
+r1, b1 = box('co', 560, A - 20, 'commit(change)', 'the page is fenced?   then 500\ncopy its shapes in memory\nmake the change in memory\nwrite a .tmp file, flush it to the disk\nrename it over the page file\nflush the folder\nthen tell: each open page,\n           and the timer of the versions\n\nit fails before the rename:\n    the copy comes back, 500\nit fails after the rename:\n    fenced, no more writes until a restart', width=500); arrow('pg', 'co'); dot(1, r1 - 30, A - 44); mark('A', 536, A - 44)
+text(560, b1 + 22, 'There is no "await" in it. So Node runs one save\nat a time, and no other request sees half of it.', 18)
+gate('lk', 1230, A + 60, 'whose page?', 'at the first use:\n1. the lock is free: take it\n2. its owner is dead: take it\n3. else: 500 for this page', 18); arrow('lk', 'co')
+t1 = table(1480, A - 20, [330, 380], [
+ ('while it writes .tmp', 'the old page. The iPad\nsends the edit again'),
+ ('after the rename', 'the new page. The iPad\nsends it again: no change'),
+ ('the file is broken', 'this page says 500,\nthe others work')], ('the Mac stops', 'then'))
+ya = choice('A', 2260, A - 20, 'Write the whole page for each dot?', 'yes, one file, each time', 'one rename is the whole trick. The file is always complete', 'the largest page takes 84 ms, and every other request waits', ['a row for each shape in SQLite: fast, but git and agents see one closed file', 'add each change to a log: it needs a reader, and a job that cuts it'], 'the log often says "Slow save", which it does above $slow=250 ms. So far: never')
+
+# 2. versions
+Y = max(b1 + 90, t1, ya, A + 330) + 60
+head(Y, '2. A page as it was last week', 'The pages were in git already, for the backup. So a version is a commit.')
+B = Y + 150
+shape('sa', 'service', 0, B, 'a save', width=190, height=90)
+shape('ti', 'clock', 330, B - 5, 'wait', width=90, height=110); arrow('sa', 'ti'); text(255, B + 160, '$quiet=3 min with no edit,\nor $steady=20 min of work', 18)
+shape('gi', 'database', 640, B - 10, 'git commit'); arrow('ti', 'gi'); text(590, B + 160, 'Page: its id. A new name\ndoes not break the trail.\nBy: tab, agent, or both.', 18); mark('B', 780, B - 34); dot(2, 600, B - 34)
+shape('gu', 'cloud', 1020, B - 10, 'GitHub'); arrow('gi', 'gu', 'each hour'); text(1010, B + 160, 'If the Mac dies: 80 min\nof work are gone at most.\nThe iPad still has them.', 18)
+r2, b2 = box('re', 1400, B - 20, 'restore(page, version)', 'make a version of today. No? Then stop\nfor each shape of the old version:\n    its version = the higher of both, + 1\nfor each shape that is new since then:\n    deleted, its version + 1\none save, tell each open page', width=500); arrow('gi', 're', via=(1000, B - 50)); dot(3, r2 - 30, B - 44)
+text(1400, b2 + 22, 'A restore is a set of new edits. So it wins the\nmerge on each device, also on one that is away.', 18)
+text(0, B + 260, 'A hole that this page found. Until Dec 31 the timer was only in memory. A restart in those 3 minutes, and\nthat page got no version until its next edit, or the night. Now each start makes the ones that are missing.', 18)
+yb = choice('B', 2260, B - 20, 'Where are the old versions?', 'in git: a commit for each page', 'no second store, and the backup has the history too', 'each version holds the whole page. The list of a page takes 0.2 s, and more with each commit', ['a table of copies: one more thing to back up', 'a log of all edits: it needs another way to merge'], 'the list takes 1 s, or the repo has 1 GB. Today 30 MB')
+
+# 3. ink
+Y = max(B + 330, b2 + 90, yb) + 60
+head(Y, '3. Handwriting to words', 'A web page gets the strokes of the Pencil, but nothing in it can read them. The Mac can.')
+C = Y + 160
+shape('st', 'notebook', 20, C, 'strokes'); text(0, C + 170, 'with Text in hand.\nA tap opens a text\nbox instead', 18)
+gate('re1', 400, C + 60, 'read now?', '1. the pen rests $rest=0.9 s\n2. nothing else moves\n3. it is more than a dot\n   or a line', 18); arrow('st', 're1')
+shape('li', 'service', 640, C, 'sort into lines,\non the iPad', width=260, height=100); arrow('re1', 'li')
+shape('in', 'chip', 1010, C - 10, 'read-ink'); arrow('li', 'in'); text(960, C + 170, 'A small program on the Mac,\nwith a reader that Apple\nkeeps private. 50 ms a line,\nkilled after $max=4 s', 18); mark('C', 1126, C - 34); dot(4, 966, C - 34)
+gate('sa2', 1430, C + 60, 'still the same?', '1. no new stroke since\n2. no ink moved or erased\n3. the pen is up', 18); arrow('in', 'sa2')
+shape('wo', 'service', 1690, C, 'words in, ink out,\none step to undo', width=300, height=100); arrow('sa2', 'wo')
+text(0, C + 300, 'A "no" at any place leaves the ink where it is. A new stroke while the Mac reads: the answer is thrown away, and all of it is asked again.', 18)
+yc = choice('C', 2260, C - 20, 'Who reads my handwriting?', 'a private part of macOS, in a program of its own', 'it reads strokes, in their order, not a picture. Nothing leaves the Mac', 'an update of macOS can take it away. English only, and not without the Mac', ['Vision, which Apple does document: it sees a picture, and got more words wrong', 'a small model in the page: 63 MB, and it made up words', 'a model in the cloud: not tried, my notes would leave the Mac'], 'Apple removes it, or I want it with no Mac')
+
+# 4. door
+Y = max(C + 340, yc) + 60
+head(Y, '4. The door', 'The server has two ports. One is for this Mac. The other one is all that the internet can reach.')
+D = Y + 170
+shape('ne', 'internet', 20, D - 10, 'the internet'); shape('tu', 'cloud', 300, D - 20, 'tunnel'); arrow('ne', 'tu')
+gate('g1', 660, D + 50, 'port 3102', '1. the right host name\n2. a change comes from\n   my own page\n3. a session that is live\nelse 421, 403, 401', 18); arrow('tu', 'g1')
+shape('sv', 'service', 960, D - 10, 'the server', width=260, height=110); arrow('g1', 'sv'); mark('D', 1190, D - 34)
+gate('g2', 1450, D + 50, 'port 3100', 'only from this Mac,\nand not from a web\npage of somebody else.\nNo sign-in', 18); shape('dr', 'terminal', 1680, D - 10, 'draw, agents'); arrow('dr', 'g2'); arrow('g2', 'sv')
+t4 = table(0, D + 250, [430, 1300], [
+ ('A new device', '"draw invite" on the Mac gives a code: one use, $valid=10 min. The device makes a passkey with it'),
+ ('Later', 'Face ID, then a session of 365 days. The Mac keeps only a hash of it'),
+ ('The iPad is lost', '"draw devices rm" ends its session and closes its sockets. The pages on it stay on it'),
+ ('Somebody guesses codes', '20 tries a minute from one address, then 429. A code has 11 letters')], ('when', 'then'))
+yd = choice('D', 2260, D - 20, 'Who may come in from outside?', 'who has a passkey, checked by our own server', 'no page of somebody else to sign in on. An ended session does not stop the pen', 'our own code to keep right. A stolen, open iPad is in until I remove it', ['Tailscale: a VPN that must stay on', 'the sign-in of Cloudflare: it was so until Dec 22. A month at most, and the app came up blank'], 'a second person needs in')
+
+Y = max(t4, yd) + 60
+head(Y, '5. Patterns')
+P = [('Write aside, then rename', 'A reader finds the old file or the new one, never half.', 'commitCanvasMutation, src/core/canvas-persistence.ts'),
+ ('Wait for quiet', 'Each edit starts the clock again. A second clock stops it\nfrom waiting for ever.', 'src/server/history.ts'),
+ ('Undo by a new edit', 'The past is not changed. What was is written again, on top.', 'restore, src/server/history.ts'),
+ ('A wall around the weak part', 'What can crash runs in its own process. We lose one answer.', 'src/server/handwriting.ts')]
+Y = patterns(Y + 80, P) + 20
+head(Y, '6. Ask yourself', 'The answers are at the end of Tables.')
+text(0, Y + 90, '1. Why flush the .tmp file before the rename? The rename is what counts.\n2. Ten agents draw at once. What gets slow first?\n3. I restore a page while the iPad is away with edits on it. What is on the page then?\n4. The reader takes 4 s, and I write on. Which words do I get?', 22)
+done()

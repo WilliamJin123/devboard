@@ -37,7 +37,7 @@ Each choice as problem → card, oldest first, by area. Indented: a later card t
 - **2026-10-15** An iPad canvas the owner and Claude Code sessions draw on together, kept on disk.
   → [Fork mcp_excalidraw into app/, history kept, upstream as a remote](decisions/2026-10-15-fork-mcp-excalidraw.md)
 - **2026-10-22** The canvas, the tunnel and the backup must be up at login and restart on exit, reading files in ~/Documents.
-  → [Three launchd agents, each `node agent.mjs <mode>`](decisions/2026-10-22-launchd-node-agents.md)
+  → [Four launchd agents, each `node agent.mjs <mode>`](decisions/2026-10-22-launchd-node-agents.md)
 
 ## Sync
 

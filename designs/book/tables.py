@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+# Devboard page "Architecture/Devboard/Tables": states, numbers, addresses, code, failures, choices, weak spots, answers. Look things up here
+# redraw: ~/.agents/skills/excalidraw-skill/scripts/redraw.sh designs/book/tables.py "Architecture/Devboard/Tables"
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path.home() / '.agents/skills/excalidraw-skill/scripts'))
+from board import answers, choices, done, head, table, top
+
+here = 'Architecture/Devboard/Tables'
+top(here, 'devboard: tables', 'To look things up. The pictures are on the other pages.')
+
+Y = 150
+head(Y, 'States')
+a = table(0, Y + 70, [330, 250, 640], [
+ ('a shape: confirmed', 'waiting', 'any edit on this device. The version goes up'),
+ ('waiting', 'confirmed', 'the Mac lists it in "applied"'),
+ ('waiting', 'replaced', 'the Mac has a newer one. Both go to conflicts.jsonl'),
+ ('confirmed', 'gone', 'the Mac does not have it any more'),
+ ('a page: live', 'in the trash', 'a delete'),
+ ('in the trash', 'live', 'Undo, or a push from a device that drew on it')], ('from', 'to', 'when'))
+b = table(1340, Y + 70, [360, 250, 670], [
+ ('the page on screen: loading', 'ready', 'pulled and merged. Now a push may go'),
+ ('loading', 'failed', 'the Mac said no. Again after 5 s'),
+ ('ready', 'loading', 'I turn the page, or the line is gone'),
+ ('a page on the Mac: open', 'closed', '24 are open, and this one rested for 10 min'),
+ ('open', 'fenced', 'the disk failed after the rename. Until a restart'),
+ ('a page action: waits', 'done', 'it ran, or it was refused with a reason')], ('from', 'to', 'when'))
+
+Y = max(a, b) + 60
+head(Y, 'Numbers', 'All are in the code. The time before a version can also be set from outside: DEVBOARD_HISTORY_QUIET_MS.')
+a = table(0, Y + 100, [430, 270, 520], [
+ ('an edit, to the copy here', '0.4 s', 'After the pen lifts, or the app hides'),
+ ('an edit, to the Mac', '1.2 s', 'After the last change'),
+ ('a push that is refused', '3 to 30 s', 'Doubles each time'),
+ ('connect again', '0.5 to 15 s', 'Doubles. At once when the network is back'),
+ ('one request', '10 s', 'And 1 s more for each 100 KB that goes up'),
+ ('pages, images, small pictures', '4, 6, 8', 'At the same time, in a sync'),
+ ('pages in memory', '12', 'On the iPad. A turn is then instant')], ('what', 'now', ''))
+b = table(1340, Y + 100, [430, 330, 540], [
+ ('one request, at most', '10 MB', 'Else 413. A push goes in parts of 5 MB'),
+ ('a slow save', '250 ms', 'A line in the log'),
+ ('a version', '3 min, 20 min', 'Quiet, or steady work'),
+ ('notebooks in notebooks', '4 deep', 'And a page in the last one'),
+ ('a page name', '48 letters', 'What a folder can be called'),
+ ('page actions it remembers', '5,000', 'The last lines of ops.jsonl'),
+ ('notes it keeps', '200', 'For a session that was not listening')], ('what', 'now', ''))
+
+Y = max(a, b) + 60
+head(Y, 'Addresses, and code')
+a = table(0, Y + 70, [530, 690], [
+ ('POST /api/elements/push', 'Shapes a device changed. Only a canvas may call it'),
+ ('POST /api/projects/scene', 'What is different on a page'),
+ ('POST /api/tree/ops', 'A list of page actions'),
+ ('POST /api/elements, /batch', 'An agent draws. PUT and DELETE change one'),
+ ('POST /api/export/image', 'A picture of a page, made with no browser'),
+ ('POST /api/history/restore', 'A version comes back'),
+ ('POST /api/notify, GET /api/events', 'A note goes in, a session has it'),
+ ('POST /api/handwriting', 'Strokes in, words out'),
+ ('the socket: /?scene=pull&page=', 'What changes on one page, as it happens')], ('address', 'what it does'))
+b = table(1340, Y + 70, [430, 850], [
+ ('app/src/server.ts', 'Start, both ports, which page a request is about'),
+ ('app/src/server/elements.ts', 'The merge, and all that an agent may do to a shape'),
+ ('app/src/server/tree.ts, boards.ts', 'Page actions. Folders, ids, open pages'),
+ ('app/src/server/history.ts', 'Versions and restore'),
+ ('app/src/server/door.ts', 'Both ports, passkeys, sessions'),
+ ('app/src/core/canvas-persistence.ts', 'One save. The lock'),
+ ('app/frontend/src/useScene.ts', 'The page on screen, and its sync'),
+ ('app/frontend/src/device.ts', 'All other pages, and their sync'),
+ ('bin/draw, agent.mjs', 'The command of the agents. The 4 jobs of the Mac')], ('file', 'what it holds'))
+
+Y = max(a, b) + 60
+head(Y, 'When something fails')
+a = table(0, Y + 70, [430, 780], [
+ ('The Mac sleeps', 'I draw on. No agents, no handwriting, no old versions'),
+ ('The server stops', 'launchd starts it again. The iPad connects, and pulls'),
+ ('The file of one page is broken', 'That page says 500. The backup at night stops too'),
+ ('The disk of the Mac is full', 'No save, no yes. The edits wait on the iPad')], ('what', 'then'))
+b = table(1340, Y + 70, [430, 850], [
+ ('The Mac is gone', 'Clone the pages from GitHub. A test reads each one back'),
+ ('The iPad is gone', 'What was not sent yet is gone. A new one pulls every page'),
+ ('A picture crashes', 'It is made in a process of its own. One error'),
+ ('A bad build', 'git revert, npm run build, ./install.sh')], ('what', 'then'))
+
+Y = max(a, b) + 60
+head(Y, 'More choices')
+a = choices(Y + 70, [
+ ('How does a note reach an agent?', 'the session listens to a stream, and the Mac keeps the last 200', 'a session that was away gets what it missed. Nobody asks in a loop', 'a session that never listens never gets it', 'push it into the session: Claude Code has no way in for that', 'it gets one'),
+ ('How is a page shown to an agent?', 'the exporter of Excalidraw runs in the server, and a second process makes the PNG', 'it works with no browser open, and looks like the page', 'the first half holds up the server: 30 ms, or 0.4 s for the largest page', 'ask an open tab: slow, and there may be none', 'pictures hold up my pen'),
+ ('Where are the videos?', 'one file for each, named by the hash of what is in it. The page has a link', 'the same video is stored once. A page opens without it', 'nothing deletes a video that no page uses. 43 so far, 16 MB', ['inside the page: each open loads all of it', 'YouTube or S3: they leave the Mac'], 'the pages and videos come near 1 GB in git', True),
+ ('Lists, bold words, links', 'plain letters in the text. Bold and links are places in it', 'the merge, the search and the agents needed no change', 'another program shows the words without the look', 'a real text editor inside a shape: a second kind of text for all parts', 'I want headings or tables in a text'),
+ ('A chapter of a notebook', 'a notebook in a notebook', 'one kind of folder, and an agent sees the place in the name', 'a loose page cannot stand between two chapters', ['a third kind of thing: each action needs it too', 'marks on pages: a move breaks them'], 'I miss loose pages between chapters'),
+ ('My rough work, and agents', 'a frame called "Scratch". The server leaves out what is in it', 'I decide on the canvas, with a name', 'it stops an honest agent only. The file is on the same Mac', 'a page that agents cannot read: too large for one rough corner', 'something in it must stay secret')])
+
+Y = a
+head(Y, 'Weak today', 'What I would work on next.')
+a = table(0, Y + 100, [650, 1500], [
+ ('A backup that fails is quiet', 'It is a line in a log. A git that was killed can leave its lock file, and then no page gets a version.\nThe list of sessions on the iPad could say "no backup since Monday"'),
+ ('A shape is one value', 'I move it, an agent colors it: one is lost from the page, though both fit. A version for each field would keep both'),
+ ('conflicts.jsonl has no reader', 'The lost edit is safe, but nobody tells me that there is one'),
+ ('The Mac forgets what was deleted', 'An old device can bring a shape back. A list of deleted ids, kept for 90 days, would settle it'),
+ ('A page action that meets a full disk', 'It is dropped with a message, not kept for later'),
+ ('One process does all', 'Ten agents that draw and look at large pages hold each other up, and my pen\'s saves too')], ('what', 'why it matters'))
+
+answers(a + 60,
+ ('Two writers, no network', [
+  ('One edit at 10:00, two at 9:00', 'The agent\'s, with two edits. The rule counts edits, it does not know the time. Mine is in conflicts.jsonl. It is not "right", but every device comes to the same answer with no clock, and that is what the rule is for.'),
+  ('Away for a year', 'One question for each page that changed, with a stamp for each shape. Then only the shapes that differ. Nothing gets longer with time, since there is no log to replay.'),
+  ('Deleted, and drawn on', 'The page, with the new drawing. The push finds the page in the trash and brings it back. Work is worth more than a delete.'),
+  ('Why an id for an action', 'A shape carries its state: to take the same state twice changes nothing. "Make a page" is a step. Twice, it makes two pages. So the step needs an id, and the Mac a memory of ids.')]),
+ ('Saves, versions, ink, door', [
+  ('Flush before the rename', 'The disk may do the rename first and the bytes later. When the power goes in between, the name points at an empty file. The flush makes sure that the bytes are there before the name is.'),
+  ('Ten agents at once', 'All of them wait for one process. A save of 11 ms is about 90 a second, so saves are fine. Pictures of large pages are not: up to 0.4 s each, and nothing else runs. The fix is to make the whole picture in the second process.'),
+  ('A restore, and an iPad with edits', 'The old page, and my edits where they have a higher version. The restore adds 1 to each version. If I changed a shape three times offline, mine wins. New shapes I drew offline are there too.'),
+  ('I write on while it reads', 'None from the first answer: it is thrown away. When I rest for 0.9 s, all of the ink is asked again, old and new together. So a word is never read in two halves.')]))
+done()

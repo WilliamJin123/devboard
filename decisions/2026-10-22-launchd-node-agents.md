@@ -1,5 +1,5 @@
 ---
-title: "Three launchd agents, each `node agent.mjs <mode>`"
+title: "Four launchd agents, each `node agent.mjs <mode>`"
 status: current
 date: 2026-10-22
 area: Runtime

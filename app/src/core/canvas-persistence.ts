@@ -840,7 +840,8 @@ function requireInitializedState(): void {
   }
 }
 
-export function commitCanvasMutation<T>(mutate: () => T): T {
+/** `changed`: asked after `mutate`. No: nothing is written, and nobody is told. */
+export function commitCanvasMutation<T>(mutate: () => T, changed: () => boolean = () => true): T {
   const statePath = durableStatePath()
   if (!statePath) {
     const value = mutate()
@@ -859,6 +860,7 @@ export function commitCanvasMutation<T>(mutate: () => T): T {
   let value: T
   try {
     value = mutate()
+    if (!changed()) return value
     fillMissingIndices()
   } catch (error) {
     restoreRuntimeState(backup)

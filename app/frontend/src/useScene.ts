@@ -38,7 +38,7 @@ import {
 import { thumbFromCanvas } from './thumbs'
 import { canvasFontsLoaded, fontsFor, haveFonts, preloadCanvasFonts } from './utils/fonts'
 import type { ServerElement } from './utils/scene'
-import { assertScenePreserved, cleanElementForExcalidraw, prepareServerScene } from './utils/scene'
+import { assertScenePreserved, cleanElementForExcalidraw, LAST_NONCE, prepareServerScene } from './utils/scene'
 import { rememberView, viewFor } from './view'
 import { applyViewport } from './viewport'
 
@@ -324,6 +324,11 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
           a.getAppState(),
         )
       : prepared
+    const won = new Map(merged.map(el => [el.id, stamp(el)]))
+    keepBeaten(
+      id,
+      local.filter(el => won.has(el.id) && won.get(el.id) !== stamp(el)),
+    )
     show(id, merged, generation, files)
     // Acked: what the Mac holds. Labels made here from an agent's shape are not on the Mac yet: they go up.
     const fromMac = new Map(incoming.map(el => [el.id, stamp(el)]))
@@ -468,9 +473,16 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
 
   // ---- edits: from the Mac one by one, and up to the Mac
 
+  // Edits made here that a newer one from the Mac replaces. The Mac refuses them too, and keeps both in
+  // conflicts.jsonl, as it does for a push that loses.
+  const keepBeaten = (id: string, beaten: ExcalidrawElement[]): void => {
+    const his = beaten.filter(el => el.versionNonce !== LAST_NONCE) // not a label this tab made
+    if (his.length) void pushElements(id, his, macFilesRef.current).catch(() => {})
+  }
+
   // An element this device changed and not sent yet stays when it is the newer one; the echo of our own
   // push is a no-op.
-  const mergeRemote = (incoming: Partial<ExcalidrawElement>[]): void => {
+  const mergeRemote = (incoming: Partial<ExcalidrawElement>[], known = false): void => {
     const a = apiRef.current,
       id = shownRef.current
     if (!a || !id || !incoming.length) return
@@ -478,6 +490,7 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
     const newer = (x: Partial<ExcalidrawElement>, y: ExcalidrawElement) =>
       (x.version ?? 0) > y.version || (x.version === y.version && (x.versionNonce ?? 0) < y.versionNonce)
     const take = new Map<string, Partial<ExcalidrawElement>>()
+    const beaten: ExcalidrawElement[] = []
     for (const el of incoming) {
       if (!el.id) continue
       const cur = current.get(el.id)
@@ -485,11 +498,15 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
         ackedRef.current.set(cur.id, stamp(cur))
         continue
       }
-      if (cur && isPending(cur) && !newer(el, cur)) continue
+      if (cur && isPending(cur)) {
+        if (!newer(el, cur)) continue
+        beaten.push(cur)
+      }
       if (!cur && el.isDeleted) continue
       take.set(el.id, el)
       ackedRef.current.set(el.id, stamp(el))
     }
+    if (!known) keepBeaten(id, beaten)
     if (!take.size) return
     const next: Partial<ExcalidrawElement>[] = []
     for (const el of a.getSceneElements()) {
@@ -531,7 +548,7 @@ export function useScene(api: ExcalidrawImperativeAPI | null) {
       if (!r.ok) throw new Error(r.data.error ?? `HTTP ${r.status}`)
       if (shownRef.current !== id) return syncSoon(0) // turned meanwhile: the copy syncs on its own
       for (const x of r.data.applied) ackedRef.current.set(x.id, stamp(x))
-      if (r.data.rejected.length) mergeRemote(r.data.rejected.map(cleanElementForExcalidraw))
+      if (r.data.rejected.length) mergeRemote(r.data.rejected.map(cleanElementForExcalidraw), true)
       refusalsRef.current = 0
       setRefused(false)
       saveCopy(true)

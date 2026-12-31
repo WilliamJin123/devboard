@@ -38,8 +38,13 @@ const notes: Note[] = (() => {
     return projectFs
       .readFileSync(NOTES_FILE, 'utf8')
       .split('\n')
-      .filter(Boolean)
-      .map(l => JSON.parse(l))
+      .flatMap(l => {
+        try {
+          return l ? [JSON.parse(l) as Note] : []
+        } catch {
+          return [] // cut off by a crash: the others count
+        }
+      })
       .slice(-200)
   } catch {
     return []
@@ -163,7 +168,8 @@ export function mountNotes(app: Express): void {
     if (notes.length > 200) notes.splice(0, notes.length - 200)
     if (NOTES_FILE) {
       try {
-        projectFs.writeFileSync(NOTES_FILE, `${notes.map(n => JSON.stringify(n)).join('\n')}\n`)
+        projectFs.writeFileSync(`${NOTES_FILE}.tmp`, `${notes.map(n => JSON.stringify(n)).join('\n')}\n`)
+        projectFs.renameSync(`${NOTES_FILE}.tmp`, NOTES_FILE)
       } catch (e) {
         logger.warn('Could not write notes file', e)
       }

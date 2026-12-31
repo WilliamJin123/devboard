@@ -5,6 +5,7 @@ import logger from '../logger.js'
 import type { ExcalidrawFile } from '../types.js'
 import { fail, mutationErrorStatus } from './reply.js'
 import { boardFile } from './scene.js'
+import { filesHidden } from './scratch.js'
 import { broadcast } from './ws.js'
 
 function prepareFileWrites(fileList: unknown[]): ExcalidrawFile[] {
@@ -78,8 +79,10 @@ export function mountFiles(app: Express): void {
   // ─── Files API (for image elements) ───────────────────────────
   // GET all files
   app.get('/api/files', (req: Request, res: Response) => {
-    if (req.query.only === 'ids') return void res.json({ ids: [...board().files.keys()] })
-    res.json({ files: Object.fromEntries(board().files) })
+    const hidden = filesHidden(req)
+    const files = [...board().files].filter(([id]) => !hidden.has(id))
+    if (req.query.only === 'ids') return void res.json({ ids: files.map(([id]) => id) })
+    res.json({ files: Object.fromEntries(files) })
   })
 
   // Local patch: one image as raw bytes. An id never changes its bytes (see prepareFileWrites): cache forever.

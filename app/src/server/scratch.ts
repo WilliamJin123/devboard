@@ -39,6 +39,15 @@ export function visibleTo<T extends { id: string }>(req: Request, list: T[]): T[
   const hidden = scratchHidden()
   return hidden.size ? list.filter(e => !hidden.has(e.id)) : list
 }
+// Images only scratch work uses. An agent gets neither the bytes nor the ids.
+export function filesHidden(req: Request): Set<string> {
+  const hidden = isTab(req) ? new Set<string>() : scratchHidden()
+  if (!hidden.size) return new Set()
+  const used = (inside: boolean) =>
+    [...board().elements.values()].flatMap(e => (e.fileId && hidden.has(e.id) === inside ? [String(e.fileId)] : []))
+  const seen = new Set(used(false))
+  return new Set(used(true).filter(id => !seen.has(id)))
+}
 // An agent may not read, change or delete scratch work, nor move or delete a scratch frame.
 export function scratchBlock(req: Request, res: Response, id: string, write: boolean): boolean {
   if (isTab(req)) return false

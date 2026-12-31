@@ -313,6 +313,65 @@ const tests = {
     assert.equal(r.rejected.length, 1)
     assert.match(fs.readFileSync(path.join(projects, '.tree/conflicts.jsonl'), 'utf8'), new RegExp(id))
   },
+  'a push that changes nothing writes nothing': async () => {
+    const id = uuid()
+    await ops({ do: 'create', id, kind: 'page', name: 'Twice', parent: null })
+    const body = { elements: [rect('t1', { version: 3, versionNonce: 5 })] }
+    const push = tab => call('/api/elements/push', { method: 'POST', board: id, tab, body })
+    const { rev } = await push(true)
+    const again = await push(true)
+    assert.deepEqual([again.applied.length, again.rev], [1, rev])
+    assert.equal(Math.round(fs.statSync(path.join(projects, 'Twice/canvas-state-v1.json')).mtimeMs), rev)
+    assert.equal((await push(false)).status, 403)
+  },
+  'a push over 10 MB says so': async () => {
+    const body = { elements: [rect('big', { version: 1, name: 'x'.repeat(11e6) })] }
+    assert.equal((await call('/api/elements/push', { method: 'POST', board: 'main', tab: true, body })).status, 413)
+  },
+  'scratch work: an agent does not see it, its images, or write over it': async () => {
+    const id = uuid()
+    await ops({ do: 'create', id, kind: 'page', name: 'Rough', parent: null })
+    const v = { version: 1, versionNonce: 5 }
+    const PIXEL = 'data:image/png;base64,iVBORw0KGgo='
+    const files = ['in', 'out'].map(f => ({ id: f, dataURL: PIXEL, mimeType: 'image/png', created: 1 }))
+    await call('/api/files', { method: 'POST', board: id, tab: true, body: { files } })
+    const elements = [
+      { ...rect('area', { ...v, width: 100, height: 100 }), type: 'frame', name: 'Scratch' },
+      rect('idea', { ...v, x: 20 }),
+      { ...rect('pic', { ...v, x: 40, fileId: 'in' }), type: 'image' },
+      { ...rect('shown', { ...v, x: 400, fileId: 'out' }), type: 'image' },
+    ]
+    const r = await call('/api/elements/push', { method: 'POST', board: id, tab: true, body: { elements } })
+    assert.equal(r.applied?.length, 4, JSON.stringify(r))
+    const ids = async tab => (await call('/api/elements', { board: id, tab })).elements.map(e => e.id).sort()
+    assert.deepEqual(await ids(false), ['area', 'shown'])
+    assert.deepEqual((await call('/api/files?only=ids', { board: id })).ids, ['out'])
+    assert.deepEqual((await call('/api/files?only=ids', { board: id, tab: true })).ids, ['in', 'out'])
+    const add = (url, body) => call(url, { method: 'POST', board: id, body }).then(x => x.status)
+    assert.equal(await add('/api/elements', rect('idea')), 404)
+    assert.equal(await add('/api/elements/batch', { elements: [rect('new'), rect('area')] }), 403)
+    // an agent brings its export back: the frame in it is ours, and stays
+    assert.equal(await add('/api/elements/batch', { replace: true, elements: [rect('area'), rect('new')] }), 200)
+    assert.deepEqual(await ids(true), ['area', 'idea', 'new', 'pic'])
+    const frame = (await call('/api/elements', { board: id, tab: true })).elements.find(e => e.id === 'area')
+    assert.equal(frame.type, 'frame')
+  },
+  'a stop before the version: the next start makes it': async () => {
+    const id = uuid()
+    await ops({ do: 'create', id, kind: 'page', name: 'Cut off', parent: null })
+    await call('/api/elements', { method: 'POST', board: id, body: rect('c1') })
+    fs.appendFileSync(path.join(root, 'notes.jsonl'), '{"id":1,"to":"","text":"kept"}\n{"id":2,"te')
+    child.kill('SIGKILL') // before its 150 ms are over
+    await new Promise(done => child.once('exit', done))
+    await start()
+    await until('its version', async () => (await call(`/api/history?page=${id}`, { tab: true })).versions.length)
+    await call('/api/notify', { method: 'POST', board: 'main', body: { text: 'after' } })
+    const notes = fs.readFileSync(path.join(root, 'notes.jsonl'), 'utf8').trim().split('\n')
+    assert.deepEqual(
+      notes.map(l => JSON.parse(l).text),
+      ['kept', 'after'],
+    )
+  },
   'history: versions survive a rename, and a restore wins': async () => {
     const id = uuid()
     await ops({ do: 'create', id, kind: 'page', name: 'Draft', parent: null })
@@ -355,6 +414,17 @@ const tests = {
       [['h1', 8]],
     )
     assert.equal((await call('/api/history?page=x', {})).status, 403)
+    await until('the restore, by him', async () => {
+      const [last] = await list()
+      return /^restore/.test(last.note) && last.by.join() === 'tab'
+    })
+    // git cannot keep today's page: nothing is brought back
+    const lock = path.join(projects, '.git/index.lock')
+    fs.writeFileSync(lock, '')
+    const no = await call('/api/history/restore', { method: 'POST', tab: true, body: { page: id, sha: first.sha } })
+    fs.rmSync(lock)
+    assert.equal(no.status, 500)
+    assert.equal((await call('/api/elements', { board: id })).elements[0].version, 8)
   },
   'an empty text or a line with no points does not stop the picture of its page': async () => {
     await call('/api/projects/open', { method: 'POST', body: { name: 'Blank' } })

@@ -3,7 +3,7 @@
 // Design: designs/2026-12-22-ipad-notebooks.md (3).
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import { useSyncExternalStore } from 'react'
-import { fetchJson, getBlob, on, post, postBinary, postJson, type Reply } from './api'
+import { failure, fetchJson, getBlob, on, post, postBinary, postJson, Refused, type Reply } from './api'
 import { act, flush, orderAfter, type PageNode, pullPages, setUnsentIn, tree, unsentDeleted } from './pages'
 import {
   dropReplica,
@@ -83,6 +83,21 @@ export type Pushed = {
   rejected: ServerElement[]
   error?: string
 }
+const PUSH_CHARS = 5_000_000 // the Mac takes 10 MB at once
+function parts(sent: readonly ExcalidrawElement[]): ExcalidrawElement[][] {
+  const all: ExcalidrawElement[][] = [[]]
+  let size = 0
+  for (const el of sent) {
+    const more = JSON.stringify(el).length
+    if (size && size + more > PUSH_CHARS) {
+      all.push([])
+      size = 0
+    }
+    size += more
+    all.at(-1)?.push(el)
+  }
+  return all
+}
 /** Send elements of a page, their images first, so no element points at a missing file. */
 export async function pushElements(
   page: string,
@@ -103,11 +118,19 @@ export async function pushElements(
         on(page),
       )
       if (up.status === 404) return { ok: false, status: 404, data: { applied: [], rejected: [] } } // no such page
-      if (!up.ok) throw new Error(`Image upload failed: HTTP ${up.status}`)
+      if (!up.ok) throw new Refused(`Image upload failed: HTTP ${up.status}`)
       there.add(id)
     }
   }
-  return post<Pushed>('/api/elements/push', { elements: sent }, on(page))
+  const data: Pushed = { applied: [], rejected: [] }
+  let last: Reply<Pushed> = { ok: true, status: 200, data }
+  for (const elements of parts(sent)) {
+    last = await post<Pushed>('/api/elements/push', { elements }, on(page))
+    if (!last.ok) return last // what went up before is there; it goes again and changes nothing
+    data.applied.push(...last.data.applied)
+    data.rejected.push(...last.data.rejected)
+  }
+  return { ...last, data }
 }
 
 const newer = (a: { version?: number; versionNonce?: number }, b: ExcalidrawElement) =>
@@ -118,7 +141,7 @@ async function pushCopy(page: string): Promise<void> {
   const sent = copy ? pendingIn(copy) : []
   if (copy && sent.length) {
     const r = await pushElements(page, sent)
-    if (!r.ok) throw new Error(r.data.error ?? `HTTP ${r.status}`)
+    if (!r.ok) throw failure(r)
     const acked = { ...copy.acked }
     for (const a of r.data.applied) acked[a.id] = stamp(a)
     // the losers: the pull that follows brings the Mac's version
@@ -314,8 +337,19 @@ export function syncDevice(): Promise<void> {
       do {
         again = false
         if (!(await flush())) return
-        for (let held = unsentDeleted(); held.length; held = unsentDeleted()) {
-          for (const page of held) await pushCopy(page)
+        const refused = new Set<string>() // these wait for the next run; the other pages do not wait with them
+        const each = async (page: string, run: () => Promise<void>): Promise<void> => {
+          try {
+            await run()
+          } catch (error) {
+            if (!(error instanceof Refused)) throw error // no answer: the whole run waits
+            console.warn('The Mac refused a page; it goes again:', page, error)
+            refused.add(page)
+          }
+        }
+        const deleted = () => unsentDeleted().filter(page => !refused.has(page))
+        for (let held = deleted(); held.length; held = deleted()) {
+          for (const page of held) await each(page, () => pushCopy(page))
           if (!(await flush())) return
         }
         await pullPages()
@@ -331,7 +365,7 @@ export function syncDevice(): Promise<void> {
               continue
             }
           }
-          await pushCopy(page)
+          if (!refused.has(page)) await each(page, () => pushCopy(page))
           await calm()
         }
         const pages = tree()
@@ -349,8 +383,10 @@ export function syncDevice(): Promise<void> {
         await together(8, pages, n => syncThumb(n).catch(() => {}))
         await together(4, old, async n => {
           await calm()
-          if (n.id !== onScreen() && (await pullCopy(n))) changed.add(n.id)
-          set({ kept: ++have })
+          await each(n.id, async () => {
+            if (n.id !== onScreen() && (await pullCopy(n))) changed.add(n.id)
+            set({ kept: ++have })
+          })
         })
         for (const n of pages) await syncThumb(n).catch(() => {})
         void drawLater(pages, changed) // all pages are here; their pictures take longer
@@ -360,6 +396,7 @@ export function syncDevice(): Promise<void> {
           const id = key.slice('page:'.length)
           if (!live.has(id) && !state.waiting.has(id) && id !== onScreen()) await dropReplica(id)
         }
+        if (refused.size) syncSoon(SYNC_AGAIN_MS)
       } while (again)
     } catch (error) {
       console.log('Sync stopped; it starts again when the Mac answers:', error)

@@ -377,6 +377,8 @@ const byIndex = <T extends { index?: unknown }>(list: readonly T[]): T[] =>
       : 0,
   )
 
+/** Loses every tie (the lower nonce wins): for what a tab makes by itself. */
+export const LAST_NONCE = 2 ** 31 - 1
 export const prepareServerScene = (
   elements: readonly Partial<ExcalidrawElement>[],
   opts: {
@@ -493,7 +495,7 @@ export const prepareServerScene = (
     if (from && Number.isFinite(from.version)) {
       const edit = expanded(el.type === 'text' ? el.containerId : el.id)
       el.version = (from.version as number) + (edit ? 1 : 0)
-      el.versionNonce = edit ? 2 ** 31 - 1 : (from.versionNonce ?? 0)
+      el.versionNonce = edit ? LAST_NONCE : (from.versionNonce ?? 0)
     }
   }
   return restored

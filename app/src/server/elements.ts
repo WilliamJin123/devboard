@@ -22,7 +22,7 @@ import {
 import { boardName, PROJECTS_DIR, treeFile } from './boards.js'
 import { asStored, dependents, follow, freshNonce } from './follow.js'
 import { fail, mutationErrorStatus } from './reply.js'
-import { scratchBlock, scratchKept, visibleTo } from './scratch.js'
+import { isTab, scratchBlock, scratchKept, visibleTo } from './scratch.js'
 import { broadcast } from './ws.js'
 
 function normalizeLineBreakMarkup(text: string): string {
@@ -359,6 +359,7 @@ export function mountElements(app: Express): void {
       const made = asStored({ id, ...params, fontFamily: normalizeFontFamily(params.fontFamily) })
       resolveArrowBindings(made)
       const [element] = made as [ServerElement]
+      if (made.some(e => scratchBlock(req, res, e.id, true))) return
       const gone = commitCanvasMutation(() => store(made))
 
       // Broadcast to all connected clients
@@ -613,6 +614,7 @@ export function mountElements(app: Express): void {
         return fail(res, 400, 'replace must be a boolean')
       }
 
+      const kept = replace ? scratchKept(req) : []
       const createdElements: ServerElement[] = []
       // only a restore or an import replaces a board
       const schema = replace || loaded === true ? LoadedElementSchema : CreateElementSchema
@@ -621,14 +623,15 @@ export function mountElements(app: Express): void {
         const params = schema.parse(elementData)
         // Prioritize passed ID (for MCP sync), otherwise generate new ID
         const id = params.id || generateId()
+        if (kept.some(e => e.id === id)) return // an export holds the scratch frame: ours stays
         createdElements.push(...asStored({ id, ...params, fontFamily: normalizeFontFamily(params.fontFamily) }))
       })
 
       // Fully prepare the batch before mutating storage. Replacement imports do
       // not resolve bindings against elements that are about to be discarded.
       resolveArrowBindings(createdElements, !replace)
+      if (createdElements.some(e => scratchBlock(req, res, e.id, true))) return
 
-      const kept = replace ? scratchKept(req) : []
       const replacedCount = replace ? board().elements.size - kept.length : 0
       const gone = commitCanvasMutation(() => {
         if (replace) {
@@ -784,6 +787,7 @@ export function mountElements(app: Express): void {
   })
 
   app.post('/api/elements/push', (req: Request, res: Response) => {
+    if (!isTab(req)) return fail(res, 403, 'canvas tab only') // the losers it sends back may be scratch work
     try {
       const incoming: unknown = req.body?.elements
       if (!Array.isArray(incoming) || !incoming.every(isPushedElement)) {
@@ -793,41 +797,44 @@ export function mountElements(app: Express): void {
       const rejected: ServerElement[] = []
       const lost: ServerElement[] = [] // the tab's edits a newer one beat
       const changed: ServerElement[] = []
-      commitCanvasMutation(() => {
-        for (const el of incoming) {
-          const cur = board().elements.get(el.id)
-          const nonce = (e: { versionNonce?: number }) => e.versionNonce ?? 0
-          const curVersion = cur?.version ?? 0 // every stored element carries one
-          const same = cur && curVersion === el.version && nonce(cur) === nonce(el)
-          const wins = !cur || el.version > curVersion || (el.version === curVersion && nonce(el) < nonce(cur))
-          if (!same && !wins) {
-            rejected.push(cur)
-            lost.push(el)
-            continue
-          }
-          const box = el.type === 'text' && el.containerId ? board().elements.get(el.containerId) : undefined
-          // The box beat the tab's: its label may say something else now. The tab makes the text again from it.
-          if (box?.label && !el.isDeleted && lost.some(l => l.id === box.id)) continue
-          applied.push({ id: el.id, version: el.version, versionNonce: nonce(el) })
-          if (same) continue
-          if (el.isDeleted) {
-            if (cur) {
-              board().elements.delete(el.id)
-              changed.push(el)
+      commitCanvasMutation(
+        () => {
+          for (const el of incoming) {
+            const cur = board().elements.get(el.id)
+            const nonce = (e: { versionNonce?: number }) => e.versionNonce ?? 0
+            const curVersion = cur?.version ?? 0 // every stored element carries one
+            const same = cur && curVersion === el.version && nonce(cur) === nonce(el)
+            const wins = !cur || el.version > curVersion || (el.version === curVersion && nonce(el) < nonce(cur))
+            if (!same && !wins) {
+              rejected.push(cur)
+              lost.push(el)
+              continue
             }
-            continue
+            const box = el.type === 'text' && el.containerId ? board().elements.get(el.containerId) : undefined
+            // The box beat the tab's: its label may say something else now. The tab makes the text again from it.
+            if (box?.label && !el.isDeleted && lost.some(l => l.id === box.id)) continue
+            applied.push({ id: el.id, version: el.version, versionNonce: nonce(el) })
+            if (same) continue
+            if (el.isDeleted) {
+              if (cur) {
+                board().elements.delete(el.id)
+                changed.push(el)
+              }
+              continue
+            }
+            const next: ServerElement = { ...el, syncedAt: new Date().toISOString(), source: 'frontend_push' }
+            board().elements.set(el.id, next)
+            changed.push(next)
+            // A real label now exists: the container drops its skeleton label, or the next load makes it twice.
+            if (box?.label) {
+              const { label: _label, ...rest } = box
+              board().elements.set(box.id, rest)
+              changed.push(rest)
+            }
           }
-          const next: ServerElement = { ...el, syncedAt: new Date().toISOString(), source: 'frontend_push' }
-          board().elements.set(el.id, next)
-          changed.push(next)
-          // A real label now exists: the container drops its skeleton label, or the next load makes it twice.
-          if (box?.label) {
-            const { label: _label, ...rest } = box
-            board().elements.set(box.id, rest)
-            changed.push(rest)
-          }
-        }
-      })
+        },
+        () => changed.length > 0,
+      ) // the same push again, or only losers: the file stays as it is
       // Deletes go out as the deleted element, so each tab can weigh its version like any edit.
       if (changed.length) broadcast({ type: 'elements_merged', elements: changed })
       keepLost(lost, rejected)

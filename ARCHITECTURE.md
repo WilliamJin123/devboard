@@ -15,9 +15,9 @@ Each card in `decisions/` is one hard-to-change choice (an ADR). This page is th
 
 - **AQ-1 Topology** One Node process on the Mac behind a Cloudflare tunnel; the page runs on the iPad as a PWA [launchd](decisions/2026-10-22-launchd-node-agents.md), [door](decisions/2026-12-22-passkey-door.md).
 - **AQ-2 Ownership and dependencies** Owns boards, media, notes and the `draw` CLI. Upstream mcp_excalidraw is a git remote; merges come by hand [fork](decisions/2026-10-15-fork-mcp-excalidraw.md).
-- **AQ-3 Invariants** A command never writes to a board other than the one it names [stores](decisions/2026-12-22-store-per-board.md). No agent read shows a Scratch frame [scratch](decisions/2026-10-22-scratch-areas-server-hidden.md). A retried push changes nothing [merge](decisions/2026-10-23-offline-first-element-merge.md).
+- **AQ-3 Invariants** A command never writes to a board other than the one it names [stores](decisions/2026-12-22-store-per-board.md). An agent sees that a Scratch frame is there, never what is in it [scratch](decisions/2026-10-22-scratch-areas-server-hidden.md). A retried push changes nothing [merge](decisions/2026-10-23-offline-first-element-merge.md).
 - **AQ-4 Durable execution** N/A: no jobs. Each write is one request.
-- **AQ-5 Queues and claims** N/A. The one queue is ffmpeg: one transcode at a time [media](decisions/2026-11-02-content-addressed-media.md).
+- **AQ-5 Queues and claims** N/A. Two lines in memory: one transcode at a time [media](decisions/2026-11-02-content-addressed-media.md), and one git at a time [history](decisions/2026-12-22-page-history-in-git.md).
 - **AQ-6 Ordering and mutual exclusion** Single writer: Node runs one request at a time, on the store of the page it names [stores](decisions/2026-12-22-store-per-board.md). Concurrent edits [merge per element](how-it-works/per-element-merge.md) by `version`, then `versionNonce` [merge](decisions/2026-10-23-offline-first-element-merge.md).
 - **AQ-7 Leases and dead-worker recovery** launchd restarts the canvas on exit [launchd](decisions/2026-10-22-launchd-node-agents.md). One `draw watch` per session name, held by a pid file [notes](decisions/2026-10-22-notes-to-sessions-sse.md).
 - **AQ-8 Dead letters** N/A. Unsent edits and page actions wait in IndexedDB until they go up [library](decisions/2026-12-22-library-on-the-device.md). An edit that lost a merge is kept in `conflicts.jsonl`.
@@ -39,7 +39,7 @@ Each card in `decisions/` is one hard-to-change choice (an ADR). This page is th
 
 ## Run and change
 
-- **AQ-17 Release** No CI. `npm run build` in `app/`, then `./install.sh` restarts the agents. `npm run gates`, `npm test`, `npm run test:door` and `npm run test:offline` in `app/` are the checks [launchd](decisions/2026-10-22-launchd-node-agents.md).
+- **AQ-17 Release** By hand: `npm run build` in `app/`, then `./install.sh` restarts the agents. The checks are `npm run gates`, `npm test`, `npm run test:door` and `npm run test:offline` in `app/`; CI runs them on each push, without WebKit and the handwriting reader [launchd](decisions/2026-10-22-launchd-node-agents.md).
 - **AQ-18 Settings** `./current` names the page a tab showed last; `pins/` holds each session's board [stores](decisions/2026-12-22-store-per-board.md). Agent env in the plists [launchd](decisions/2026-10-22-launchd-node-agents.md).
 - **AQ-19 Observability** Logs in `~/Library/Logs/excalidraw-canvas*.log` and `devboard-backup.log`; `/health` and `/api/sync/status` [launchd](decisions/2026-10-22-launchd-node-agents.md).
 

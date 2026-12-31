@@ -40,7 +40,9 @@ const parse = async <T>(r: Response): Promise<Reply<T>> => ({
   status: r.status,
   data: (await r.json().catch(() => ({}))) as T,
 })
-const failure = (reply: Reply<{ error?: string }>) => new Error(reply.data.error || `HTTP ${reply.status}`)
+/** The Mac answered, and said no: this request fails again, others may not. */
+export class Refused extends Error {}
+export const failure = (reply: Reply<{ error?: string }>) => new Refused(reply.data.error || `HTTP ${reply.status}`)
 
 // GET and parse; throws on a refused answer (the body's error, else the status).
 export async function fetchJson<T>(url: string, init: { headers?: Headers; timeoutMs?: number } = {}): Promise<T> {

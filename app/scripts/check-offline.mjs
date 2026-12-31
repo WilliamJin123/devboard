@@ -3,6 +3,8 @@
 // Usage: node scripts/check-offline.mjs [webkit|chromium]. Needs a build (dist/).
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
+import fs from 'node:fs'
+import path from 'node:path'
 import { chromium, webkit } from '@playwright/test'
 import { startRig, takeBox, until } from './offline-rig.mjs'
 
@@ -180,6 +182,47 @@ try {
     await draw(700, 300)
     rig.wake()
     await until('the edit on the Mac', async () => (await rig.elements('notes/a')).length === 4, 30_000)
+  })
+  await step('he and an agent change one shape: the newer one stays, his is kept in conflicts.jsonl', async () => {
+    rig.cut()
+    await until('offline', async () => (await state()) === 'Offline')
+    await page.mouse.click(1000, 700)
+    await page.keyboard.press('ControlOrMeta+A')
+    await page.keyboard.press('ArrowRight')
+    await until('his edit waits', async () => /to send/.test(await state()))
+    for (let y = 1; y < 6; y++)
+      await rig.call('/api/elements/a1', { method: 'PUT', board: 'notes/a', body: { y: y * 10 } })
+    rig.wake()
+    const lost = await until('his edit, kept', () =>
+      fs
+        .readFileSync(path.join(rig.projects, '.tree/conflicts.jsonl'), 'utf8')
+        .split('\n')
+        .map(l => l && JSON.parse(l))
+        .find(l => l && l.lost.id === 'a1'),
+    )
+    assert.deepEqual([lost.path, lost.won.y], ['notes/a', 50])
+    assert.notEqual(lost.lost.x, lost.won.x)
+    await until('Saved', async () => /Saved/.test(await state()))
+    assert.equal((await rig.elements('notes/a')).find(e => e.id === 'a1').y, 50)
+  })
+  await step('the Mac cannot write one page: the others still go up, and it follows', async () => {
+    rig.cut()
+    const were = (await rig.elements('notes/b')).length
+    await draw(300, 300)
+    at = 'notes/b'
+    await openAt(at)
+    await draw(300, 300)
+    await openAt('main')
+    await until('two pages wait', async () => /2 pages to send/.test(await state()))
+    fs.chmodSync(path.join(rig.projects, 'notes/a'), 0o500)
+    rig.wake()
+    await until('page b on the Mac', async () => (await rig.elements('notes/b')).length === were + 1)
+    fs.chmodSync(path.join(rig.projects, 'notes/a'), 0o700)
+    await until('page a on the Mac', async () => (await rig.elements('notes/a')).length === 5, 40_000)
+    await rig.call('/api/elements/agent', { method: 'DELETE', board: 'notes/b' }) // the count below
+    at = 'notes/a'
+    await openAt(at)
+    await until('Saved', async () => /Saved/.test(await state()))
   })
   await step('Mac gone: make, name and draw on a page; delete another; draw on a third; reload', async () => {
     rig.cut()

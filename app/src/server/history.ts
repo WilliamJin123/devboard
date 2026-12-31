@@ -35,9 +35,9 @@ const serial = <T>(job: () => Promise<T>): Promise<T> => {
   return next
 }
 
-/** Commit these paths as they are now. Never blocks or fails the caller. */
-export function savePaths(paths: string[], note: string): Promise<void> {
-  if (!repo()) return Promise.resolve()
+/** Commit these paths as they are now. Never throws: false when git could not. */
+export function savePaths(paths: string[], note: string): Promise<boolean> {
+  if (!repo()) return Promise.resolve(true)
   return serial(async () => {
     try {
       const known = (await git('ls-files', '-z', '--', ...paths.map(p => `:(literal)${p}`))).length > 0
@@ -48,7 +48,7 @@ export function savePaths(paths: string[], note: string): Promise<void> {
       const gone = paths.filter(p => !live.includes(p))
       if (gone.length && known)
         await git('rm', '-r', '-q', '--cached', '--ignore-unmatch', '--', ...gone.map(p => `:(literal)${p}`))
-      if (!(await git('diff', '--cached', '--name-only')).trim()) return
+      if (!(await git('diff', '--cached', '--name-only')).trim()) return true
       // the pages this version holds, by id: a rename cannot break the trail. A pure move is no version.
       const changed = (await git('diff', '--cached', '-M', '--name-only', '--diff-filter=AM')).split('\n')
       const nodes = tree()
@@ -72,18 +72,28 @@ export function savePaths(paths: string[], note: string): Promise<void> {
         note,
         ...(held.length ? ['-m', trailers.join('\n')] : []),
       )
+      return true
     } catch (error) {
       logger.warn(`Could not save a version (${note}); the next one takes it:`, error)
+      return false
     }
   })
 }
 
 const waiting = new Map<BoardStore, { quiet: NodeJS.Timeout; since: number }>()
-const saveNow = (store: BoardStore): Promise<void> => {
+const saveNow = (store: BoardStore): Promise<boolean> => {
   clearTimeout(waiting.get(store)?.quiet)
   waiting.delete(store)
   const node = findNode(store.id)
-  return node ? savePaths([node.path], `edit ${node.path}`) : Promise.resolve()
+  return node ? savePaths([node.path], `edit ${node.path}`) : Promise.resolve(true)
+}
+/** Pages whose timer a stop cut off: a version of each, now. */
+export async function saveMissed(): Promise<void> {
+  if (!repo()) return
+  const left = await serial(() => git('ls-files', '-z', '-m', '-o', '--exclude-standard')).catch(() => '')
+  const changed = new Set(left.split('\0').map(f => f.normalize('NFC')))
+  for (const n of tree())
+    if (n.kind === 'page' && changed.has(`${n.path}/${STATE_FILE}`)) await savePaths([n.path], `edit ${n.path}`)
 }
 onSaved(store => {
   if (!store.id || !repo()) return
@@ -186,8 +196,8 @@ export function mountHistory(app: Express): void {
       if (!hit) return
       const old = (await stateAt(hit.v)).elements
       const store = storeOf(hit.node)
-      await saveNow(store)
-      onBoard(store, () => {
+      if (!(await saveNow(store))) return fail(res, 500, 'could not keep the page as it is now, so nothing changed')
+      const restore = () => {
         const { elements } = board()
         const nonce = () => Math.floor(Math.random() * 2 ** 31)
         const keep = new Set(old.map(e => e.id))
@@ -206,7 +216,8 @@ export function mountHistory(app: Express): void {
           }
         })
         broadcast({ type: 'elements_merged', elements: changed })
-      })
+      }
+      onBoard(store, restore, 'tab')
       await savePaths([hit.node.path], `restore the version of ${hit.v.at}`)
       res.json({ success: true })
     } catch (error) {

@@ -29,7 +29,7 @@ import { mountElements } from './server/elements.js'
 import { mountExport } from './server/export.js'
 import { mountFiles } from './server/files.js'
 import { mountHandwriting } from './server/handwriting.js'
-import { mountHistory } from './server/history.js'
+import { mountHistory, saveMissed } from './server/history.js'
 import { mountMedia } from './server/media.js'
 import { mountNotes } from './server/notes.js'
 import { fail } from './server/reply.js'
@@ -186,7 +186,8 @@ app.get('/api/sync/status', (_req: Request, res: Response) => {
 })
 
 // Error handling middleware
-app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+app.use((err: Error & { type?: string }, _req: Request, res: Response, _next: NextFunction) => {
+  if (err.type === 'entity.too.large') return void fail(res, 413, 'too large for one request: 10 MB at most')
   logger.error('Unhandled error:', err)
   fail(res, 500, 'Internal server error')
 })
@@ -298,7 +299,10 @@ async function startServer(): Promise<void> {
     }
   }
 
-  if (PROJECTS_DIR) finishBegun() // before the first request, and only once no other server runs
+  if (PROJECTS_DIR) {
+    finishBegun() // before the first request, and only once no other server runs
+    void saveMissed()
+  }
 
   // The pidfile identifies the listening process for CLI lifecycle commands.
   // The data-directory lock independently protects durable-state ownership.

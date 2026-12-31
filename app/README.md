@@ -478,7 +478,7 @@ Config location: `~/.gemini/antigravity/mcp_config.json`
 ### Notes
 
 - **Docker networking**: Use `host.docker.internal` to reach the canvas server running on your host machine. On Linux, you may need `--add-host=host.docker.internal:host-gateway` or use `172.17.0.1`. The Docker MCP image sets `EXCALIDRAW_NO_AUTOSTART=1` (it has no frontend build) — run the canvas as its own container.
-- **In-memory storage**: The canvas server stores elements in memory. Restarting the server clears all elements — use `export` / `snapshot` for persistence.
+- **Storage**: alone, the canvas server holds elements in memory and a restart clears them. Devboard runs it with a pages folder (`agent.mjs`), so each change is on disk before it is answered.
 
 ## MCP Tools (26 Total)
 
